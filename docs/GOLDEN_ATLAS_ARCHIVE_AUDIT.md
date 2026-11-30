@@ -1,0 +1,17 @@
+# Golden Atlas Archive Audit
+
+This workflow inventories the four Golden Atlas archives stored in the CRYPTIC repository without extracting files or executing their contents.
+
+It computes:
+- SHA-256 for each archive and each file entry;
+- file counts and compressed/uncompressed byte totals;
+- Git-independent duplicate-content groups and repeated-path collisions;
+- CRC validation by fully streaming each member;
+- path traversal, absolute path, Windows path, symlink, encrypted-entry, and compression-bomb checks;
+- sensitive-looking path-name warnings for operator review.
+
+The audit does not execute imported code, follow links, install packages, or infer that an artifact is safe merely because its ZIP CRC is valid. The JSON manifest is uploaded as a GitHub Actions artifact so its entries can be reconciled with the AI Studio import manifest.
+
+Limits are intentionally bounded: 64 MiB per archive, 10,000 entries per archive, 128 MiB per file, 1 GiB expanded bytes per archive, and a maximum compression ratio of 1,000:1. Adjust only with explicit review and a reasoned resource budget.
+
+The reported AI Studio count of 358 files is not assumed. Compare it against the computed entry count after the workflow completes.
