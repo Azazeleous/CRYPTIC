@@ -139,12 +139,7 @@ The README and capability ledger explicitly retain limits: no claim of productio
 
 ### 4.1 PR #45 — miner input hardening
 
-The proposed validation is directionally correct. Before merge, add and test:
-- reject any nonce window where `start_nonce + count - 1` exceeds `2^64 - 1`;
-- validate the full range before starting workers so no lane can raise an overflow midway through scanning;
-- test zero-length windows, the last valid nonce, exact uint64 boundary, and one-past-boundary;
-- ensure malformed result metadata cannot be represented as a verified candidate;
-- preserve the four-lane disjointness and deterministic lowest-ordinal winner rules.
+The PR branch now contains a preflight range validator. It computes the exact maximum affine-scheduled nonce for the requested ordinal range, rejects out-of-range uint64 values before starting workers, and checks lane/ordinal consistency during candidate verification. Regression tests were added for exact boundaries, partial epochs, Boolean inputs, and malformed lane metadata. The latest fix commits are `7b33ee96389e4236d68203ca138a07249b473ab0`, `676fe432be7d8d4ee7b22901e99ddbbf50513a17`, and `202df294343cec10be27585d599a9e7dd4f28008`. GitHub returned no combined status checks and no PR-triggered workflow runs for the new head at audit time; tests are therefore **not yet verified**. Before merge, run the branch workflow and preserve the four-lane disjointness and deterministic lowest-ordinal winner rules.
 
 ### 4.2 PR #46 — Golem runtime and ingestion
 
@@ -226,14 +221,14 @@ The repository text reader exposes filenames, sizes, and raw URLs but not the ar
 | Merged/unmerged/open classification | GREEN — based on GitHub PR metadata |
 | Orphan branch comparison | GREEN — three refs are zero commits ahead of main |
 | Historical successor mapping | YELLOW — successor content comparison still required |
-| PR #45 remediation | YELLOW — patch reviewed; boundary tests not run |
+| PR #45 remediation | YELLOW — nonce-boundary preflight and regression tests committed; CI not yet reported |
 | PR #46 remediation | YELLOW — source reviewed; runtime/platform tests not run |
 | Four uploaded ZIP internals | YELLOW — binary contents not available through text reader |
 | AI Studio 358-file import | YELLOW — user-reported; manifest not available here |
 | Full 55-branch code/test audit | YELLOW — inventory completed; full per-branch review remains |
 | Final consolidation / merge | NOT AUTHORIZED BY THIS AUDIT — wait for remediation evidence and review |
 
-**No source branch was force-updated, merged, deleted, or rewritten during this inventory pass.** This document is an audit checkpoint, not a claim that finalization is complete.
+**No source branch was force-updated, merged, deleted, or rewritten during the inventory pass.** PR #45 received three additive commits on its existing review branch; no PR was merged. This audit branch was created after the initial 55-branch inventory, so it is a separate 56th branch and is not part of that baseline count. This document is an audit checkpoint, not a claim that finalization is complete.
 
 ---
 The Architect / Nexus / Cryptic News LLC / Project: The Nexus Generation: GaiaSSoul / SERIES: The Nexus of Gaia / ID: 137451921129154222|040592|433855274
