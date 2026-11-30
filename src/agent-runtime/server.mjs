@@ -83,7 +83,7 @@ const tools = [
   },
   {
     name: "github_repository_manifest",
-    description: "Read a GitHub repository tree using a read-only token and explicit repository allowlist. Returns bounded file metadata, not file contents.",
+    description: "Read an allowlisted GitHub tree. Returns commit, tree, path, size, and blob identities plus a deterministic manifest digest.",
     inputSchema: {
       type: "object",
       properties: { repo: { type: "string" }, ref: { type: "string" } },
@@ -93,11 +93,18 @@ const tools = [
   },
   {
     name: "github_ingest_file",
-    description: "Ingest one selected allowlisted GitHub text/code file with SHA-256 provenance. Requires explicit repository allowlisting and a read-only GitHub token.",
+    description: "Ingest one allowlisted GitHub text file only when path, blob SHA, commit SHA, and manifest digest match a freshly resolved repository manifest.",
     inputSchema: {
       type: "object",
-      properties: { repo: { type: "string" }, ref: { type: "string" }, path: { type: "string" }, expected_blob_sha: { type: "string", pattern: "^[a-fA-F0-9]{40}$" } },
-      required: ["repo", "path", "expected_blob_sha"],
+      properties: {
+        repo: { type: "string" },
+        ref: { type: "string" },
+        path: { type: "string" },
+        expected_blob_sha: { type: "string", pattern: "^[a-fA-F0-9]{40}$" },
+        expected_commit_sha: { type: "string", pattern: "^[a-fA-F0-9]{40}$" },
+        expected_manifest_sha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" }
+      },
+      required: ["repo", "path", "expected_blob_sha", "expected_commit_sha", "expected_manifest_sha256"],
       additionalProperties: false
     }
   }
@@ -122,7 +129,7 @@ async function readJson(req, limit = 1024 * 1024) {
 
 function authorized(req) {
   if (!token) return isLoopback;
-  return req.headers.authorization === `Bearer ${token}`;
+  return req.headers.authorization === "Bearer " + token;
 }
 
 function rpcError(id, code, message) {
@@ -148,9 +155,16 @@ async function handleTool(name, args = {}) {
     return githubRepositoryManifest({ repo: args.repo, ref: args.ref || "main" });
   }
   if (name === "github_ingest_file") {
-    return ingestGithubFile({ repo: args.repo, ref: args.ref || "main", filePath: args.path, expectedBlobSha: args.expected_blob_sha });
+    return ingestGithubFile({
+      repo: args.repo,
+      ref: args.ref || "main",
+      filePath: args.path,
+      expectedBlobSha: args.expected_blob_sha,
+      expectedCommitSha: args.expected_commit_sha,
+      expectedManifestSha256: args.expected_manifest_sha256
+    });
   }
-  throw new Error(`Unknown tool: ${name}`);
+  throw new Error("Unknown tool: " + name);
 }
 
 async function handleMcp(req, res) {
@@ -191,7 +205,7 @@ async function handleMcp(req, res) {
         break;
       }
       default:
-        return sendJson(res, 200, rpcError(message.id, -32601, `Method not found: ${message.method}`));
+        return sendJson(res, 200, rpcError(message.id, -32601, "Method not found: " + message.method));
     }
     return sendJson(res, 200, { jsonrpc: "2.0", id: message.id ?? null, result });
   } catch (error) {
@@ -202,7 +216,7 @@ async function handleMcp(req, res) {
 const server = http.createServer(async (req, res) => {
   try {
     if (!authorized(req)) return sendJson(res, 401, { error: "unauthorized" });
-    const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+    const url = new URL(req.url, "http://" + (req.headers.host || "localhost"));
 
     if (req.method === "GET" && url.pathname === "/healthz") {
       return sendJson(res, 200, { ok: true, service: "cryptic-agent-runtime", version: "0.1.0", provider: providerConfig() });
@@ -230,6 +244,6 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(port, host, () => {
-  process.stdout.write(`CRYPTIC Agent Runtime listening on http://${host}:${port}\n`);
-  process.stdout.write(`Provider: ${providerConfig().base_url} | Model: ${providerConfig().model}\n`);
+  process.stdout.write("CRYPTIC Agent Runtime listening on http://" + host + ":" + port + "\n");
+  process.stdout.write("Provider: " + providerConfig().base_url + " | Model: " + providerConfig().model + "\n");
 });
