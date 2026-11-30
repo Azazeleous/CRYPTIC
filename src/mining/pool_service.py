@@ -119,10 +119,6 @@ class PoolCoordinator:
             CREATE INDEX IF NOT EXISTS pool_nonce_ranges_context
               ON pool_nonce_ranges(network_id,epoch,height,parent_hash,payload_hash,nonce_start,nonce_end)
             """)
-        try:
-            os.chmod(self.database, 0o600)
-        except OSError as exc:
-            raise PoolServiceError("database_permissions_failed") from exc
         with _connect(self.database) as conn:
             columns = {row[1] for row in conn.execute("PRAGMA table_info(pool_jobs)")}
             if "assigned_worker_id" not in columns:
@@ -390,7 +386,8 @@ class PoolCoordinator:
 
     def revoke_job(self, job_id: str) -> bool:
         """Revoke an issued job; repeated revocation is an idempotent false result."""
-        if not isinstance(job_id, str) or len(job_id) != 32:
+        if (not isinstance(job_id, str) or len(job_id) != 32
+                or any(character not in "0123456789abcdef" for character in job_id)):
             raise PoolServiceError("job_id_invalid")
         now = self.clock()
         if isinstance(now, bool) or not isinstance(now, int) or now < 0:
@@ -406,7 +403,6 @@ class PoolCoordinator:
             if row[0] in ("revoked", "expired"):
                 conn.execute("COMMIT")
                 return False
-            now = self.clock()
             conn.execute(
                 "UPDATE pool_jobs SET status='revoked',revoked_at=? WHERE job_id=?",
                 (now, job_id),
@@ -428,7 +424,11 @@ class PoolCoordinator:
             if not isinstance(submission, Mapping):
                 raise PoolServiceError("submission_invalid")
             job = submission.get("job")
-            if not isinstance(job, Mapping) or not isinstance(job.get("job_id"), str):
+            if not isinstance(job, Mapping):
+                raise PoolServiceError("submission_job_invalid")
+            job_id = job.get("job_id")
+            if (not isinstance(job_id, str) or len(job_id) != 32
+                    or any(character not in "0123456789abcdef" for character in job_id)):
                 raise PoolServiceError("submission_job_invalid")
             # Recover an already committed share before checking job expiry or
             # revocation. This is acknowledgement of prior verified work, not
@@ -436,7 +436,8 @@ class PoolCoordinator:
             submitted_worker = submission.get("worker_id")
             proof_hash = submission.get("proof_hash")
             if (submitted_worker == authenticated_worker_id
-                    and isinstance(proof_hash, str)):
+                    and isinstance(proof_hash, str) and len(proof_hash) == 64
+                    and all(character in "0123456789abcdef" for character in proof_hash)):
                 identity = {
                     "network_id": self.network_id, "pool_id": self.pool_id,
                     "job_id": job["job_id"], "worker_id": authenticated_worker_id,
@@ -533,7 +534,8 @@ class PoolCoordinator:
         Expired or revoked jobs remain non-submittable. This read-only method
         verifies their original signature at issuance time for audit purposes.
         """
-        if not isinstance(job_id, str) or len(job_id) != 32:
+        if (not isinstance(job_id, str) or len(job_id) != 32
+                or any(character not in "0123456789abcdef" for character in job_id)):
             raise PoolServiceError("job_id_invalid")
         with _connect(self.database) as conn:
             row = conn.execute(
