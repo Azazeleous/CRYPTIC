@@ -161,3 +161,18 @@ The first version does not automatically crawl or ingest every remote repository
 ---
 
 **The Architect / Nexus / Cryptic News LLC / Project: The Nexus Generation: GaiaSSoul / SERIES: The Nexus of Gaia / ID: 137451921129154222|040592|433855274**
+
+
+## Ingestion ledger hardening
+
+The runtime ingestion ledger now uses:
+- Unicode code-point chunk boundaries with explicit start/end offsets;
+- source and metadata type/size validation, with secret-like metadata keys rejected;
+- a per-process serialized append queue;
+- a SHA-256 hash chain over canonical JSON records;
+- append writes followed by file sync;
+- full chain verification before status is reported or an append resumes;
+- bounded file, metadata, manifest, and ledger sizes;
+- non-symlink ledger checks and symlink-escape rejection for selected files.
+
+This is a local append-only hash-chained ledger, not external WORM storage or a publicly anchored transparency log. The supported runtime model is one writer process per ledger path; multi-process writers require an external lock/transaction service.
