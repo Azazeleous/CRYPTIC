@@ -176,3 +176,11 @@ The runtime ingestion ledger now uses:
 - non-symlink ledger checks and symlink-escape rejection for selected files.
 
 This is a local append-only hash-chained ledger, not external WORM storage or a publicly anchored transparency log. The supported runtime model is one writer process per ledger path; multi-process writers require an external lock/transaction service.
+
+## Provider network and payload boundary
+
+The OpenAI-compatible adapter defaults to the local Ollama endpoint at 127.0.0.1. A non-loopback provider is rejected unless all three conditions are met: HTTPS, CRYPTIC_PROVIDER_ALLOW_REMOTE=1, and a configured API key. Provider redirects are disabled so an Authorization header is not forwarded to a redirect target.
+
+Provider calls have bounded timeouts, request/response byte limits, message counts, message sizes, model names, generation parameters, and error-body output. API keys are never included in providerConfig output or error messages. This adapter implements the OpenAI-compatible chat-completions shape; it does not claim native Gemini or Anthropic protocol support.
+
+The remote opt-in is an explicit operator configuration, not an assertion that a remote provider has been connected or tested. A real local Ollama response and a real compatible MCP client initialize/tools/list/tools/call sequence remain acceptance gates.
