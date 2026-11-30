@@ -13,6 +13,7 @@ ARX_MASK = (1 << ARX_WIDTH) - 1
 ARX_ROTATION_1 = 7
 ARX_ROTATION_2 = 12
 ARX_STATE_WORDS = 8
+MAX_LANE_COUNT = 256
 MAX_ARX_ROUNDS = 10_000
 
 
@@ -65,8 +66,8 @@ def interleave_lanes(data: bytes, lane_count: int = 4) -> tuple[bytes, ...]:
     if not isinstance(data, bytes):
         raise TypeError("data must be bytes")
     _require_integer(lane_count, "lane_count")
-    if lane_count < 1:
-        raise ValueError("lane_count must be a positive integer")
+    if not 1 <= lane_count <= MAX_LANE_COUNT:
+        raise ValueError("lane_count must be in [1, 256]")
     return tuple(data[i::lane_count] for i in range(lane_count))
 
 
