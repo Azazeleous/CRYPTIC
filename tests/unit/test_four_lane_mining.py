@@ -4,8 +4,14 @@ import unittest
 from mining.barrel_roll import (
     roll_frame, unroll_frame, rotl, rotr, deinterleave_lanes,
 )
-from mining.miner import MiningResult, candidate_digest, mine_four_lane, verify_candidate, _mine_lane
-from mining.scheduler import PROFILE_MODULUS, lane_ordinals, nonce_for_ordinal, traversal_index
+from mining.miner import (
+    MAX_NONCE, MiningResult, candidate_digest, mine_four_lane,
+    verify_candidate, _mine_lane,
+)
+from mining.scheduler import (
+    PROFILE_MODULUS, lane_ordinals, max_scheduled_nonce,
+    nonce_for_ordinal, traversal_index,
+)
 
 
 class BarrelRollTests(unittest.TestCase):
@@ -53,11 +59,28 @@ class SchedulerTests(unittest.TestCase):
             lambda: lane_ordinals(True, 10),
             lambda: lane_ordinals(0, True),
             lambda: lane_ordinals(0, 10, lane_count=True),
+            lambda: max_scheduled_nonce(True, 1),
+            lambda: max_scheduled_nonce(0, True),
         ):
             with self.assertRaises(ValueError):
                 call()
         with self.assertRaisesRegex(ValueError, "reverse must be a boolean"):
             list(lane_ordinals(0, 10, reverse=1))
+
+    def test_scheduled_nonce_boundary_is_exact(self):
+        self.assertEqual(max_scheduled_nonce(MAX_NONCE - 1, 1), MAX_NONCE)
+        self.assertEqual(nonce_for_ordinal(MAX_NONCE - 1, 0), MAX_NONCE)
+        with self.assertRaisesRegex(ValueError, "uint64"):
+            nonce_for_ordinal(MAX_NONCE, 0)
+        with self.assertRaisesRegex(ValueError, "uint64"):
+            max_scheduled_nonce(MAX_NONCE, 1)
+        with self.assertRaisesRegex(ValueError, "uint64"):
+            max_scheduled_nonce(MAX_NONCE + 1, 0)
+
+    def test_partial_epoch_boundary_checks_actual_affine_indices(self):
+        count = 17
+        exact_max = max(nonce_for_ordinal(0, ordinal) for ordinal in range(count))
+        self.assertEqual(max_scheduled_nonce(0, count), exact_max)
 
 
 class MiningTests(unittest.TestCase):
@@ -75,6 +98,12 @@ class MiningTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mine_four_lane(b"header", **kwargs)
 
+    def test_miner_rejects_overflow_before_starting_workers(self):
+        with self.assertRaisesRegex(ValueError, "uint64"):
+            mine_four_lane(b"header", MAX_NONCE, 1, (1 << 256) - 1)
+        with self.assertRaisesRegex(ValueError, "uint64"):
+            mine_four_lane(b"header", MAX_NONCE + 1, 0, (1 << 256) - 1)
+
     def test_verifier_rejects_boolean_target_and_invalid_metadata(self):
         result = mine_four_lane(b"header", 0, 1, (1 << 256) - 1)
         self.assertIsNotNone(result)
@@ -82,6 +111,11 @@ class MiningTests(unittest.TestCase):
         self.assertFalse(verify_candidate(
             b"header",
             MiningResult(result.nonce, result.digest, True, result.ordinal, result.attempts),
+            (1 << 256) - 1,
+        ))
+        self.assertFalse(verify_candidate(
+            b"header",
+            MiningResult(result.nonce, result.digest, (result.lane_id + 1) % 4, result.ordinal, result.attempts),
             (1 << 256) - 1,
         ))
 
