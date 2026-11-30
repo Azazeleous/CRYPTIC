@@ -5,13 +5,13 @@
 
 ## 1. Canonical origin
 
-Set the Pearl node as the canonical visual and graph origin:
+Set the Pearl node as the canonical visual/spatial origin:
 
 - Stable node ID: golden-atlas:pearl:v1
 - Coordinate: (0.0, 0.0)
-- Role: root origin, source-of-truth application shell, and parent of the integrated module graph.
+- Role: fixed center anchor for the Golden Atlas graph and the coordinate frame used by connected visual modules.
 
-The origin coordinate is presentation geometry only. It does not replace file hashes, source repository identities, version identities, or verification receipts.
+Pearl's origin is not a command to rebuild every project inside Pearl or replace Lifeline as the operator interface. Preserve existing project shells, engines, ledgers, and caches. The origin coordinate is presentation geometry only; it does not replace file hashes, source repository identities, version identities, or verification receipts.
 
 ## 2. Archive identities
 
@@ -37,7 +37,7 @@ The Pearl archive contains the core application and engines, including:
 - Merkle proof-of-work chart;
 - Drive package bridge and sparse mount integration.
 
-These modules remain children of the Pearl origin and retain their own module IDs and file hashes.
+These modules are registered as Pearl package capabilities in the graph while retaining their own module IDs and file hashes. Their placement in the visual graph does not change their runtime ownership or turn Pearl into the only application shell.
 
 ### Graphing — alias/facet
 Graphing is content-identical to Pearl. Preserve its semantic role as a graphing/visualization facet, but resolve its source identity to Pearl's existing file hashes. Do not import a second duplicate tree.
@@ -57,9 +57,23 @@ Lifeline is a distinct package with audio, dashboard, Catalan-tree, quantum simu
 - 9 have different contents;
 - 90 Lifeline paths are not present in Pearl.
 
-Keep Lifeline as a separate application/service node connected through explicit shared contracts and API boundaries. Do not overlay its server.ts, package.json, index.html, src/App.tsx, src/main.tsx, or vite.config.ts onto Pearl.
+Keep Lifeline as the operator interface/core application node connected to Pearl through explicit shared contracts and API boundaries. Do not overlay its server.ts, package.json, index.html, src/App.tsx, src/main.tsx, or vite.config.ts onto Pearl.
 
-## 4. Conflicting path policy
+## 4. Federated project roles
+
+Preserve the cross-project role assignments from prior Golden Atlas iterations:
+- **Lifeline:** operator interface and core application window.
+- **Golden Atlas Oracle:** unified Atlas/Oracle intelligence; Atlas discovers, correlates, and graphs, while Oracle evaluates, governs, and records.
+- **Cryptic-Nexus-Axis:** computation, mining, and graph/verification substrate.
+- **Accessibility layer:** multiplexed access and interaction bridge.
+- **GeminIsland:** spatial world and scene environment.
+- **Living Data Dashboard:** observability and telemetry.
+- **Ledger:** historical, immutable decision/event record.
+- **Quine:** portable accordion/bootstrap SDK linking existing projects across phone, tablet, laptop, desktop, and server without rebuilding them.
+
+Keep each project's local ledger and chunk cache separate. Reconcile immutable events through source-bound adapters; keep conflicts visible instead of flattening or overwriting them. The dependency direction remains contracts → services/adapters → UI. No live AI Studio API connection, external mount, or automatic corpus synchronization is claimed by this archive audit.
+
+## 5. Conflicting path policy
 
 The first manifest identified 12 repeated path groups with different content across packages:
 
@@ -83,7 +97,7 @@ Resolution rule:
 4. Promote shared code into a common package only after an explicit API/contract comparison and tests.
 5. Never use last-write-wins or silently overwrite a conflicting file.
 
-## 5. Import reconciliation and safety
+## 6. Import reconciliation and safety
 
 The four archives contain 337 file entries. The user's AI Studio import count is 358, leaving 21 entries not accounted for by these four archives. Reconcile those additional entries against the AI Studio import manifest before declaring the import complete.
 
@@ -93,14 +107,15 @@ The initial scan identified:
 
 The token-named entry remains quarantined and excluded from the import even though it is empty. No secret values were inspected or needed for this decision.
 
-## 6. Suggested graph contract
+## 7. Suggested graph contract
 
 Use a typed graph model rather than a flattened directory:
 
-- Pearl: root node at (0.0, 0.0).
-- Graphing: alias edge to Pearl's identical content manifest.
-- GAIA engine: child/satellite node with its own source manifest.
-- Lifeline: child/service node with its own source manifest.
+- Pearl: fixed coordinate-origin node at (0.0, 0.0).
+- Graphing: visualization facet/alias edge to Pearl's identical content manifest.
+- GAIA engine: separate spatial/geometry engine node with its own source manifest.
+- Lifeline: operator-interface/core application node with its own source manifest.
+- Golden Atlas Oracle, Cryptic-Nexus-Axis, accessibility, GeminIsland, Living Data Dashboard, Ledger, and Quine: federated project nodes with explicit ownership and contract edges.
 - File nodes: immutable content-addressed identities.
 - Edges: explicit module ownership, dependency, alias, shared-contract, and verification relationships.
 
