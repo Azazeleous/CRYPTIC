@@ -65,7 +65,7 @@ class PoolCoordinator:
         if str(path) == ":memory:":
             raise PoolServiceError("persistent_database_required")
         path.parent.mkdir(parents=True, exist_ok=True)
-        if path.exists() and path.is_symlink():
+        if path.is_symlink():
             raise PoolServiceError("database_symlink_forbidden")
         if not callable(resolve_active_target) or not callable(clock):
             raise PoolServiceError("policy_resolver_and_clock_required")
@@ -119,6 +119,10 @@ class PoolCoordinator:
             CREATE INDEX IF NOT EXISTS pool_nonce_ranges_context
               ON pool_nonce_ranges(network_id,epoch,height,parent_hash,payload_hash,nonce_start,nonce_end)
             """)
+        try:
+            os.chmod(self.database, 0o600)
+        except OSError as exc:
+            raise PoolServiceError("database_permissions_failed") from exc
         with _connect(self.database) as conn:
             columns = {row[1] for row in conn.execute("PRAGMA table_info(pool_jobs)")}
             if "assigned_worker_id" not in columns:
@@ -357,13 +361,15 @@ class PoolCoordinator:
 
     def get_job(self, job_id: str, *, authenticated_worker_id: str) -> dict:
         """Return an active job only to the worker to which it was assigned."""
-        if not isinstance(job_id, str) or len(job_id) != 32:
+        if (not isinstance(job_id, str) or len(job_id) != 32
+                or any(character not in "0123456789abcdef" for character in job_id)):
             raise PoolServiceError("job_id_invalid")
         now = self.clock()
         if isinstance(now, bool) or not isinstance(now, int) or now < 0:
             raise PoolServiceError("clock_invalid")
         self.expire_jobs(now=now)
-        if not isinstance(authenticated_worker_id, str) or not authenticated_worker_id:
+        if (not isinstance(authenticated_worker_id, str) or not authenticated_worker_id
+                or len(authenticated_worker_id.encode("utf-8")) > 256):
             raise PoolServiceError("worker_identity_invalid")
         with self._lock, _connect(self.database) as conn:
             row = conn.execute(
@@ -386,6 +392,9 @@ class PoolCoordinator:
         """Revoke an issued job; repeated revocation is an idempotent false result."""
         if not isinstance(job_id, str) or len(job_id) != 32:
             raise PoolServiceError("job_id_invalid")
+        now = self.clock()
+        if isinstance(now, bool) or not isinstance(now, int) or now < 0:
+            raise PoolServiceError("clock_invalid")
         with self._lock, _connect(self.database) as conn:
             conn.execute("BEGIN IMMEDIATE")
             row = conn.execute(
@@ -413,7 +422,8 @@ class PoolCoordinator:
             raise PoolServiceError("clock_invalid")
         self.expire_jobs(now=now)
         with self._lock:
-            if not isinstance(authenticated_worker_id, str) or not authenticated_worker_id:
+            if (not isinstance(authenticated_worker_id, str) or not authenticated_worker_id
+                    or len(authenticated_worker_id.encode("utf-8")) > 256):
                 raise PoolServiceError("worker_identity_invalid")
             if not isinstance(submission, Mapping):
                 raise PoolServiceError("submission_invalid")
