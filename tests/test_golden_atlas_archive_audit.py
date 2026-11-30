@@ -30,6 +30,14 @@ class GoldenAtlasArchiveAuditTests(unittest.TestCase):
             self.assertEqual(report["summary"]["repeated_path_group_count"], 0)
             self.assertEqual(len(report["manifest_sha256"]), 64)
 
+    def test_rejects_traversal_directory_entries(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive_path = Path(temp) / "unsafe-directory.zip"
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr("../", b"")
+            with self.assertRaisesRegex(ArchiveAuditError, "traversal"):
+                audit_archives((archive_path,))
+
     def test_rejects_symlink_members_without_extracting(self):
         with tempfile.TemporaryDirectory() as temp:
             archive_path = Path(temp) / "unsafe.zip"
