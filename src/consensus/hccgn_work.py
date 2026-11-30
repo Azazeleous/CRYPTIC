@@ -22,6 +22,7 @@ HEADER_FORMAT = ">8sH32sQQQ32s32sIIIHQ32s"
 HEADER_SIZE = struct.calcsize(HEADER_FORMAT)
 PRIMARY_MODULUS = 97_152
 COMPACT_MODULUS = 1_518
+MAX_WORK_ATTEMPTS = 100_000_000
 
 class HCCGNWorkError(ValueError):
     pass
@@ -30,7 +31,7 @@ def sha256(data: bytes) -> bytes:
     return hashlib.sha256(data).digest()
 
 def network_hash(network_id: str) -> bytes:
-    if not isinstance(network_id, str) or not network_id:
+    if not isinstance(network_id, str) or not network_id or len(network_id.encode("utf-8")) > 256:
         raise HCCGNWorkError("network_id_invalid")
     return sha256(network_id.encode("utf-8"))
 
@@ -213,8 +214,12 @@ def mine_nonce(
     Every visited nonce remains inside the caller's signed half-open interval;
     the encoded header, work digest, and consensus target are unchanged.
     """
+    if not isinstance(header, HCCGNWorkHeader):
+        raise HCCGNWorkError("work_header_object_required")
     _u(start_nonce, 64, "start_nonce")
     _u(max_attempts, 64, "max_attempts", 1)
+    if max_attempts > MAX_WORK_ATTEMPTS:
+        raise HCCGNWorkError("attempt_budget_out_of_bounds")
     if start_nonce + max_attempts > (1 << 64):
         raise HCCGNWorkError("nonce_range_overflow")
 
