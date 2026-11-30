@@ -244,3 +244,16 @@ The three sensitive-name warnings are two `.env.example` templates (445 bytes ea
 
 ---
 The Architect / Nexus / Cryptic News LLC / Project: The Nexus Generation: GaiaSSoul / SERIES: The Nexus of Gaia / ID: 137451921129154222|040592|433855274
+
+
+## Historical branch lineage spot-checks
+
+The six closed/unmerged PR-linked branches were not merged wholesale. Targeted source-file SHA comparisons provide the following evidence:
+
+- **PR #1 / four-lane mining:** mining/barrel_roll.py and mining/scheduler.py are byte-identical between feature/four-lane-mining-pq and its later feat/adaptive-sha256d-mainline successor. The old branch does not contain src/mining/sha256d.py.
+- **PR #3 / adaptive SHA-256d:** src/mining/sha256d.py is byte-identical between feat/hccgn-adaptive-miner-v1 and feat/adaptive-sha256d-mainline.
+- **PR #21 / supervised transport:** src/ingestion/supervised_http.py, src/ingestion/pq_security.py, and src/ingestion/four_lane_regtest.py are byte-identical between feat/v2-3-supervised-https-request and feat/supervised-transport-mainline.
+- **PR #29 / HCCGN and GCF:** src/consensus/hccgn_work.py, src/consensus/independent_verifier.py, src/consensus/peer_transport.py, src/consensus/runtime.py, src/consensus/gcf.py, and tests/test_hccgn_work.py are byte-identical between feat/gcf-five-stage-completion and feat/gcf-adam-mainline. The queried paths src/consensus/gcf_roundchange.py and src/consensus/adam.py were not present in either branch; no equivalence claim is made for those paths.
+- **PR #34 / #35 / GOD sequence-anchor proposals:** both historical branches have different Worker and runbook content from current main. Their earlier CRYPTIC-GOD-ANCHOR-AUTH/1 transition signer is superseded. Current main's runbook explicitly identifies the GCF/1 finality-certificate path and pinned validator-set checks as the current anchor authorization path. Do not cherry-pick the historical GOD-transition Worker or its old deployment instructions into the current service.
+
+These are targeted file-identity and contract-lineage checks, not a full semantic audit of every file in all 55 refs. The remaining merged-PR code is represented by mainline and its current CI/test profile; a complete manual review of every historical diff is still a separate work item.
