@@ -254,8 +254,9 @@ export async function ingestFile({ relativePath }) {
     throw new Error("Absolute, backslash, or NUL-containing paths are not accepted");
   }
   const rawSegments = relativePath.split("/");
-  if (rawSegments.some(segment => segment === "." || segment === "..")) {
-    throw new Error("Non-canonical or traversal paths are rejected");
+  if (rawSegments.some(segment => !segment || segment === "." || segment === "..")
+      || /^[A-Za-z]:/.test(rawSegments[0])) {
+    throw new Error("Non-canonical, drive, or traversal paths are rejected");
   }
   const normalized = path.normalize(relativePath);
   const segments = normalized.split(/[\\/]+/).filter(Boolean);
