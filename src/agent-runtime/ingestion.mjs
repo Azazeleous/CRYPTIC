@@ -31,7 +31,8 @@ function boundedInteger(name, fallback, minimum, maximum) {
 
 const maxFileBytes = boundedInteger("CRYPTIC_INGEST_MAX_FILE_BYTES", 1048576, 1, 16777216);
 const chunkChars = boundedInteger("CRYPTIC_INGEST_CHUNK_CHARS", 6000, 256, 20000);
-const overlapChars = boundedInteger("CRYPTIC_INGEST_OVERLAP_CHARS", 400, 0, chunkChars - 1);
+const overlapChars = boundedInteger("CRYPTIC_INGEST_OVERLAP_CHARS", 400, 0, Math.floor(chunkChars / 2));
+const maxChunksPerObservation = 10000;
 const maxMetadataBytes = boundedInteger("CRYPTIC_INGEST_MAX_METADATA_BYTES", 16384, 1, 65536);
 const maxLedgerBytes = boundedInteger("CRYPTIC_INGEST_MAX_LEDGER_BYTES", 134217728, 1, 536870912);
 
@@ -122,14 +123,15 @@ async function readLedgerState(forceVerify = false) {
     info = await lstat(ledgerPath());
   } catch (error) {
     if (error.code === "ENOENT") {
-      ledgerCache = { bytes: 0, count: 0, lastHash: ZERO_HASH, mtimeMs: 0 };
+      ledgerCache = { path: ledgerPath(), bytes: 0, count: 0, lastHash: ZERO_HASH, mtimeMs: 0 };
       return ledgerCache;
     }
     throw error;
   }
   if (info.isSymbolicLink() || !info.isFile()) throw new Error("ingestion ledger must be a regular non-symlink file");
   if (info.size > maxLedgerBytes) throw new Error("ingestion ledger exceeds configured size limit");
-  if (!forceVerify && ledgerCache && ledgerCache.bytes === info.size && ledgerCache.mtimeMs === info.mtimeMs) {
+  if (!forceVerify && ledgerCache && ledgerCache.path === ledgerPath()
+      && ledgerCache.bytes === info.size && ledgerCache.mtimeMs === info.mtimeMs) {
     return ledgerCache;
   }
 
@@ -159,7 +161,7 @@ async function readLedgerState(forceVerify = false) {
     previousHash = recordHash;
     count += 1;
   }
-  ledgerCache = { bytes: info.size, count, lastHash: previousHash, mtimeMs: info.mtimeMs };
+  ledgerCache = { path: ledgerPath(), bytes: info.size, count, lastHash: previousHash, mtimeMs: info.mtimeMs };
   return ledgerCache;
 }
 
@@ -190,6 +192,7 @@ async function appendLedgerRecords(records) {
     }
     const info = await lstat(ledgerPath());
     ledgerCache = {
+      path: ledgerPath(),
       bytes: info.size,
       count: state.count + records.length,
       lastHash: previousHash,
@@ -209,6 +212,7 @@ async function appendObservation({ source, text, mediaType = "text/plain", metad
   metadata = normalizeMetadata(metadata);
   const sourceDigest = digest(text);
   const chunks = splitChunks(text);
+  if (chunks.length > maxChunksPerObservation) throw new Error("Ingestion payload would create too many chunks");
   const ingestedAt = new Date().toISOString();
   const observationId = randomUUID();
   const records = chunks.map((chunk, index) => ({
@@ -246,8 +250,10 @@ export async function ingestText({ text, source = "operator:text", metadata = {}
 
 export async function ingestFile({ relativePath }) {
   if (typeof relativePath !== "string" || !relativePath.trim()) throw new TypeError("relative_path is required");
-  if (relativePath.includes("\0") || path.isAbsolute(relativePath)) throw new Error("Absolute or NUL-containing paths are not accepted");
-  const rawSegments = relativePath.split(/[\\/]+/);
+  if (relativePath.includes("\0") || relativePath.includes("\\") || path.isAbsolute(relativePath)) {
+    throw new Error("Absolute, backslash, or NUL-containing paths are not accepted");
+  }
+  const rawSegments = relativePath.split("/");
   if (rawSegments.some(segment => segment === "." || segment === "..")) {
     throw new Error("Non-canonical or traversal paths are rejected");
   }
