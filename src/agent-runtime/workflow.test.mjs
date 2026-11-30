@@ -40,3 +40,19 @@ test("workflow planner rejects dependency cycles", () => {
     ]
   }), /dependency cycle/);
 });
+
+
+test("workflow planner rejects malformed inputs instead of silently dropping them", () => {
+  assert.throws(() => buildWorkflowPlan({
+    steps: [{ id: "a", capability: "cryptic.status", inputs: "not-an-object" }]
+  }), /inputs must be an object/);
+  assert.throws(() => buildWorkflowPlan({
+    steps: [{ id: "a", capability: "cryptic.status", unexpected: true }]
+  }), /unsupported property/);
+  assert.throws(() => buildWorkflowPlan({
+    steps: [
+      { id: "a", capability: "cryptic.status" },
+      { id: "b", capability: "cryptic.status", depends_on: ["a", "a"] }
+    ]
+  }), /duplicate step ids/);
+});
