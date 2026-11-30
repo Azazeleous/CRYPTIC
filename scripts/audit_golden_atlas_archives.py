@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Inventory Golden Atlas ZIPs without extracting or executing their contents."""
 from __future__ import annotations
-import argparse, hashlib, json, math, os, re, stat, sys, unicodedata, zipfile
+import argparse, bz2, hashlib, json, lzma, math, os, re, stat, sys, unicodedata, zipfile, zlib
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
 from typing import Iterable
@@ -62,17 +62,19 @@ def inspect_archive(path: Path) -> dict:
             if len(infos) > MAX_ENTRIES_PER_ARCHIVE:
                 raise ArchiveAuditError("archive contains too many entries: " + str(path))
             for info in infos:
+                raw_name = info.filename
+                check_name = raw_name[:-1] if info.is_dir() and raw_name.endswith("/") else raw_name
+                member_path = validate_member_path(check_name)
+                mode = (info.external_attr >> 16) & 0xFFFF
+                if stat.S_ISLNK(mode):
+                    raise ArchiveAuditError("symbolic-link member rejected: " + member_path)
                 if info.is_dir():
                     continue
-                member_path = validate_member_path(info.filename)
                 folded = member_path.casefold()
                 if member_path in seen_paths or folded in seen_casefold:
                     raise ArchiveAuditError("duplicate or case-colliding path: " + member_path)
                 seen_paths.add(member_path)
                 seen_casefold.add(folded)
-                mode = (info.external_attr >> 16) & 0xFFFF
-                if stat.S_ISLNK(mode):
-                    raise ArchiveAuditError("symbolic-link member rejected: " + member_path)
                 if info.flag_bits & 0x1:
                     raise ArchiveAuditError("encrypted member rejected: " + member_path)
                 if info.file_size < 0 or info.file_size > MAX_ENTRY_BYTES:
@@ -106,7 +108,7 @@ def inspect_archive(path: Path) -> dict:
                     "sha256": entry_sha, "extension": PurePosixPath(member_path).suffix.lower(),
                     "sensitive_name_review": sensitive,
                 })
-    except (zipfile.BadZipFile, zipfile.LargeZipFile, RuntimeError, OSError) as exc:
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, RuntimeError, OSError, EOFError, NotImplementedError, zlib.error, lzma.LZMAError, OSError) as exc:
         raise ArchiveAuditError("invalid or unreadable ZIP " + str(path) + ": " + str(exc)) from exc
     entries.sort(key=lambda item: item["path"])
     return {
