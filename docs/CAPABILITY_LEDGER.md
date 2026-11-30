@@ -190,3 +190,23 @@ The status text above previously described the PR #42 implementation as an unmer
 PR #43 is also merged into main at merge commit `d7e9d33471c5585aed81ff80e09344a4b3f3ad8b`; its final head was `d3e4f569a3385bba3990f185a82f6d5002079926`. All four workflows completed successfully (runs 45355975610, 45355975503, 45355975733, 45355975547). The unified profile router is therefore mainline implementation, not a pending PR #42 branch capability.
 
 These repository CI results verify the documented test profile only. They do not establish external validator/justice authorities, HSM custody, physical durability, external payouts, production activation, or a project-specific Hamiltonian potential.
+
+
+## Finalization branch updates — 2026-11-30
+
+| Capability | Status | Boundary |
+|---|---|---|
+| Eight-register reversible ARX state transform | implemented and CI-verified in draft PR #47 | Exact inverse for modular addition, XOR, ROTL 7/12, and reversible register-bank rotation. State permutation only; not a cryptographic hash or proof-of-work replacement. |
+| Symplectic numeric and memory hardening | implemented and CI-verified in draft PR #47 | Rejects coercive/non-finite scalars, bounds phase dimensions, trajectory steps, total output values, and discrete modulus. |
+| HCCGN direct work-window bound | implemented and CI-verified in draft PR #47 | Direct mine_nonce calls now enforce a hard attempt ceiling, header type, and uint64 nonce interval. |
+| Mining receipt commit confirmation | implemented and CI-verified in draft PR #47 | Requires a 64-character hexadecimal record hash and a nonnegative non-Boolean sequence before reporting persistence. |
+| Full uint64 pool nonce persistence | implemented and CI-verified in draft PR #47 | SQLite nonce column migrated transactionally from INTEGER to canonical decimal TEXT; read/write/replay and legacy migration tests cover the full uint64 range. |
+| Golden Atlas archive manifest | implemented and CI-verified in draft PR #47 | Streams and hashes archive entries without extraction/execution; reports identical content manifests, repeated content, path conflicts, traversal/symlink/encryption/CRC/compression-ratio findings. |
+| Local ingestion hash-chain ledger | implemented and CI-verified in draft PR #46 | Unicode-safe chunk offsets, bounded metadata/files/ledger, serialized append, fsync, canonical SHA-256 chain, and read-time verification. One writer process per ledger path; not external WORM or public anchoring. |
+| Provider remote opt-in and I/O bounds | implemented and CI-verified in draft PR #46 | Local Ollama default; remote OpenAI-compatible endpoint requires HTTPS, explicit environment opt-in, and API key; redirects denied and request/response sizes/timeouts bounded. No native Gemini/Anthropic protocol claim. |
+
+Draft PR #47 code head 31e124d4b6bfbef22829faa44ab61fc85e5278c5 passed all five observed workflows: CRYPTIC CI, mining-engine tests, production-gate contracts (Ubuntu and Windows), GAIA local trophy, and Golden Atlas Archive Audit. Documentation-only updates followed that code head. PR #47 remains a draft and has not been merged.
+
+Draft PR #46 code head 1ac397c211f3bf332b9f0773ca924f79685beeac passed all five observed workflows. A real local Ollama response, an external MCP client's initialize/tools/list/tools/call sequence, and Termux/Windows host deployment remain unverified.
+
+These are repository test results, not proof of production activation, external provider connectivity, public-pool operation, payout capability, hardware acceleration, or external ledger anchoring.
