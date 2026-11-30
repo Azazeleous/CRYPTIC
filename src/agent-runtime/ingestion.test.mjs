@@ -49,13 +49,22 @@ test("metadata and source fields reject coercion and secret-like keys", async ()
   await assert.rejects(() => ingestText({ text: "x", metadata: { api_key: "not-stored" } }), /sensitive metadata key/);
 });
 
-test("file ingestion rejects traversal and symlink escapes", async () => {
+test("file ingestion rejects traversal and symlink escapes", async (t) => {
   const root = process.env.CRYPTIC_INGEST_ROOT;
   const outside = path.join(temp, "outside.md");
   await writeFile(outside, "outside");
   await assert.rejects(() => ingestFile({ relativePath: "../outside.md" }), /traversal/);
-  await symlink(outside, path.join(root, "escape.md"));
+  try {
+    await symlink(outside, path.join(root, "escape.md"));
+  } catch (error) {
+    if (process.platform === "win32" && ["EPERM", "EACCES"].includes(error.code)) {
+      t.skip("Windows runner does not permit creating symlinks");
+      return;
+    }
+    throw error;
+  }
   await assert.rejects(() => ingestFile({ relativePath: "escape.md" }), /escapes/);
+  await assert.rejects(() => ingestFile({ relativePath: "folder\\escape.md" }), /backslash/);
 });
 
 test("ledger corruption is surfaced and blocks further append", async () => {
