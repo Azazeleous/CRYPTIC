@@ -4,6 +4,8 @@ import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promis
 import os from "node:os";
 import path from "node:path";
 
+const originalRoot = process.env.CRYPTIC_INGEST_ROOT;
+const originalStore = process.env.CRYPTIC_INGEST_DIR;
 const temp = await mkdtemp(path.join(os.tmpdir(), "cryptic-ingestion-test-"));
 process.env.CRYPTIC_INGEST_ROOT = path.join(temp, "root");
 process.env.CRYPTIC_INGEST_DIR = path.join(temp, "store");
@@ -58,6 +60,7 @@ test("file ingestion rejects traversal and symlink escapes", async (t) => {
   await assert.rejects(() => ingestFile({ relativePath: "../outside.md" }), /traversal/);
   await assert.rejects(() => ingestFile({ relativePath: "C:/outside.md" }), /Absolute|drive/);
   await assert.rejects(() => ingestFile({ relativePath: "folder//file.md" }), /Non-canonical/);
+  await assert.rejects(() => ingestFile({ relativePath: "folder\\escape.md" }), /backslash/);
   try {
     await symlink(outside, path.join(root, "escape.md"));
   } catch (error) {
@@ -68,7 +71,6 @@ test("file ingestion rejects traversal and symlink escapes", async (t) => {
     throw error;
   }
   await assert.rejects(() => ingestFile({ relativePath: "escape.md" }), /escapes/);
-  await assert.rejects(() => ingestFile({ relativePath: "folder\\escape.md" }), /backslash/);
 });
 
 test("ledger corruption is surfaced and blocks further append", async () => {
@@ -81,5 +83,9 @@ test("ledger corruption is surfaced and blocks further append", async () => {
 });
 
 test.after(async () => {
+  if (originalRoot === undefined) delete process.env.CRYPTIC_INGEST_ROOT;
+  else process.env.CRYPTIC_INGEST_ROOT = originalRoot;
+  if (originalStore === undefined) delete process.env.CRYPTIC_INGEST_DIR;
+  else process.env.CRYPTIC_INGEST_DIR = originalStore;
   await rm(temp, { recursive: true, force: true });
 });
