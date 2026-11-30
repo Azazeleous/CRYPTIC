@@ -168,16 +168,25 @@ At source commit db726ee691c292df4e84777a6ed9f16c604e2206:
 
 This CI evidence verifies the repository test profile only; it does not establish production deployment, constant-time behavior, formal proof, hardware durability, or cross-platform storage power-loss guarantees.
 
-| Symplectic continuous phase-space engine | Implemented in PR #42 branch; Störmer-Verlet reversible step, bounded trajectory, finite-step energy-error tests | Not merged; no production Hamiltonian model supplied |
-| Discrete symplectic mining scheduler | Implemented in PR #42 branch; exact modular shear permutation, exhaustive finite-window coverage, HCCGN worker integration | Not merged; traversal-only, no hash-rate acceleration claim |
-| Pool nonce-range enforcement | Implemented in PR #42 branch; admission rejects proofs outside signed half-open job interval | Not merged; awaiting CI and independent review |
-| Pool canonical settlement gate | PR #42 branch requires GCF certificate plus exact durable ADAM commit match and optional sequence-anchor confirmation | Not merged; test authorities are not production authorities |
+| Symplectic continuous phase-space engine | implemented and CI-verified in merged PR #42 | Reversible kick-drift-kick Störmer-Verlet step, bounded trajectory, finite-state validation, and energy-error tests. Generic separable Hamiltonian interface only; no project-specific potential/gradient is supplied. |
+| Discrete symplectic mining scheduler | implemented and CI-verified in merged PR #42 | Exact modular shear permutation and inverse; exhaustive finite-window coverage including non-square windows; HCCGN worker integration. Traversal-order feature only; no hash-rate acceleration claim. |
+| Pool nonce-range enforcement | implemented and CI-verified in merged PR #42 | Pool admission rejects proofs outside the signed half-open job interval and binds the authenticated worker to the assigned job. |
+| Pool canonical settlement gate | implemented and CI-verified in merged PR #42 | Settlement requires an independently verified GCF certificate and exact durable ADAM commit match; anchor-bound proposals require exact external anchor confirmation. Internal reward credits are nonredeemable; no external payout rail or production authority is established. |
 
-| UnifiedMiningEngine schedule selector | Implemented on PR #42 branch; sequential-v1 default and explicit bounded symplectic HCCGN path | Latest PR head CI pending; not merged |
+| UnifiedMiningEngine profile/schedule router | implemented and CI-verified in merged PR #43 | Explicit SHA256D-80, four-lane SHA-256, and HCCGN-WORK/1 profiles; no heuristic fallback. Sequential scheduling is default; bounded symplectic scheduling is opt-in for HCCGN only and is recorded in receipts. |
 | Domain-specific Hamiltonian model | Generic separable Hamiltonian interface implemented; project-specific potential/gradient not supplied in source specification | Requires approved model and invariants |
 
 
-| Unbound inverse verification | Implemented on PR #42 branch and integrated into HCCGN primary/compact stride verification | Both right- and left-inverse identities are recorded; this is modular index reconstruction, not SHA-256 preimage inversion |
-| V5 four-dimensional lattice | Implemented on PR #42 branch; coordinate/ID bijection, nearest-neighbor graph, degree histogram | Exact 625 nodes and 2,000 undirected edges are tested |
-| Four-lane ticket verification | Implemented on PR #42 branch; lane tickets, shadow pairing, range boundaries, residue routes and inverse routes independently checked | Latest PR head CI pending; not merged |
-| Mining receipt memory ledger | Implemented on PR #42 branch as optional injected append-only seed-ledger integration | Receipt return includes sequence and record hash only after confirmed append; local ledger test verifies chain and record count |
+| Unbound inverse verification | implemented and CI-verified in merged PR #42 | Generic injected inverse/forward verifier checks both F(F^-1(Y)) = Y and F^-1(F(X)) = X for supplied values. HCCGN primary/compact stride verification uses it. This is modular index reconstruction, not SHA-256 preimage inversion. |
+| V5 four-dimensional lattice | implemented and CI-verified in merged PR #42 | Coordinate/ID bijection, nearest-neighbor graph, and exact degree histogram; 625 nodes, 2,000 undirected edges, origin ID 312. |
+| Four-lane ticket verification | implemented and CI-verified in merged PR #42 | Distinct per-lane tickets, explicit shadow pairing, disjoint compute ranges, residue routes, and inverse-route metadata are independently recomputed and checked. |
+| Mining receipt memory ledger | implemented and CI-verified in merged PR #42 | Optional injected append-only seed-ledger integration; returns sequence and record hash only after confirmed append. Local hash-chain/Merkle evidence is not an externally anchored or WORM durability guarantee. |
+
+
+## PR #42 / #43 mainline reconciliation — 2026-11-30
+
+The status text above previously described the PR #42 implementation as an unmerged branch. That was stale documentation. PR #42 is merged into main at merge commit `b50fc6d892168f5d54a96fe0d5f3893ab9613c86`; its final head was `218ee310133cfc730ea2821f2c9539bccd45e14f`. All four workflows on that final head completed successfully: CRYPTIC CI, mining-engine tests, production-gate contracts, and GAIA local trophy mining (runs 45486646313, 45486646314, 45486646484, 45486646317).
+
+PR #43 is also merged into main at merge commit `d7e9d33471c5585aed81ff80e09344a4b3f3ad8b`; its final head was `d3e4f569a3385bba3990f185a82f6d5002079926`. All four workflows completed successfully (runs 45355975610, 45355975503, 45355975733, 45355975547). The unified profile router is therefore mainline implementation, not a pending PR #42 branch capability.
+
+These repository CI results verify the documented test profile only. They do not establish external validator/justice authorities, HSM custody, physical durability, external payouts, production activation, or a project-specific Hamiltonian potential.
