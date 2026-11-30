@@ -1,0 +1,239 @@
+# CRYPTIC — 55-Branch Finalization Audit
+**[SS][TDOC-META-WRAPPER-V13-§-CRYPTIC-FINALIZATION-AUDIT]**  
+**Date:** 2026-11-30  
+**Status:** Inventory complete; technical remediation and final consolidation in progress.  
+**Canonical source:** Azazeleous/CRYPTIC  
+**Baseline:** `main` (default branch)  
+**Scope:** 55 repository branches, 46 pull requests, Golden Atlas / AI Studio source alignment.
+
+## 1. Governing acceptance rule
+
+Apply the Creed of Admittance to every branch and required function:
+
+`ADMIT(x) = Authorization AND Capacity AND Verification AND Boundary AND Provenance/Privacy`
+
+Each branch and each required function receives its own result. A parent cannot be GREEN while a required child is unresolved.  
+- **GREEN:** every required predicate has evidence.
+- **YELLOW:** evidence is incomplete or unknown.
+- **RED:** a required predicate fails.
+
+Use the workflow: **inspect → isolate → integrate → test → document → review**. Preserve specialist repositories as sources of truth. Do not merge merely to reduce the branch count.
+
+## 2. Repository inventory
+
+The GitHub branch search returned exactly **55 branches**. The 46 pull requests map to 46 branch heads. The remaining nine are five preserved pre-rebase backups, three branches with no unique commits relative to current `main`, and `main` itself.
+
+### 2.1 Merged pull-request branches — 38
+
+These pull requests report `merged=true`; their implementation history is already represented in the repository's mainline. Review current mainline behavior and evidence rather than merging these branch heads again.
+
+| PR | Branch | Result |
+|---:|---|---|
+| 2 | `feature/crystalline-admission-v1` | Merged |
+| 4 | `feat/pow-receipt-wallet-bridge` | Merged |
+| 5 | `feat/cryptic-provenance-index-v1` | Merged |
+| 6 | `feat/provenance-federation-v1` | Merged |
+| 7 | `feat/provenance-attestation-v1-1` | Merged |
+| 8 | `feat/provenance-trust-lifecycle-v1-2` | Merged |
+| 9 | `feat/cryptic-root-of-trust-v1-3` | Merged |
+| 10 | `feat/cryptic-distributed-trust-v1-4` | Merged |
+| 11 | `feat/cryptic-source-registry-v1-5` | Merged |
+| 12 | `feat/cryptic-readonly-rpc-v1-6` | Merged |
+| 13 | `feat/cryptic-raw-observation-journal-v1-7` | Merged |
+| 14 | `feat/cryptic-chain-normalization-v1-8` | Merged |
+| 15 | `feat/cryptic-deterministic-replay-v1-9` | Merged |
+| 16 | `feat/ingestion-v2-bounded-runtime` | Merged |
+| 17 | `feat/ingestion-v2-0-1-deadline-accounting` | Merged |
+| 18 | `feat/ingestion-v2-1-rpc-deadlines` | Merged |
+| 19 | `test/ingestion-v2-1-1-deadline-regressions` | Merged |
+| 20 | `feat/v2-2-isolated-dns-resolver` | Merged |
+| 22 | `feat/fgr-ice-four-lane-regtest` | Merged |
+| 23 | `feat/pq-transport-regtest-binding` | Merged |
+| 24 | `feat/pq-signed-adapter-manifests` | Merged |
+| 25 | `feat/acvp-transport-node-canvas` | Merged |
+| 26 | `feat/gaia-instant-trophy-solver-v1` | Merged |
+| 27 | `feat/apex-reference-gcf-adam` | Merged |
+| 28 | `feat/gcf-adam-apex-consensus-v1` | Merged |
+| 30 | `feat/adaptive-sha256d-mainline` | Merged |
+| 31 | `feat/supervised-transport-mainline` | Merged |
+| 32 | `feat/gcf-adam-mainline` | Merged |
+| 33 | `feat/production-gates-v1` | Merged |
+| 36 | `feat/error-correction-storage-v1` | Merged |
+| 37 | `feat/sos-extension-runtime-v1` | Merged |
+| 38 | `feat/device-enrollment-v1` | Merged |
+| 39 | `feat/supervised-http-platform-v1` | Merged |
+| 40 | `feat/sos-supervised-process-v1` | Merged |
+| 41 | `feat/canonical-asset-identity-v1` | Merged |
+| 42 | `feat/multiplexed-sos-sparsebundle-v1` | Merged |
+| 43 | `feat/unified-mining-engine-v1` | Merged |
+| 44 | `fix/ci-live-readonly-rpc-smoke-tests` | Merged |
+
+### 2.2 Closed, not merged — six branches
+
+These are retained for forensic comparison. They are not merge candidates without a documented gap analysis.
+
+| PR | Branch | Current disposition |
+|---:|---|---|
+| 1 | `feature/four-lane-mining-pq` | Superseded by the later adaptive SHA-256d mainline; compare any unique PQ/miner requirements before archival. |
+| 3 | `feat/hccgn-adaptive-miner-v1` | Superseded by later mining integration; compare only for behavior not carried forward. |
+| 21 | `feat/v2-3-supervised-https-request` | Superseded by the later supervised transport mainline; do not merge the old divergent branch wholesale. |
+| 29 | `feat/gcf-five-stage-completion` | Superseded by the later GCF/ADAM mainline; do not merge the old divergent branch wholesale. |
+| 34 | `fix/god-authorized-sequence-anchor` | Historical proposal; current production-gate runbook says this authorization path is superseded. |
+| 35 | `feat/god-authorized-sequence-anchor` | Historical proposal; current production-gate runbook says this authorization path is superseded. |
+
+Comparison evidence:
+- PR #1 and #3 are divergent historical branches; PR #30 is the later merged mining mainline.
+- PR #21 is 71 commits ahead of current main but 741 behind; PR #31 is the merged transport mainline and contains the later consolidated implementation.
+- PR #29 is 72 commits ahead of current main but 739 behind; PR #32 is the merged GCF/ADAM mainline.
+- PR #34/#35 modify the old GOD-signed transition proposal. The current `docs/PRODUCTION_GATES_RUNBOOK.md` explicitly says the old transition proposal is superseded: proposal admission uses the active validator-set policy, and anchor advancement requires an independently verified GCF finality certificate bound to the exact old/new anchor tuple.
+
+### 2.3 Open draft pull requests — two branches
+
+| PR | Branch | Review disposition |
+|---:|---|---|
+| 45 | `feat/miner-input-hardening-v1` | Keep open for targeted boundary fixes and regression tests. The diff correctly rejects Boolean-as-integer inputs and validates lane metadata. Additional nonce-window overflow checks are still required. |
+| 46 | `feat/golem-mcp-runtime-v1` | Keep draft. The branch explicitly describes an initial scaffold and lists local execution, MCP interoperability, GitHub token/allowlist verification, and Termux/Windows checks as pending. |
+
+No combined status checks were returned for either PR head in this audit. Neither PR is recorded as CI-passing here.
+
+### 2.4 Branches without a pull request — three
+
+The compare endpoint reports zero commits ahead of current `main` for each branch. Preserve the branch refs until the archival decision is separately approved; do not merge them.
+
+- `feat/independent-randomx-pool-miner-v1`
+- `feat/v2-2-pinned-http-transport`
+- `feature/adam-apex-validator`
+
+### 2.5 Preserved pre-rebase backups — five
+
+Treat these as immutable historical evidence. Do not merge or delete during this pass.
+
+- `backup/pr-33-pre-rebase-45c3c34-20261124`
+- `backup/pr-37-pre-rebase-7fb6270-20261124`
+- `backup/pr-39-pre-rebase-ea8a495-20261124`
+- `backup/pr-40-pre-rebase-1a510de-20261124`
+- `backup/pr-41-pre-rebase-128212c-20261124`
+
+### 2.6 Main
+
+- `main` — canonical CRYPTIC source branch. Keep as the protected integration baseline; no force-push or wholesale branch replacement.
+
+## 3. Confirmed current-main architecture
+
+The repository README and architecture documents describe CRYPTIC as a source-grounded, extensible model/runtime with evidence-before-claims, provenance for ingested observations, least privilege, local-first operation, remedy-driven reliability, reproducibility, and safe extension absorption.
+
+Confirmed current-main areas include:
+- finite-window four-lane SHA-256 reference miner and reversible barrel-roll framing;
+- SHA-256d reference scanner and unified mining profiles;
+- HCCGN-WORK/1 and GCF/1 reference consensus stack;
+- symplectic phase-space scheduling as a finite-window permutation, not a hash accelerator;
+- provenance, source registry, observation journal, replay, and asset identity;
+- error-correction reference stack;
+- signed declarative extensions and capability-scoped virtual computer;
+- consent-bound device enrollment;
+- supervised HTTP transport and production-gate adapters.
+
+The README and capability ledger explicitly retain limits: no claim of production coin miner/pool client, no arbitrary extension execution, no hard OS isolation, no WORM/physical durability guarantee, no external authority or validator keys manufactured by the repository, and no complete external provider coverage.
+
+## 4. Open technical findings
+
+### 4.1 PR #45 — miner input hardening
+
+The proposed validation is directionally correct. Before merge, add and test:
+- reject any nonce window where `start_nonce + count - 1` exceeds `2^64 - 1`;
+- validate the full range before starting workers so no lane can raise an overflow midway through scanning;
+- test zero-length windows, the last valid nonce, exact uint64 boundary, and one-past-boundary;
+- ensure malformed result metadata cannot be represented as a verified candidate;
+- preserve the four-lane disjointness and deterministic lowest-ordinal winner rules.
+
+### 4.2 PR #46 — Golem runtime and ingestion
+
+The architecture has useful boundaries: loopback by default, token-gated non-loopback bind, explicit GitHub allowlist, immutable Git blob retrieval, bounded local ingestion, plan-only workflow DAG, and no arbitrary shell execution. The following remain remediation candidates before promotion:
+- bind a GitHub file receipt to the exact manifest, commit SHA, tree SHA, path, and blob SHA; the current ingest call verifies the blob bytes but the caller-supplied path label is not proven to belong to that manifest;
+- return and persist the resolved commit SHA in the manifest receipt;
+- validate provider timeout configuration and bound provider response size;
+- validate workflow `inputs` types rather than silently replacing malformed values with an empty object;
+- validate all ingestion environment limits at startup;
+- make chunking Unicode-safe and ensure chunk reconstruction reproduces the original source bytes;
+- serialize concurrent ledger appends and add a verifiable hash-chain or equivalent integrity check before describing the ledger as tamper-evident;
+- bound status reads rather than loading an unbounded ledger into memory;
+- add request schema, invalid-JSON, duplicate-key, path-race, symlink, oversized input, invalid UTF-8, and concurrent-write tests;
+- keep the MCP claim limited to the implemented stateless JSON-RPC subset until official-client conformance is demonstrated.
+
+### 4.3 Historical security/consensus branches
+
+Do not reintroduce the superseded GOD transition signing path. Keep GCF/1 and GCF/2 version boundaries explicit; do not reinterpret GCF/1 signatures as GCF/2. The current runbook and protocol decision records are the governing sources.
+
+### 4.4 Reversible transformations and hashing
+
+Exact inversion is valid for bijective operations such as fixed-width modular addition/subtraction, XOR with the same operand, and rotations with opposite rotations. Ordinary shifts that discard bits are not bijective unless displaced bits are retained. Reversible ARX/state transforms are diagnostics, state reconstruction, and audit tools; they do not invert SHA-256/SHA-256d or replace consensus proof-of-work.
+
+## 5. Golden Atlas and AI Studio source alignment
+
+The following source-derived requirements are carried forward:
+
+1. **AE.SL6.DUALTRACE.4P:** four independently ticketed lanes, two opposing pairs, explicit polarity, retained source/opposing ticket identity, fractional checkpoints, midpoint comparison, and whole-cycle inverse closure. Lane order alone is not proof of mathematical inversion.
+2. **AE.MINERVA.UNBOUND.INVERSE:** generic inverse verification checks `F(F^-1(Y)) = Y`; forward and inverse operators must share compatible domains, codomains, and parameters.
+3. **AE.AXS.POLYGLOT / AE.SOVEREIGN.OS:** preserve existing AI Studio types and engines; add shared versioned contracts and manifests without duplicate canonical type systems. Keep contracts → service implementations → UI adapters as the dependency direction. Preserve PIPETHRUUC distinctions: `|` pipe, `>` output redirection, `<` input redirection, `<--` reverse redirection.
+4. **Computational graph and memory ledger:** use the existing graphing and cuboctahedral engines where present; persist source identity, operation, parameters, outputs, UTC time, monotonic duration, and verification evidence. Do not claim persistence without provider confirmation.
+5. **Adaptive Fill-Order Convergence:** reuse versioned seed results only when their source/dependency identities match; bound resource queues, deadlines, and branch budgets; do not promote incomplete seed output to final.
+6. **HCCGN arithmetic fabric:** retain the documented primary residue space 97,152 with 28,160 reduced residues, and compact wheel 1,518 with 440 reduced residues. Keep modular traversal/inversion distinct from cryptographic hash inversion.
+7. **Creed of Admittance:** every branch/function gets its own authorization, capacity, verification, boundary, and provenance/privacy outcome. Unknown evidence is YELLOW, not GREEN.
+
+### Pearl origin and 358-file AI Studio import
+
+The user's reported 358-file import and requested Pearl origin are not independently inspectable from this GitHub audit. Treat the AI Studio import as an external integration surface until its actual file manifest and build/test report are supplied.
+
+Required integration contract:
+- assign Pearl a stable canonical node ID and set its coordinate origin to `(0.0, 0.0)`;
+- preserve all 358 imported files as individually identified source artifacts, not one flattened blob;
+- record each file's path/name, byte size, media type, source repository/ref where known, content digest, import time, and ingestion/verification state;
+- connect files to Pearl through explicit graph edges and module ownership, not by overwriting source identity;
+- preserve duplicate candidates as aliases with evidence, not silent deletions;
+- keep origin coordinates separate from source hashes, commit identities, and execution state.
+
+## 6. Newly uploaded archive evidence
+
+The latest repository upload commit is `4f73e2c32fd208d705e3445b9df0f1f608fa53c0` and adds four binary archives to main:
+
+| Archive | Reported size |
+|---|---:|
+| `pearl.zip` | 10,832,269 bytes |
+| `lifeline.zip` | 1,706,987 bytes |
+| `graphing.zip` | 10,832,269 bytes |
+| `gaia-_-nexus-·-4d-sierpinski-&-golden-spiral-engine.zip` | 10,926,960 bytes |
+
+The repository text reader exposes filenames, sizes, and raw URLs but not the archive contents. Their internal file manifests, hashes, licenses, duplicates, and build status remain **unverified**. Do not claim these archives have been inspected or integrated until their contents are actually unpacked and inventoried.
+
+## 7. Finalization sequence
+
+1. Complete per-branch lineage and changed-file comparison for all 55 refs.
+2. Review each merged branch's current-main implementation and evidence; do not re-merge merged history.
+3. Compare closed-unmerged branches against their later merged successors and record any unique behavior before archival.
+4. Fix PR #45 boundary validation and add tests.
+5. Harden PR #46 provenance binding, ingestion durability, runtime validation, and platform tests.
+6. Inspect the four archive contents and produce a content-addressed manifest.
+7. Reconcile AI Studio's 358-file manifest with the CRYPTIC and Golden Atlas source manifests.
+8. Create one versioned integration candidate with deterministic tests, independent verification, documentation, and a complete provenance manifest.
+9. Require a reviewable PR and passing CI before any final merge. Preserve `main` and backup refs throughout.
+
+## 8. Current audit status
+
+| Area | Status |
+|---|---|
+| Branch inventory | GREEN — 55 branch names enumerated |
+| PR inventory | GREEN — PRs 1–46 enumerated |
+| Merged/unmerged/open classification | GREEN — based on GitHub PR metadata |
+| Orphan branch comparison | GREEN — three refs are zero commits ahead of main |
+| Historical successor mapping | YELLOW — successor content comparison still required |
+| PR #45 remediation | YELLOW — patch reviewed; boundary tests not run |
+| PR #46 remediation | YELLOW — source reviewed; runtime/platform tests not run |
+| Four uploaded ZIP internals | YELLOW — binary contents not available through text reader |
+| AI Studio 358-file import | YELLOW — user-reported; manifest not available here |
+| Full 55-branch code/test audit | YELLOW — inventory completed; full per-branch review remains |
+| Final consolidation / merge | NOT AUTHORIZED BY THIS AUDIT — wait for remediation evidence and review |
+
+**No source branch was force-updated, merged, deleted, or rewritten during this inventory pass.** This document is an audit checkpoint, not a claim that finalization is complete.
+
+---
+The Architect / Nexus / Cryptic News LLC / Project: The Nexus Generation: GaiaSSoul / SERIES: The Nexus of Gaia / ID: 137451921129154222|040592|433855274
