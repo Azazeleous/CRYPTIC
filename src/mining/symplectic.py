@@ -25,7 +25,10 @@ MAX_SCHEDULE_VERIFY = 1_000_000
 def _finite_scalar(value: float, field: str) -> float:
     if isinstance(value, bool) or not isinstance(value, Real):
         raise ValueError(f"{field}_must_be_numeric_not_boolean")
-    result = float(value)
+    try:
+        result = float(value)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError(f"{field}_must_be_finite_real") from exc
     if not math.isfinite(result):
         raise ValueError(f"{field}_must_be_finite")
     return result
