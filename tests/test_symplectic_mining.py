@@ -103,6 +103,8 @@ class SymplecticPhaseSpaceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             PhaseState((0.0,), (0.0,), time=True)
         with self.assertRaises(ValueError):
+            PhaseState((10 ** 1000,), (0.0,))
+        with self.assertRaises(ValueError):
             SeparableHamiltonian(lambda q: 0.0, lambda q: (0.0,), ("1.0",))
         system = SeparableHamiltonian(lambda q: 0.0, lambda q: (0.0,), (1.0,))
         state = PhaseState((0.0,), (0.0,))
