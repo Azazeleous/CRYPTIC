@@ -215,16 +215,18 @@ class UnifiedMiningEngine:
             committed = self._ledger_append("mining.receipt", payload)
         except Exception as exc:
             raise MiningEngineError("receipt_ledger_commit_failed") from exc
-        if (not isinstance(committed, Mapping)
-                or not isinstance(committed.get("record_hash"), str)
-                or len(committed["record_hash"]) != 64):
+        record_hash = committed.get("record_hash") if isinstance(committed, Mapping) else None
+        sequence = committed.get("sequence") if isinstance(committed, Mapping) else None
+        if (not isinstance(record_hash, str) or len(record_hash) != 64
+                or any(character not in "0123456789abcdefABCDEF" for character in record_hash)
+                or isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0):
             raise MiningEngineError("receipt_ledger_commit_unconfirmed")
         metrics = dict(receipt.metrics)
         metrics["ledger"] = {
             "provider": "configured_append_only_ledger",
             "persistence_status": "committed",
             "sequence": committed.get("sequence"),
-            "record_hash": committed["record_hash"],
+            "record_hash": record_hash.lower(),
         }
         return replace(receipt, metrics=metrics)
 
