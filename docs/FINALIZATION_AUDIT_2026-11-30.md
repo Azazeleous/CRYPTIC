@@ -178,14 +178,17 @@ The following source-derived requirements are carried forward:
 9. **Reversible geometry:** preserve `realOrigPos` as immutable source coordinates; calculate forward anisotropic scaling and sphere inversion from the source each frame; reverse inversion and scaling independently; record invalid zero/non-finite vertices and round-trip residuals. The documented `12t mod 360°` value is a rotation phase indicator, not measured geometric torsion.
 10. **Provider federation:** IBM Granite / watsonx is a proposed `AE.AI.IBM.GRANITE` provider alongside GPT and Gemini. Granite Guardian is a safety assessor, not a cryptographic integrity verifier; cryptographic receipts remain independently checked.
 11. **Polyglot kernel:** preserve native language semantics behind one versioned intermediate representation and explicit backend adapters. Keep contracts → services → UI adapters as the dependency direction; do not replace existing AI Studio type systems or duplicate the existing graphing/cuboctahedral engines.
+12. **Golden Atlas federation:** Lifeline remains the operator interface/core window; Atlas discovers/correlates/graphs and Oracle evaluates/governs/records as the unified Golden Atlas Oracle; Cryptic-Nexus-Axis supplies computation/mining/verification; the accessibility layer multiplexes interaction; GeminIsland supplies the spatial world; Living Data Dashboard supplies observability; the ledger retains historical events. Quine is the portable accordion/bootstrap SDK that links existing projects across phone/tablet/laptop/desktop/server without rebuilding them.
+13. **Local-first reconciliation:** keep each project's local ledger and chunk cache separate. Reconcile immutable events through source-bound adapters; preserve conflicts as explicit variants rather than flattening or overwriting them. No live AI Studio API connection, external mount, or automatic corpus synchronization is claimed by this branch.
 
 ### Pearl origin and 358-file AI Studio import
 
 The user's reported 358-file import and requested Pearl origin are not independently inspectable from this GitHub audit. Treat the AI Studio import as an external integration surface until its actual file manifest and build/test report are supplied.
 
 Required integration contract:
-- assign Pearl a stable canonical node ID and set its coordinate origin to `(0.0, 0.0)`;
+- assign Pearl a stable canonical visual node ID and set its coordinate origin to `(0.0, 0.0)` without replacing Lifeline's operator-interface role;
 - preserve all 358 imported files as individually identified source artifacts, not one flattened blob;
+- map Graphing as a content alias of Pearl, GAIA engine as a separate spatial/geometry module, and Lifeline as a separate operator-interface application;
 - record each file's path/name, byte size, media type, source repository/ref where known, content digest, import time, and ingestion/verification state;
 - connect files to Pearl through explicit graph edges and module ownership, not by overwriting source identity;
 - preserve duplicate candidates as aliases with evidence, not silent deletions;
