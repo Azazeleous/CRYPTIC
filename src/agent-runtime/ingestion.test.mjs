@@ -47,6 +47,8 @@ test("metadata and source fields reject coercion and secret-like keys", async ()
   await assert.rejects(() => ingestText({ text: "x", source: { label: "object" } }), /source must be/);
   await assert.rejects(() => ingestText({ text: "x", metadata: [] }), /metadata must be/);
   await assert.rejects(() => ingestText({ text: "x", metadata: { api_key: "not-stored" } }), /sensitive metadata key/);
+  const prototypePayload = JSON.parse('{"__proto__":{"polluted":true}}');
+  await assert.rejects(() => ingestText({ text: "x", metadata: prototypePayload }), /forbidden object key/);
 });
 
 test("file ingestion rejects traversal and symlink escapes", async (t) => {
