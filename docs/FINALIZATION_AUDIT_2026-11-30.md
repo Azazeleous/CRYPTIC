@@ -143,7 +143,7 @@ The PR branch now contains a preflight range validator. It computes the exact ma
 
 ### 4.2 PR #46 — Golem runtime and ingestion
 
-The architecture has useful boundaries: loopback by default, token-gated non-loopback bind, explicit GitHub allowlist, immutable Git blob retrieval, bounded local ingestion, plan-only workflow DAG, and no arbitrary shell execution. The following remain remediation candidates before promotion:
+The architecture has useful boundaries: loopback by default, token-gated non-loopback bind, explicit GitHub allowlist, immutable Git blob retrieval, bounded local ingestion, plan-only workflow DAG, and no arbitrary shell execution. PR #46 has since been hardened: GitHub ingestion now re-resolves the ref and binds path + blob SHA to the expected commit SHA and deterministic manifest digest; the canonical Git blob NUL header and base64 whitespace handling were corrected; invalid UTF-8 is rejected; workflow inputs and duplicate dependencies fail closed; and dedicated GitHub manifest-binding tests were added. The CI workflow now syntax-checks all runtime modules and runs every `*.test.mjs` file. The targeted Golem runtime workflow (run `46478492325`) completed successfully, including syntax checks and runtime tests. At the last check, the broader mining-engine tests and CRYPTIC CI were still in progress, while production-gate and GAIA mining workflows were queued. The following remain remediation candidates before promotion:
 - bind a GitHub file receipt to the exact manifest, commit SHA, tree SHA, path, and blob SHA; the current ingest call verifies the blob bytes but the caller-supplied path label is not proven to belong to that manifest;
 - return and persist the resolved commit SHA in the manifest receipt;
 - validate provider timeout configuration and bound provider response size;
@@ -174,6 +174,10 @@ The following source-derived requirements are carried forward:
 5. **Adaptive Fill-Order Convergence:** reuse versioned seed results only when their source/dependency identities match; bound resource queues, deadlines, and branch budgets; do not promote incomplete seed output to final.
 6. **HCCGN arithmetic fabric:** retain the documented primary residue space 97,152 with 28,160 reduced residues, and compact wheel 1,518 with 440 reduced residues. Keep modular traversal/inversion distinct from cryptographic hash inversion.
 7. **Creed of Admittance:** every branch/function gets its own authorization, capacity, verification, boundary, and provenance/privacy outcome. Unknown evidence is YELLOW, not GREEN.
+8. **Void Matrix:** the documented four-dimensional lattice `{-2,-1,0,1,2}^4` contains 625 nodes and 2,000 nearest-neighbor edges; its deterministic address formula places the lattice origin at node 312. Keep that four-dimensional node ID distinct from Pearl's requested two-dimensional visual origin `(0.0, 0.0)`.
+9. **Reversible geometry:** preserve `realOrigPos` as immutable source coordinates; calculate forward anisotropic scaling and sphere inversion from the source each frame; reverse inversion and scaling independently; record invalid zero/non-finite vertices and round-trip residuals. The documented `12t mod 360°` value is a rotation phase indicator, not measured geometric torsion.
+10. **Provider federation:** IBM Granite / watsonx is a proposed `AE.AI.IBM.GRANITE` provider alongside GPT and Gemini. Granite Guardian is a safety assessor, not a cryptographic integrity verifier; cryptographic receipts remain independently checked.
+11. **Polyglot kernel:** preserve native language semantics behind one versioned intermediate representation and explicit backend adapters. Keep contracts → services → UI adapters as the dependency direction; do not replace existing AI Studio type systems or duplicate the existing graphing/cuboctahedral engines.
 
 ### Pearl origin and 358-file AI Studio import
 
@@ -222,13 +226,13 @@ The repository text reader exposes filenames, sizes, and raw URLs but not the ar
 | Orphan branch comparison | GREEN — three refs are zero commits ahead of main |
 | Historical successor mapping | YELLOW — successor content comparison still required |
 | PR #45 remediation | YELLOW — nonce-boundary preflight and regression tests committed; CI not yet reported |
-| PR #46 remediation | YELLOW — source reviewed; runtime/platform tests not run |
+| PR #46 remediation | YELLOW — manifest-bound ingestion and planner validation committed; targeted runtime workflow passed; broader repository tests/platform conformance still pending |
 | Four uploaded ZIP internals | YELLOW — binary contents not available through text reader |
 | AI Studio 358-file import | YELLOW — user-reported; manifest not available here |
 | Full 55-branch code/test audit | YELLOW — inventory completed; full per-branch review remains |
 | Final consolidation / merge | NOT AUTHORIZED BY THIS AUDIT — wait for remediation evidence and review |
 
-**No source branch was force-updated, merged, deleted, or rewritten during the inventory pass.** PR #45 received three additive commits on its existing review branch; no PR was merged. This audit branch was created after the initial 55-branch inventory, so it is a separate 56th branch and is not part of that baseline count. This document is an audit checkpoint, not a claim that finalization is complete.
+**No source branch was force-updated, merged, deleted, or rewritten during the inventory pass.** PR #45 received three additive commits on its existing review branch. PR #46 received additive provenance, planner-validation, test, and CI changes on its existing draft branch; its targeted Golem workflow passed. No PR was merged. This audit branch was created after the initial 55-branch inventory, so it is a separate 56th branch and is not part of that baseline count. This document is an audit checkpoint, not a claim that finalization is complete.
 
 ---
 The Architect / Nexus / Cryptic News LLC / Project: The Nexus Generation: GaiaSSoul / SERIES: The Nexus of Gaia / ID: 137451921129154222|040592|433855274
