@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Inventory Golden Atlas ZIPs without extracting or executing their contents."""
 from __future__ import annotations
-import argparse, bz2, hashlib, json, lzma, math, os, re, stat, sys, unicodedata, zipfile, zlib
+import argparse, hashlib, json, lzma, math, os, re, stat, sys, unicodedata, zipfile, zlib
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
 from typing import Iterable
@@ -108,7 +108,7 @@ def inspect_archive(path: Path) -> dict:
                     "sha256": entry_sha, "extension": PurePosixPath(member_path).suffix.lower(),
                     "sensitive_name_review": sensitive,
                 })
-    except (zipfile.BadZipFile, zipfile.LargeZipFile, RuntimeError, OSError, EOFError, NotImplementedError, zlib.error, lzma.LZMAError, OSError) as exc:
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, RuntimeError, OSError, EOFError, NotImplementedError, zlib.error, lzma.LZMAError) as exc:
         raise ArchiveAuditError("invalid or unreadable ZIP " + str(path) + ": " + str(exc)) from exc
     entries.sort(key=lambda item: item["path"])
     return {
