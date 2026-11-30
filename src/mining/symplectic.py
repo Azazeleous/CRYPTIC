@@ -111,7 +111,7 @@ def integrate_trajectory(
     dt = _finite_scalar(step_size, "step_size")
     if dt == 0.0:
         raise ValueError("step_size_must_be_finite_nonzero")
-    if (steps + 1) * len(initial.q) > MAX_PHASE_OUTPUT_VALUES:
+    if (steps + 1) * len(initial.q) * 2 > MAX_PHASE_OUTPUT_VALUES:
         raise ValueError("trajectory_output_size_exceeded")
     states = [initial]
     current = initial
