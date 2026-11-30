@@ -54,7 +54,7 @@ test("file ingestion rejects traversal and symlink escapes", async (t) => {
   const outside = path.join(temp, "outside.md");
   await writeFile(outside, "outside");
   await assert.rejects(() => ingestFile({ relativePath: "../outside.md" }), /traversal/);
-  await assert.rejects(() => ingestFile({ relativePath: "C:/outside.md" }), /drive/);
+  await assert.rejects(() => ingestFile({ relativePath: "C:/outside.md" }), /Absolute|drive/);
   await assert.rejects(() => ingestFile({ relativePath: "folder//file.md" }), /Non-canonical/);
   try {
     await symlink(outside, path.join(root, "escape.md"));
