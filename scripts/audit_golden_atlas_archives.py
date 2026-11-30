@@ -111,8 +111,16 @@ def inspect_archive(path: Path) -> dict:
     except (zipfile.BadZipFile, zipfile.LargeZipFile, RuntimeError, OSError, EOFError, NotImplementedError, zlib.error, lzma.LZMAError) as exc:
         raise ArchiveAuditError("invalid or unreadable ZIP " + str(path) + ": " + str(exc)) from exc
     entries.sort(key=lambda item: item["path"])
+    content_manifest = [
+        {"path": entry["path"], "bytes": entry["bytes"], "sha256": entry["sha256"]}
+        for entry in entries
+    ]
+    content_manifest_canonical = json.dumps(
+        content_manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
     return {
         "archive": path.name, "archive_bytes": archive_bytes, "archive_sha256": archive_sha,
+        "content_manifest_sha256": hashlib.sha256(content_manifest_canonical).hexdigest(),
         "entry_count": len(entries), "total_uncompressed_bytes": total_uncompressed,
         "sensitive_name_paths": sensitive_paths, "entries": entries,
     }
@@ -125,10 +133,12 @@ def audit_archives(paths: Iterable[Path]) -> dict:
     content_locations = defaultdict(list)
     path_locations = defaultdict(list)
     archive_hash_locations = defaultdict(list)
+    content_manifest_locations = defaultdict(list)
     total_files = 0
     total_bytes = 0
     for archive in archives:
         archive_hash_locations[archive["archive_sha256"]].append(archive["archive"])
+        content_manifest_locations[archive["content_manifest_sha256"]].append(archive["archive"])
         total_files += archive["entry_count"]
         total_bytes += archive["total_uncompressed_bytes"]
         for entry in archive["entries"]:
@@ -150,6 +160,14 @@ def audit_archives(paths: Iterable[Path]) -> dict:
         {"normalized_path": folded, "locations": locations}
         for folded, locations in sorted(path_locations.items()) if len(locations) > 1
     ]
+    conflicting_paths = [
+        item for item in repeated_paths
+        if len({location["sha256"] for location in item["locations"]}) > 1
+    ]
+    identical_content_manifests = [
+        {"content_manifest_sha256": digest, "archives": names}
+        for digest, names in sorted(content_manifest_locations.items()) if len(names) > 1
+    ]
     payload = {
         "schema": "CRYPTIC-GOLDEN-ATLAS-ARCHIVE-MANIFEST/1",
         "archives": archives,
@@ -157,14 +175,19 @@ def audit_archives(paths: Iterable[Path]) -> dict:
             "archive_count": len(archives), "file_entry_count": total_files,
             "total_uncompressed_bytes": total_bytes,
             "unique_content_hash_count": len(content_locations),
+            "redundant_content_entry_count": total_files - len(content_locations),
             "duplicate_content_group_count": len(duplicate_content),
             "duplicate_archive_group_count": len(duplicate_archives),
+            "identical_content_manifest_group_count": len(identical_content_manifests),
             "repeated_path_group_count": len(repeated_paths),
+            "conflicting_path_group_count": len(conflicting_paths),
             "sensitive_name_entry_count": sum(len(a["sensitive_name_paths"]) for a in archives),
         },
         "duplicate_content_groups": duplicate_content,
         "duplicate_archive_groups": duplicate_archives,
+        "identical_content_manifest_groups": identical_content_manifests,
         "repeated_paths_across_archives": repeated_paths,
+        "conflicting_path_groups": conflicting_paths,
         "execution_policy": "metadata-and-hash-only; no extraction; no code execution",
     }
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
