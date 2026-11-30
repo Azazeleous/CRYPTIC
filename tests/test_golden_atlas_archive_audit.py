@@ -49,6 +49,23 @@ class GoldenAtlasArchiveAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ArchiveAuditError, "symbolic-link"):
                 audit_archives((archive_path,))
 
+    def test_identical_file_manifests_are_detected_even_when_zip_bytes_differ(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            stored = root / "pearl.zip"
+            compressed = root / "graphing.zip"
+            with zipfile.ZipFile(stored, "w", compression=zipfile.ZIP_STORED) as archive:
+                archive.writestr("src/main.ts", "same source")
+            with zipfile.ZipFile(compressed, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("src/main.ts", "same source")
+            report = audit_archives((stored, compressed))
+            self.assertNotEqual(
+                report["archives"][0]["archive_sha256"],
+                report["archives"][1]["archive_sha256"],
+            )
+            self.assertEqual(report["summary"]["identical_content_manifest_group_count"], 1)
+            self.assertEqual(report["identical_content_manifest_groups"][0]["archives"], ["graphing.zip", "pearl.zip"])
+
     def test_sensitive_looking_paths_are_reported(self):
         with tempfile.TemporaryDirectory() as temp:
             archive_path = Path(temp) / "sensitive.zip"
