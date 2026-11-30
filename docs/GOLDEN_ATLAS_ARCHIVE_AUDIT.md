@@ -3,9 +3,10 @@
 This workflow inventories the four Golden Atlas archives stored in the CRYPTIC repository without extracting files or executing their contents.
 
 It computes:
-- SHA-256 for each archive and each file entry;
+- SHA-256 for each archive, each file entry, and each archive's sorted path/content manifest;
+- detection of content-identical packages even when ZIP compression, timestamps, or central-directory metadata make the archive byte hashes differ;
 - file counts and compressed/uncompressed byte totals;
-- Git-independent duplicate-content groups and repeated-path collisions;
+- Git-independent duplicate-content groups, content-identical archive manifests, repeated-path collisions, and same-path/different-content conflicts;
 - CRC validation by fully streaming each member;
 - path traversal, absolute path, Windows path, symlink, encrypted-entry, and compression-bomb checks;
 - sensitive-looking path-name warnings for operator review.
