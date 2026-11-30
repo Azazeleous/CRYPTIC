@@ -234,7 +234,7 @@ The three sensitive-name warnings are two `.env.example` templates (445 bytes ea
 | Historical successor mapping | YELLOW — successor content comparison still required |
 | PR #45 remediation | GREEN — nonce-boundary preflight and regression tests committed; mining-engine and CRYPTIC CI workflows passed, including Python, Go conformance, benchmarks, and Windows/Linux jobs |
 | PR #46 remediation | YELLOW — all five observed CI workflows passed (Golem runtime, CRYPTIC CI, mining-engine + Go conformance/benchmarks, production-gate contracts on Ubuntu/Windows, and GAIA local trophy ladder); live MCP-client interoperability and Termux/Windows host checks remain pending |
-| PR #47 finalization tranche | YELLOW — all five CI workflows passed on code head `c71535a`; draft PR #47 is open; archive audit, reversible ARX, SHA-256d input hardening, and capability-ledger reconciliation are included; merge is pending review |
+| PR #47 finalization tranche | GREEN — all five CI workflows passed on head `31e124d`; Python unit tests, Go HCCGN conformance, HCCGN benchmark, bounded benchmark, production-gate contracts on Ubuntu/Windows, GAIA local trophy, and Golden Atlas archive audit passed; draft PR #47 remains open pending review |
 | Four uploaded ZIPs | GREEN — 337 entries hashed, CRC/path safety validated, content duplicates and conflicts identified; source code inside the archives has not been executed or fully statically reviewed |
 | AI Studio 358-file import | YELLOW — user-reported; manifest not available here |
 | Full 55-branch code/test audit | YELLOW — inventory completed; full per-branch review remains |
