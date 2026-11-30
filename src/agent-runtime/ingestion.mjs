@@ -187,7 +187,11 @@ async function appendLedgerRecords(records) {
     const flags = constants.O_APPEND | constants.O_CREAT | constants.O_WRONLY | (constants.O_NOFOLLOW || 0);
     const handle = await open(ledgerPath(), flags, 0o600);
     try {
-      await handle.chmod(0o600);
+      try {
+        await handle.chmod(0o600);
+      } catch (error) {
+        if (process.platform !== "win32") throw error;
+      }
       await handle.writeFile(serialized, "utf8");
       await handle.sync();
     } finally {
