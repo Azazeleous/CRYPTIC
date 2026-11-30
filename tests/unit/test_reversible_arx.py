@@ -58,6 +58,11 @@ class ReversibleArxTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             arx_mix_state((0,) * 8, 10001)
 
+    def test_lane_count_is_bounded(self):
+        from mining.barrel_roll import interleave_lanes
+        with self.assertRaises(ValueError):
+            interleave_lanes(b"bounded", lane_count=257)
+
 
 if __name__ == "__main__":
     unittest.main()
