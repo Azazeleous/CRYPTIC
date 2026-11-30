@@ -153,7 +153,7 @@ def audit_archives(paths: Iterable[Path]) -> dict:
         for digest, locations in sorted(content_locations.items()) if len(locations) > 1
     ]
     duplicate_archives = [
-        {"sha256": digest, "archives": names}
+        {"sha256": digest, "archives": sorted(names)}
         for digest, names in sorted(archive_hash_locations.items()) if len(names) > 1
     ]
     repeated_paths = [
@@ -165,7 +165,7 @@ def audit_archives(paths: Iterable[Path]) -> dict:
         if len({location["sha256"] for location in item["locations"]}) > 1
     ]
     identical_content_manifests = [
-        {"content_manifest_sha256": digest, "archives": names}
+        {"content_manifest_sha256": digest, "archives": sorted(names)}
         for digest, names in sorted(content_manifest_locations.items()) if len(names) > 1
     ]
     payload = {
