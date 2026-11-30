@@ -202,7 +202,11 @@ The latest repository upload commit is `4f73e2c32fd208d705e3445b9df0f1f608fa53c0
 | `graphing.zip` | 10,832,269 bytes |
 | `gaia-_-nexus-·-4d-sierpinski-&-golden-spiral-engine.zip` | 10,926,960 bytes |
 
-The repository text reader exposes filenames, sizes, and raw URLs but not the archive contents. Their internal file manifests, hashes, licenses, duplicates, and build status remain **unverified**. Do not claim these archives have been inspected or integrated until their contents are actually unpacked and inventoried.
+The archive audit workflow completed successfully (run `46480003119`; artifact `15407286886`). It streamed and hashed archive members, validated CRCs, checked path safety, and did not extract or execute code. The first manifest reports 4 archives, 337 file entries, 34,235,429 expanded bytes, 185 unique content hashes, 79 duplicate-content groups, 77 repeated-path groups, and 3 sensitive-name warnings. There are 152 repeated file-content entries beyond the first occurrence.
+
+Content-level comparison shows Pearl and Graphing have identical 76/76 path-and-content entries even though their ZIP byte hashes differ. Treat Graphing as a content alias of Pearl, not a second codebase. The GAIA engine package shares 73 paths with Pearl (63 identical and 10 different), with 3 Pearl-only and 10 GAIA-only paths. Lifeline is a distinct package: it shares 12 paths with Pearl (3 identical and 9 different) and contributes 90 Pearl-relative unique paths. Across the four archives, 12 repeated path groups contain different contents: `bun.lock`, `index.html`, `metadata.json`, `package.json`, `README.md`, `server.ts`, `src/App.tsx`, `src/canonicalErrorRegistry.ts`, `src/drivePackageBridge.ts`, `src/main.tsx`, `src/merklePowD3Chart.ts`, and `vite.config.ts`. Preserve these versions as separate provenance-bearing variants; do not flatten or overwrite them.
+
+The three sensitive-name warnings are two `.env.example` templates (445 bytes each, identical content) and `.nexus-sparsebundle/token` (zero bytes). The scan did not find a populated token file, but the token-named path remains quarantined/excluded pending explicit review. The user-reported AI Studio import count is 358; the four ZIPs contain 337 entries, leaving 21 imported files unaccounted for by these archives. Obtain the AI Studio import manifest before claiming full reconciliation. The enhanced content-manifest duplicate detector is being added to the next audit run.
 
 ## 7. Finalization sequence
 
