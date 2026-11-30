@@ -169,8 +169,6 @@ class HCCGNWorkProfileTests(unittest.TestCase):
         self.assertTrue(result.allowed, result.reason)
 
 
-if __name__ == '__main__':
-    unittest.main()
 
     def test_nonce_range_and_attempt_budget_fail_before_hashing(self):
         header = HCCGNWorkHeader(
@@ -191,3 +189,6 @@ if __name__ == '__main__':
             mine_nonce(header, start_nonce=(1 << 64) - 1, max_attempts=2)
         with self.assertRaisesRegex(HCCGNWorkError, "work_header_object_required"):
             mine_nonce(b"not-a-header", max_attempts=1)
+
+if __name__ == '__main__':
+    unittest.main()
