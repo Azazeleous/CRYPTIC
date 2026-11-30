@@ -56,8 +56,11 @@ function normalizeJson(value, field = "metadata") {
     if (prototype !== Object.prototype && prototype !== null) {
       throw new TypeError(field + " must contain plain JSON objects");
     }
-    const result = {};
+    const result = Object.create(null);
     for (const key of Object.keys(value).sort()) {
+      if (["__proto__", "constructor", "prototype"].includes(key)) {
+        throw new TypeError(field + " contains a forbidden object key");
+      }
       if (/secret|credential|password|token|private[_-]?key|api[_-]?key/i.test(key)) {
         throw new TypeError(field + " contains a sensitive metadata key");
       }
