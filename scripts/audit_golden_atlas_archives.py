@@ -13,7 +13,7 @@ MAX_TOTAL_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024
 MAX_COMPRESSION_RATIO = 1000.0
 MAX_PATH_LENGTH = 1024
 CHUNK_BYTES = 1024 * 1024
-SENSITIVE_NAME = re.compile(r"(^\.env($|\.)|(^|/)(secrets?|credentials?|private)(/|$)|id_rsa|\.pem$|\.p12$|\.pfx$|\.key$|password|token)", re.I)
+SENSITIVE_NAME = re.compile(r"(^|/)\.env($|\.)|(^|/)(secrets?|credentials?|private)(/|$)|(^|/)id_rsa($|\.)|\.pem$|\.p12$|\.pfx$|\.key$|password|token", re.I)
 
 
 class ArchiveAuditError(ValueError):
