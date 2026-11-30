@@ -17,6 +17,12 @@ export function listCapabilities() {
 }
 
 export function buildWorkflowPlan(input = {}) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error("workflow input must be an object");
+  }
+  if (Object.keys(input).some((key) => key !== "steps")) {
+    throw new Error("workflow input contains an unsupported property");
+  }
   const steps = input.steps;
   if (!Array.isArray(steps) || steps.length < 1 || steps.length > 64) {
     throw new Error("steps must be an array containing 1 to 64 workflow steps");
@@ -27,6 +33,9 @@ export function buildWorkflowPlan(input = {}) {
     if (!step || typeof step !== "object" || Array.isArray(step)) {
       throw new Error("each workflow step must be an object");
     }
+    if (Object.keys(step).some((key) => !["id", "capability", "depends_on", "inputs"].includes(key))) {
+      throw new Error("workflow step contains an unsupported property");
+    }
     if (typeof step.id !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(step.id)) {
       throw new Error("step id is invalid");
     }
@@ -35,14 +44,20 @@ export function buildWorkflowPlan(input = {}) {
       throw new Error("unregistered capability in step " + step.id);
     }
     const dependencies = step.depends_on === undefined ? [] : step.depends_on;
-    if (!Array.isArray(dependencies) || dependencies.some((value) => typeof value !== "string")) {
-      throw new Error("depends_on must be an array of step ids");
+    if (!Array.isArray(dependencies) || dependencies.length > 64 || dependencies.some((value) => typeof value !== "string")) {
+      throw new Error("depends_on must be an array of at most 64 step ids");
+    }
+    if (new Set(dependencies).size !== dependencies.length) {
+      throw new Error("depends_on must not contain duplicate step ids");
+    }
+    if (step.inputs !== undefined && (!step.inputs || typeof step.inputs !== "object" || Array.isArray(step.inputs))) {
+      throw new Error("inputs must be an object when supplied");
     }
     byId.set(step.id, {
       id: step.id,
       capability: step.capability,
-      depends_on: [...new Set(dependencies)],
-      inputs: step.inputs && typeof step.inputs === "object" && !Array.isArray(step.inputs) ? step.inputs : {}
+      depends_on: [...dependencies],
+      inputs: step.inputs === undefined ? {} : step.inputs
     });
   }
 
