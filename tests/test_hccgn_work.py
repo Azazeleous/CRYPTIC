@@ -171,3 +171,23 @@ class HCCGNWorkProfileTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+    def test_nonce_range_and_attempt_budget_fail_before_hashing(self):
+        header = HCCGNWorkHeader(
+            network_id_hash=network_hash("testnet"),
+            height=1,
+            sequence=1,
+            timestamp=1,
+            parent_hash=b"\x00" * 32,
+            payload_hash=b"\x11" * 32,
+            primary_stride=3037,
+            compact_stride=5,
+            nonce=0,
+            target=b"\xff" * 32,
+        )
+        with self.assertRaisesRegex(HCCGNWorkError, "attempt_budget_out_of_bounds"):
+            mine_nonce(header, max_attempts=100_000_001)
+        with self.assertRaisesRegex(HCCGNWorkError, "nonce_range_overflow"):
+            mine_nonce(header, start_nonce=(1 << 64) - 1, max_attempts=2)
+        with self.assertRaisesRegex(HCCGNWorkError, "work_header_object_required"):
+            mine_nonce(b"not-a-header", max_attempts=1)
