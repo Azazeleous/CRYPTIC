@@ -26,5 +26,8 @@ jobs:
         run: |
           node --check src/agent-runtime/workflow.mjs
           node --check src/agent-runtime/server.mjs
-      - name: Planner tests
-        run: node --test src/agent-runtime/workflow.test.mjs
+          node --check src/agent-runtime/github-ingest.mjs
+          node --check src/agent-runtime/ingestion.mjs
+          node --check src/agent-runtime/provider.mjs
+      - name: Runtime tests
+        run: node --test src/agent-runtime/*.test.mjs
