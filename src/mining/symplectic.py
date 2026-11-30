@@ -9,24 +9,34 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from numbers import Real
 from typing import Callable, Iterable, Sequence
 
 SCHEDULE_SEQUENTIAL = "sequential-v1"
 SCHEDULE_SYMPLECTIC = "symplectic-phase-space-v1"
-MAX_PHASE_STEPS = 1_000_000
+MAX_PHASE_STEPS = 100_000
+MAX_PHASE_DIMENSIONS = 64
+MAX_PHASE_OUTPUT_VALUES = 1_000_000
+MAX_DISCRETE_MODULUS = 1_000_000
 MAX_SYMPLECTIC_WINDOW = 10_000_000
 MAX_SCHEDULE_VERIFY = 1_000_000
+
+
+def _finite_scalar(value: float, field: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{field}_must_be_numeric_not_boolean")
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError(f"{field}_must_be_finite")
+    return result
 
 
 def _finite_vector(values: Sequence[float], field: str) -> tuple[float, ...]:
     if not isinstance(values, (tuple, list)) or not values:
         raise ValueError(f"{field}_must_be_nonempty_vector")
-    if any(isinstance(value, bool) for value in values):
-        raise ValueError(f"{field}_must_be_numeric_not_boolean")
-    result = tuple(float(value) for value in values)
-    if not all(math.isfinite(value) for value in result):
-        raise ValueError(f"{field}_must_be_finite")
-    return result
+    if len(values) > MAX_PHASE_DIMENSIONS:
+        raise ValueError(f"{field}_dimension_exceeds_limit")
+    return tuple(_finite_scalar(value, field) for value in values)
 
 
 @dataclass(frozen=True)
@@ -40,11 +50,10 @@ class PhaseState:
         p = _finite_vector(self.p, "momentum")
         if len(q) != len(p):
             raise ValueError("phase_dimension_mismatch")
-        if not math.isfinite(float(self.time)):
-            raise ValueError("time_must_be_finite")
+        time_value = _finite_scalar(self.time, "time")
         object.__setattr__(self, "q", q)
         object.__setattr__(self, "p", p)
-        object.__setattr__(self, "time", float(self.time))
+        object.__setattr__(self, "time", time_value)
 
 
 @dataclass(frozen=True)
@@ -65,7 +74,7 @@ class SeparableHamiltonian:
     def energy(self, state: PhaseState) -> float:
         if len(state.q) != len(self.masses):
             raise ValueError("phase_dimension_mismatch")
-        value = float(self.potential(state.q))
+        value = _finite_scalar(self.potential(state.q), "potential")
         kinetic = sum(p * p / (2.0 * mass) for p, mass in zip(state.p, self.masses))
         energy = value + kinetic
         if not math.isfinite(energy):
@@ -75,8 +84,8 @@ class SeparableHamiltonian:
 
 def leapfrog_step(system: SeparableHamiltonian, state: PhaseState, step_size: float) -> PhaseState:
     """One reversible, symplectic kick-drift-kick Störmer-Verlet step."""
-    dt = float(step_size)
-    if not math.isfinite(dt) or dt == 0.0:
+    dt = _finite_scalar(step_size, "step_size")
+    if dt == 0.0:
         raise ValueError("step_size_must_be_finite_nonzero")
     if len(state.q) != len(system.masses):
         raise ValueError("phase_dimension_mismatch")
@@ -99,9 +108,11 @@ def integrate_trajectory(
         raise ValueError("steps_out_of_bounds")
     if len(initial.q) != len(system.masses):
         raise ValueError("phase_dimension_mismatch")
-    dt = float(step_size)
-    if not math.isfinite(dt) or dt == 0.0:
+    dt = _finite_scalar(step_size, "step_size")
+    if dt == 0.0:
         raise ValueError("step_size_must_be_finite_nonzero")
+    if (steps + 1) * len(initial.q) > MAX_PHASE_OUTPUT_VALUES:
+        raise ValueError("trajectory_output_size_exceeded")
     states = [initial]
     current = initial
     for _ in range(steps):
@@ -131,8 +142,8 @@ class DiscreteSymplecticMap:
         for name, value in (("modulus", self.modulus), ("drift", self.drift), ("kick", self.kick)):
             if isinstance(value, bool) or not isinstance(value, int):
                 raise ValueError(f"{name}_must_be_integer")
-        if self.modulus < 2:
-            raise ValueError("modulus_must_be_at_least_two")
+        if not 2 <= self.modulus <= MAX_DISCRETE_MODULUS:
+            raise ValueError("modulus_out_of_bounds")
         object.__setattr__(self, "drift", self.drift % self.modulus)
         object.__setattr__(self, "kick", self.kick % self.modulus)
 
