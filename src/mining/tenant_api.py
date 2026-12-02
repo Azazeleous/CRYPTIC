@@ -30,12 +30,17 @@ class MTLSTenantAuthenticator:
     """Maps verified client-certificate fingerprints to tenant IDs."""
 
     def __init__(self, fingerprint_to_tenant: Mapping[str, str]) -> None:
+        if not isinstance(fingerprint_to_tenant, Mapping) or not fingerprint_to_tenant:
+            raise TenantAuthError("tenant_certificate_allowlist_required")
         self._tenants: dict[str, str] = {}
         for fingerprint, tenant_id in fingerprint_to_tenant.items():
-            normalized = re.sub(r"[^0-9a-fA-F]", "", str(fingerprint)).lower()
+            normalized = str(fingerprint).lower().replace(":", "")
             if len(normalized) != 64 or any(ch not in "0123456789abcdef" for ch in normalized):
                 raise TenantAuthError("tenant_certificate_fingerprint_invalid")
-            if not isinstance(tenant_id, str) or not tenant_id or len(tenant_id) > 128:
+            if (
+                not isinstance(tenant_id, str) or not tenant_id or len(tenant_id.encode("utf-8")) > 128
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in tenant_id)
+            ):
                 raise TenantAuthError("tenant_identity_invalid")
             if normalized in self._tenants:
                 raise TenantAuthError("tenant_certificate_fingerprint_duplicate")
