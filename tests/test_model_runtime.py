@@ -29,7 +29,7 @@ class TestRuntimeAdapter:
     def verify_revision(self):
         return self.revision
 
-    def infer(self, prompt, *, max_output_tokens, temperature):
+    def infer(self, prompt, *, max_output_tokens, temperature, timeout_seconds=None):
         self.calls += 1
         if self.fail:
             raise ModelRuntimeError("provider_unavailable")
