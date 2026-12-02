@@ -140,9 +140,15 @@ class AdamCommitStore:
                 ccpp_result = self.ccpp_receipt_verifier(ccpp_receipt)
             except Exception as exc:
                 raise APEXValidationError("ADAM_CCPP_RECEIPT_VERIFICATION_FAILED") from exc
+            ccpp_event = ccpp_result.get("event") if isinstance(ccpp_result, Mapping) else None
             if (not isinstance(ccpp_result, Mapping)
                     or ccpp_result.get("valid") is not True
-                    or ccpp_result.get("record_hash") != ccpp_receipt.get("record_hash")):
+                    or ccpp_result.get("record_hash") != ccpp_receipt.get("record_hash")
+                    or not isinstance(ccpp_event, Mapping)
+                    or ccpp_event.get("schema") != "CRYPTIC-CCPP-ADAM-STATE-ADMISSION/1"
+                    or ccpp_event.get("purpose") != "adam-state-commit"
+                    or ccpp_event.get("consent_granted") is not True
+                    or ccpp_event.get("authorized") is not True):
                 raise APEXValidationError("ADAM_CCPP_RECEIPT_REJECTED")
         self.verify_chain()
         state_hash = sha256_hex(raw)
