@@ -5,6 +5,7 @@ from src.cryptic_policy.ccpp import (
     append_receipt, evaluate_computation, evaluate_inverse,
     finalize_computation, open_bytes, seal_bytes, segment_bytes,
 )
+from src.mining.unified_engine import MiningReceipt
 
 def ctx(**kw):
     d=dict(actor_id="worker",authenticated=True,
@@ -75,12 +76,16 @@ class CCPPTests(unittest.TestCase):
                 callback=lambda:called.append(True),verify_result=lambda r:True)
         self.assertEqual(called,[])
     def test_mining_adapter_gates_before_call_and_adds_receipt(self):
-        class Receipt:
-            verified=True; verification={"proof_hash":"e"*64}; candidate=None
-            schema="CRYPTIC-MINING-RECEIPT/1"; metrics={}
         class Engine:
             called=False
-            def mine(self,*a,**kw): self.called=True; return Receipt()
+            def mine(self,profile_id,*a,**kw):
+                self.called=True
+                return MiningReceipt(
+                    schema="CRYPTIC-MINING-RECEIPT/1", profile_id=profile_id,
+                    status="verified_candidate", verified=True, attempts=10,
+                    elapsed_seconds=0.1, hashes_per_second=100.0, workers=1,
+                    candidate=None, verification={"proof_hash":"e"*64}, metrics={},
+                )
         engine=Engine()
         adapter=CCPPMiningAdapter(engine=engine,context_provider=lambda **kw:ctx(source_digest=kw["source_digest"]))
         receipt=adapter.mine("hccgn-work-v1",max_attempts=10,workers=1)
