@@ -234,7 +234,7 @@ def append_policy_receipt(path: str | os.PathLike[str],
     target = Path(path).expanduser()
     target.parent.mkdir(parents=True, exist_ok=True)
     with _LEDGER_LOCK:
-        descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        descriptor = os.open(target, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
         try:
             if os.name == "nt":
                 import msvcrt
