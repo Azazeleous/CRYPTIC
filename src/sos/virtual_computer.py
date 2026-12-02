@@ -15,7 +15,7 @@ import time
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -182,6 +182,8 @@ class VirtualComputer:
         clock=time.time,
         command_budget_seconds: float = 0.25,
         mount_provider: SparseBundleMountManager | None = None,
+        ccpp_receipt_verifier: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None,
+        require_ccpp: bool = False,
     ):
         self.database = Path(database).expanduser()
         if self.database.exists() and self.database.is_symlink():
@@ -198,6 +200,14 @@ class VirtualComputer:
         if mount_provider is not None and not isinstance(mount_provider, SparseBundleMountManager):
             raise VirtualComputerError("sparsebundle_mount_provider_invalid")
         self.mount_provider = mount_provider
+        if not isinstance(require_ccpp, bool):
+            raise VirtualComputerError("ccpp_policy_flag_invalid")
+        if require_ccpp and not callable(ccpp_receipt_verifier):
+            raise VirtualComputerError("ccpp_receipt_verifier_required")
+        if ccpp_receipt_verifier is not None and not callable(ccpp_receipt_verifier):
+            raise VirtualComputerError("ccpp_receipt_verifier_invalid")
+        self.require_ccpp = require_ccpp
+        self.ccpp_receipt_verifier = ccpp_receipt_verifier
         self.clock = clock
         self.command_budget_seconds = float(command_budget_seconds)
         with closing(self._connect()) as connection:
@@ -300,7 +310,35 @@ class VirtualComputer:
             (sequence, encoded.decode("utf-8"), previous_hash, digest),
         )
 
-    def install_extension(self, manifest: Mapping[str, Any], artifact: bytes | bytearray) -> VerifiedManifest:
+    def _ccpp_admit(self, receipt: Mapping[str, Any] | None, *,
+                    action: str, resource: str) -> str | None:
+        if receipt is None:
+            if self.require_ccpp:
+                raise VirtualComputerError("ccpp_receipt_required")
+            return None
+        if not isinstance(receipt, Mapping) or self.ccpp_receipt_verifier is None:
+            raise VirtualComputerError("ccpp_receipt_verifier_unavailable")
+        try:
+            result = self.ccpp_receipt_verifier(receipt)
+        except Exception as exc:
+            raise VirtualComputerError("ccpp_receipt_verification_failed") from exc
+        event = result.get("event") if isinstance(result, Mapping) else None
+        if (not isinstance(result, Mapping) or result.get("valid") is not True
+                or result.get("record_hash") != receipt.get("record_hash")
+                or not isinstance(event, Mapping)
+                or event.get("schema") != "CRYPTIC-CCPP-SOS-OPERATION-ADMISSION/1"
+                or event.get("action") != action
+                or event.get("resource") != resource
+                or event.get("consent_granted") is not True
+                or event.get("authorized") is not True):
+            raise VirtualComputerError("ccpp_receipt_rejected")
+        return str(receipt["record_hash"])
+
+    def install_extension(self, manifest: Mapping[str, Any], artifact: bytes | bytearray, *,
+                          ccpp_receipt: Mapping[str, Any] | None = None) -> VerifiedManifest:
+        extension_hint = manifest.get("extension_id", "unknown") if isinstance(manifest, Mapping) else "unknown"
+        ccpp_hash = self._ccpp_admit(ccpp_receipt, action="sos.extension.install",
+                                     resource=str(extension_hint))
         try:
             verified = verify_extension_manifest(
                 manifest, artifact, self.publisher_trust, now=int(self.clock())
@@ -320,7 +358,7 @@ class VirtualComputer:
                     self._audit(
                         connection, actor="operator", action="extension.install",
                         resource=verified.extension_id, outcome="idempotent",
-                        details={"version": verified.version}, timestamp=timestamp,
+                        details={"version": verified.version, "ccpp_receipt_hash": ccpp_hash}, timestamp=timestamp,
                     )
                     connection.execute("COMMIT")
                     return verified
@@ -334,14 +372,18 @@ class VirtualComputer:
             self._audit(
                 connection, actor="operator", action="extension.install",
                 resource=verified.extension_id, outcome="accepted",
-                details={"version": verified.version, "artifact_sha256": verified.artifact_sha256},
+                details={"version": verified.version, "artifact_sha256": verified.artifact_sha256,
+                         "ccpp_receipt_hash": ccpp_hash},
                 timestamp=timestamp,
             )
             connection.execute("COMMIT")
         return verified
 
-    def activate_grant(self, grant: Mapping[str, Any]) -> VerifiedGrant:
+    def activate_grant(self, grant: Mapping[str, Any], *,
+                       ccpp_receipt: Mapping[str, Any] | None = None) -> VerifiedGrant:
         extension_id = grant.get("extension_id") if isinstance(grant, Mapping) else None
+        ccpp_hash = self._ccpp_admit(ccpp_receipt, action="sos.capability.grant",
+                                     resource=str(extension_id or "unknown"))
         if not isinstance(extension_id, str):
             raise VirtualComputerError("capability_grant_extension_invalid")
         with closing(self._connect()) as connection:
@@ -380,17 +422,21 @@ class VirtualComputer:
             self._audit(
                 connection, actor=verified.signer_id, action="capability.grant",
                 resource=extension_id, outcome="accepted",
-                details={"grant_id": verified.grant_id, "capabilities": list(verified.capabilities)},
+                details={"grant_id": verified.grant_id, "capabilities": list(verified.capabilities),
+                         "ccpp_receipt_hash": ccpp_hash},
                 timestamp=int(self.clock()),
             )
             connection.execute("COMMIT")
         return verified
 
-    def revoke_grant(self, grant_id: str, *, actor: str) -> bool:
+    def revoke_grant(self, grant_id: str, *, actor: str,
+                     ccpp_receipt: Mapping[str, Any] | None = None) -> bool:
         if not isinstance(grant_id, str) or not GRANT_ID.fullmatch(grant_id):
             raise VirtualComputerError("capability_grant_id_invalid")
         if not isinstance(actor, str) or not actor or len(actor) > 128:
             raise VirtualComputerError("revocation_actor_invalid")
+        ccpp_hash = self._ccpp_admit(ccpp_receipt, action="sos.capability.revoke",
+                                     resource=grant_id)
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
@@ -410,12 +456,13 @@ class VirtualComputer:
             self._audit(
                 connection, actor=actor, action="capability.revoke",
                 resource=row[0], outcome="accepted",
-                details={"grant_id": grant_id}, timestamp=int(self.clock()),
+                details={"grant_id": grant_id, "ccpp_receipt_hash": ccpp_hash}, timestamp=int(self.clock()),
             )
             connection.execute("COMMIT")
         return True
 
-    def run(self, extension_id: str, grant_id: str, argv: Sequence[str]) -> VirtualProcess:
+    def run(self, extension_id: str, grant_id: str, argv: Sequence[str], *,
+            ccpp_receipt: Mapping[str, Any] | None = None) -> VirtualProcess:
         started = time.monotonic()
         process_id = secrets.token_hex(16)
         if (not isinstance(extension_id, str) or not extension_id
@@ -427,6 +474,9 @@ class VirtualComputer:
         args = tuple(argv)
         command = args[0]
         try:
+            ccpp_hash = self._ccpp_admit(
+                ccpp_receipt, action="sos.command", resource=command,
+            )
             with closing(self._connect()) as connection:
                 connection.execute("BEGIN IMMEDIATE")
                 row = connection.execute(
@@ -457,7 +507,8 @@ class VirtualComputer:
                 self._audit(
                     connection, actor=extension_id, action="sos.command",
                     resource=command, outcome="accepted",
-                    details={"process_id": process_id, "argv": list(args)},
+                    details={"process_id": process_id, "argv": list(args),
+                             "ccpp_receipt_hash": ccpp_hash},
                     timestamp=int(self.clock()),
                 )
                 connection.execute("COMMIT")
