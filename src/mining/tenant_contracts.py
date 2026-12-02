@@ -267,9 +267,13 @@ class TenantContractAuthority:
                 CREATE INDEX IF NOT EXISTS tenant_requests_status
                   ON tenant_requests(status,created_at);
             """)
-            self._needs_recovery = conn.execute(
+            active_contracts = conn.execute(
                 "SELECT COUNT(*) FROM tenant_contracts WHERE status='ACTIVE'"
-            ).fetchone()[0] > 0
+            ).fetchone()[0]
+            pending_requests = conn.execute(
+                "SELECT COUNT(*) FROM tenant_requests WHERE status='IN_PROGRESS'"
+            ).fetchone()[0]
+            self._needs_recovery = active_contracts > 0 or pending_requests > 0
         try:
             os.chmod(self.database, 0o600)
         except OSError as exc:
