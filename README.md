@@ -48,3 +48,8 @@ Never commit API tokens, private keys, seed phrases, passwords, device credentia
 
 
 Production-gate adapters are available for signed GOD decisions, independent HTTPS sequence anchoring, separate GAIA-JUSTICE policy/evidence providers, and mTLS remote Ed25519 signing. These are deployable integration clients; no live authority or production service is implied. See docs/PRODUCTION_GATES_RUNBOOK.md for the five external activation gates and required evidence. The public [machackabook/G.O.D. integration contract](https://github.com/machackabook/G.O.D./blob/main/docs/CRYPTIC-PRODUCTION-GATE-INTEGRATION.md) documents the browser-capability boundary; that repository is not the authoritative GOD policy service and does not grant `gcf.consensus.propose`.
+
+
+## Model tenancy and QoS foundation
+
+The CRYPTIC tenant lease and QoS reference controller is available in `src/mining/tenant_qos.py`, with conformance tests in `tests/test_tenant_qos.py` and design/activation gates in `docs/CRYPTIC_MODEL_TENANCY_QOS_V1.md`. It implements in-process time-bounded model leases, reserved and burst admission, tenant concurrency limits, and separately bounded capability-scoped CRYPTIC assistance envelopes. Durable tenant contracts, trusted tenant authentication, model-runtime dispatch, shared multi-process scheduling, usage metering, billing reconciliation, and production deployment remain open gates.
