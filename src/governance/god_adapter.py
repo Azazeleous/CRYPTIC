@@ -27,7 +27,14 @@ def _ccpp_god_proposal_admitted(
         return False, "CCPP_RECEIPT_CONFIGURATION_MISSING"
     try:
         reference = receipt_resolver(proposal)
-        result = receipt_verifier(reference)
+        proposal_issued_at = proposal.get("issued_at")
+        verify_at = getattr(receipt_verifier, "verify_at", None)
+        if callable(verify_at):
+            if isinstance(proposal_issued_at, bool) or not isinstance(proposal_issued_at, int):
+                return False, "GOD_PROPOSAL_TIMESTAMP_REQUIRED_FOR_CCPP"
+            result = verify_at(reference, proposal_issued_at)
+        else:
+            result = receipt_verifier(reference)
     except Exception:
         return False, "CCPP_RECEIPT_VERIFICATION_FAILED"
     event = result.get("event") if isinstance(result, Mapping) else None
