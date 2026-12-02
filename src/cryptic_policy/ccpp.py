@@ -91,7 +91,7 @@ def evaluate_computation(context: ComputationContext, *, operation: str,
         "PROVENANCE": bool(isinstance(context.source_id, str) and context.source_id.strip()
                            and _hex64(context.source_digest)),
         "RESOURCE_BOUNDS": resource_ok,
-        "ALGORITHM": (algorithm_id in MINING_PROFILES if operation == "mine"
+        "ALGORITHM": (isinstance(algorithm_id, str) and algorithm_id in MINING_PROFILES if operation == "mine"
                       else algorithm_id is None or (isinstance(algorithm_id, str) and bool(algorithm_id.strip()))),
         "CLASSIFICATION": (isinstance(source_class, str) and source_class in CLASSES
                            and isinstance(output_class, str) and output_class in CLASSES
@@ -246,10 +246,12 @@ class CCPPMiningAdapter:
         self.engine,self.context_provider,self.ledger_append = engine,context_provider,ledger_append
     def mine(self, profile_id: str, **kwargs):
         fp = _fingerprint({"profile_id":profile_id,**kwargs})
-        steps, workers = kwargs.get("max_attempts",1), kwargs.get("workers",1)
-        size = len(_canonical({"profile_id":profile_id,"input_digest":fp}))
+        steps, workers = kwargs.get("max_attempts",1_000_000), kwargs.get("workers",1)
+        size = len(_canonical({"profile_id":profile_id,"inputs":kwargs}))
         ctx = self.context_provider(operation="mine",source_digest=fp,input_size=size,
                                     requested_steps=steps,workers=workers)
+        if not isinstance(ctx, ComputationContext) or ctx.source_digest != fp:
+            raise CCPPError("context_source_digest_mismatch")
         pre = evaluate_computation(ctx,operation="mine",algorithm_id=profile_id,
                                    input_size=size,requested_steps=steps,workers=workers)
         if not pre.execution_authorized: raise CCPPError("mining_policy_held:"+",".join(pre.reasons))
@@ -264,8 +266,12 @@ class CCPPMiningAdapter:
         job = submission.get("job") if isinstance(submission,Mapping) else None
         if coordinator is None or not isinstance(job,Mapping): raise CCPPError("pool_coordinator_and_signed_job_required")
         fp = _fingerprint(job); size = len(_canonical(job)); steps = job.get("max_attempts",1)
+        if not isinstance(authenticated_worker_id,str) or not authenticated_worker_id:
+            raise CCPPError("authenticated_worker_identity_required")
         ctx = self.context_provider(operation="mine",source_digest=fp,input_size=size,
             requested_steps=steps,workers=1,actor_id=authenticated_worker_id)
+        if not isinstance(ctx, ComputationContext) or ctx.source_digest != fp or ctx.actor_id != authenticated_worker_id:
+            raise CCPPError("pool_context_identity_or_provenance_mismatch")
         pre = evaluate_computation(ctx,operation="mine",algorithm_id="hccgn-work-v1",
             input_size=size,requested_steps=steps,workers=1)
         if not pre.execution_authorized: raise CCPPError("pool_submission_policy_held:"+",".join(pre.reasons))
@@ -288,6 +294,8 @@ class CCPPGuard:
         fp = digest(input_data)
         ctx = self.context_provider(operation=operation,source_digest=fp,input_size=len(input_data),
                                     requested_steps=requested_steps,workers=workers)
+        if not isinstance(ctx, ComputationContext) or ctx.source_digest != fp:
+            raise CCPPError("context_source_digest_mismatch")
         pre = evaluate_computation(ctx,operation=operation,algorithm_id=algorithm_id,
             input_size=len(input_data),requested_steps=requested_steps,workers=workers)
         if not pre.execution_authorized: raise CCPPError("computation_policy_held:"+",".join(pre.reasons))
