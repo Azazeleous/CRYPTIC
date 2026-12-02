@@ -682,7 +682,7 @@ class TenantContractAuthority:
                 existing = conn.execute(
                     "SELECT usage_id,contract_id,tenant_id,model_id,model_revision,"
                     "input_tokens,output_tokens,latency_ms,bytes_in,bytes_out,status,"
-                    "error_code,prompt_sha256,contract_digest FROM tenant_usage WHERE request_id=?",
+                    "error_code,prompt_sha256,contract_digest FROM tenant_usage WHERE request_id=? AND tenant_id=?",
                     (request_id, tenant_id),
                 ).fetchone()
                 if existing:
@@ -693,7 +693,7 @@ class TenantContractAuthority:
                     raise TenantContractError("usage_request_id_conflict")
                 request = conn.execute(
                     "SELECT status,contract_id,tenant_id,model_id,model_revision "
-                    "FROM tenant_requests WHERE request_id=?",
+                    "FROM tenant_requests WHERE request_id=? AND tenant_id=?",
                     (request_id, tenant_id),
                 ).fetchone()
                 if request is None or request[0] != "IN_PROGRESS":
@@ -872,8 +872,8 @@ class TenantContractAuthority:
                 for request_id, contract_id, tenant_id, model_id, model_revision in pending_requests:
                     conn.execute(
                         "UPDATE tenant_requests SET status='ABANDONED',error_code=?,updated_at=? "
-                        "WHERE request_id=? AND status='IN_PROGRESS'",
-                        ("process_restart", now, request_id),
+                        "WHERE request_id=? AND tenant_id=? AND status='IN_PROGRESS'",
+                        ("process_restart", now, request_id, tenant_id),
                     )
                     self._append_event_tx(conn, "tenant_request_abandoned_after_restart", {
                         "request_id": request_id, "contract_id": contract_id,
