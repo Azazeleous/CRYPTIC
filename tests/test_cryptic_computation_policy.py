@@ -52,7 +52,7 @@ class CCPPTests(unittest.TestCase):
         s=segment_bytes(data,chunk_size=300)
         self.assertEqual(b"".join(x["data"] for x in s["segments"]),data)
         self.assertEqual(s["whole_sha256"],hashlib.sha256(data).hexdigest())
-        with self.assertRaises(CCPPError): segment_bytes(b"x",chunk_size=MAX_SEGMENT*2)
+        with self.assertRaises(CCPPError): segment_bytes(b"x",chunk_size=8*1024*1024)
     def test_aead_authenticates_segments_and_metadata(self):
         try:
             from cryptography.hazmat.primitives.ciphers.aead import AESGCM
