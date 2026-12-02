@@ -243,5 +243,57 @@ class PoolCoordinatorTests(unittest.TestCase):
         self.assertEqual(job["nonce_start"] + job["max_attempts"], 1 << 64)
 
 
+    def test_ccpp_pool_service_requires_explicit_policy_grant(self):
+        with self.assertRaisesRegex(PoolServiceError, "ccpp_policy_grant_required"):
+            PoolCoordinator(
+                database=self.root / "ccpp-denied-jobs.sqlite3",
+                share_ledger=PoolShareLedger(self.root / "ccpp-denied-shares.sqlite3"),
+                issuer_private_key_hex=self.private_hex,
+                issuer_id="issuer", pool_id="gaia-internal",
+                network_id="hccgn-test",
+                trusted_issuer_public_key_hex=self.public_hex,
+                resolve_active_target=lambda boundary: b"\\xff" * 32,
+                clock=lambda: self.now,
+                ccpp_receipt_ledger=self.root / "ccpp-denied.jsonl",
+                ccpp_source_id="pool:test",
+            )
+
+    def test_ccpp_pool_service_records_verified_share_admission(self):
+        from src.cryptic_policy.policy import verify_policy_ledger
+
+        policy_ledger = self.root / "ccpp-pool.jsonl"
+        pool = PoolCoordinator(
+            database=self.root / "ccpp-jobs.sqlite3",
+            share_ledger=PoolShareLedger(self.root / "ccpp-shares.sqlite3"),
+            issuer_private_key_hex=self.private_hex,
+            issuer_id="issuer", pool_id="gaia-internal",
+            network_id="hccgn-test",
+            trusted_issuer_public_key_hex=self.public_hex,
+            resolve_active_target=lambda boundary: b"\\xff" * 32,
+            clock=lambda: self.now,
+            ccpp_receipt_ledger=policy_ledger,
+            ccpp_source_id="pool:gaia-internal",
+            ccpp_consent_granted=True,
+            ccpp_authorized=True,
+        )
+        job = pool.issue_job(
+            worker_id="worker-a", height=1, epoch=1, lifetime_seconds=120,
+            parent_hash="00" * 32, payload_hash="11" * 32,
+            primary_stride=3037, compact_stride=5, nonce_start=0,
+            max_attempts=8,
+        )
+        submission = execute_pool_job(
+            job, trusted_issuer_public_key_hex=self.public_hex,
+            expected_issuer_id="issuer", expected_pool_id="gaia-internal",
+            expected_network_id="hccgn-test", worker_id="worker-a", now=self.now,
+        )
+        result = pool.submit_share(submission, authenticated_worker_id="worker-a")
+        self.assertTrue(result["accepted"])
+        audit = verify_policy_ledger(policy_ledger)
+        self.assertTrue(audit["valid"])
+        self.assertEqual(audit["records"], 1)
+
+
+
 if __name__ == "__main__":
     unittest.main()
