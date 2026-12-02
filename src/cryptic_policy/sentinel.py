@@ -39,7 +39,15 @@ class CCPPSentinel:
                     row = json.loads(raw[:-1].decode("utf-8"))
                     event = row["event"]
                     schema = event.get("schema")
-                    if event.get("consent_granted") is False or event.get("authorized") is False:
+                    protected_schemas = {
+                        "CRYPTIC-CCPP-MINING-ADMISSION/1",
+                        "CRYPTIC-CCPP-POOL-ADMISSION/1",
+                        "CRYPTIC-CCPP-INGESTION-OBJECT/1",
+                    }
+                    if schema in protected_schemas and (
+                        event.get("consent_granted") is not True
+                        or event.get("authorized") is not True
+                    ):
                         findings.append(f"unauthorized_event:{line_number}")
                     if schema == "CRYPTIC-CCPP-MINING-ADMISSION/1":
                         if event.get("receipt_verified") is not True:
@@ -47,6 +55,9 @@ class CCPPSentinel:
                     elif schema == "CRYPTIC-CCPP-POOL-ADMISSION/1":
                         proof_hash = event.get("proof_hash")
                         if (not isinstance(proof_hash, str) or len(proof_hash) != 64
+                                or any(char not in "0123456789abcdef" for char in proof_hash)
+                                or not isinstance(event.get("share_id"), str)
+                                or not event.get("share_id")
                                 or event.get("authorized") is not True):
                             findings.append(f"invalid_pool_admission:{line_number}")
                     elif schema == "CRYPTIC-CCPP-INGESTION-OBJECT/1":
@@ -54,8 +65,11 @@ class CCPPSentinel:
                             findings.append(f"vault_not_configured:{line_number}")
                             continue
                         name = event.get("object_path")
+                        object_hash = event.get("object_sha256")
                         if (not isinstance(name, str) or Path(name).name != name
-                                or not name.endswith(".ccpp.json")):
+                                or not name.endswith(".ccpp.json")
+                                or not isinstance(object_hash, str) or len(object_hash) != 64
+                                or any(char not in "0123456789abcdef" for char in object_hash)):
                             findings.append(f"unsafe_vault_path:{line_number}")
                             continue
                         obj = self.vault_dir / name
