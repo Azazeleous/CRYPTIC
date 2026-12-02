@@ -92,21 +92,36 @@ CRYPTIC assistance must not silently read tenant data outside the request scope,
 
 Mining pool protocols are not repurposed as model-inference protocols. The tenancy controller is a separate policy boundary under `src/mining` pending a future module reorganization.
 
+## 6. Reference tenant API and model runtime
+
+The reference tenant API is implemented in `src/mining/tenant_api.py`:
+
+- `MTLSTenantAuthenticator` maps the SHA-256 fingerprint of a verified client certificate to a tenant ID. It does not trust `X-Tenant-ID` or a tenant ID in the JSON body.
+- `TenantWSGI` exposes authenticated `GET /v1/tenant/contracts`, `GET /v1/tenant/usage`, and `POST /v1/tenant/infer` routes.
+- The WSGI app must sit behind a TLS terminator that validates client certificates and strips/replaces all client-supplied `SSL_CLIENT_*` headers. The app does not terminate TLS itself.
+- Request bodies are bounded, duplicate JSON keys and non-finite numbers are rejected, and inference prompts are never written to the usage ledger.
+
+The model runtime is implemented in `src/mining/model_runtime.py`:
+
+- `ModelRuntimeRegistry` binds a CRYPTIC model ID to an immutable revision and an administrator-configured adapter.
+- `OllamaRuntimeAdapter` calls Ollama's native `/api/tags` and `/api/chat` endpoints. It checks the 64-character model digest before and after inference, uses bounded timeouts and response sizes, rejects redirects, and restricts outbound hosts.
+- `TenantModelService` resolves the signed tenant lease, claims a tenant-scoped idempotency key, admits the workload, invokes the pinned runtime, records a redacted usage receipt, and releases the admission.
+- Usage receipts persist input/output token counts, latency, byte counts, status, prompt SHA-256, model revision, contract digest and request ID. The usage table is checked against the append-only event chain on read.
+
+The runtime adapter and tenant API have conformance tests. A live Ollama integration test is opt-in through `CRYPTIC_OLLAMA_BASE_URL`, `CRYPTIC_OLLAMA_MODEL`, and `CRYPTIC_OLLAMA_DIGEST`; no live Ollama endpoint has been configured or verified in this repository session. Usage metering is implemented; price calculation, invoices, settlement and billing reconciliation are not.
+
 ## 7. Required next integration steps
 
-1. Add trusted tenant authentication and tenant-scoped API routes; do not reuse worker identity as tenant identity.
-2. Bind authenticated admission to the existing model registry and immutable model revision.
-3. Add a model-runtime adapter interface and concrete local runtime adapter.
-4. Add a CRYPTIC assistance dispatcher with mTLS service identity, capability enforcement, deadlines, cancellation and bounded payloads.
-5. Persist every admission, release, rejection, assistance dispatch and result as append-only events with chain verification.
-6. Add token, time, memory, GPU/CPU, storage and egress metering; reconcile against signed lease limits.
-7. Add queue fairness, weighted scheduling, backpressure and cancellation semantics.
-8. Add cross-process transactional capacity allocation before multi-worker deployment.
-9. Add independent ledger-head anchoring, backup/restore, key rotation, rate limiting, tenant isolation and independent security review.
+1. Add a CRYPTIC assistance dispatcher with mTLS service identity, capability enforcement, deadlines, cancellation and independent result validation.
+2. Bind the administrator-managed runtime registry to CRYPTIC's canonical model registry and immutable artifact store.
+3. Add price schedules, signed usage statements, invoice generation, billing reconciliation and dispute records.
+4. Add queue fairness, weighted scheduling, backpressure, cancellation and resource-specific GPU/CPU/memory metering.
+5. Add cross-process transactional capacity allocation before multi-worker deployment.
+6. Add independent ledger-head anchoring, backup/restore, key rotation, rate limiting, TLS-gateway hardening, live Ollama verification and independent security review.
 
 ## 8. Production activation gates
 
-The current Python controller and signed contract authority are single-process reference implementations. Signed contract records and lease recovery are implemented, but a multi-process scheduler, independently anchored ledger head, authenticated API, actual model runtime, assistance dispatcher, and usage reconciliation remain open. It is not yet a production tenant service. Production requires all of the following:
+The current Python controller, signed contract authority, mTLS WSGI API, Ollama adapter, and raw usage meter are single-process reference implementations. They are not yet a production tenant service. The API has not been deployed behind a verified TLS gateway, no live Ollama endpoint has been exercised, and multi-process scheduling, independent ledger-head anchoring, assistance dispatch, pricing/billing reconciliation, backup/restore and security review remain open.
 
 - authenticated tenant identity and authorization;
 - durable lease and event storage;
