@@ -7,6 +7,8 @@ verification remain unchanged and authoritative.
 from __future__ import annotations
 
 import hashlib
+import json
+import time
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -52,15 +54,23 @@ def governed_mine(
     }:
         raise GovernedMiningError("mining_receipt_not_verified")
     candidate = dict(receipt.candidate) if receipt.candidate is not None else None
-    candidate_commitment = hashlib.sha256(
-        repr(sorted(candidate.items())).encode("utf-8")
-    ).hexdigest() if candidate is not None else None
+    try:
+        candidate_bytes = json.dumps(
+            candidate, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False, allow_nan=False,
+        ).encode("utf-8") if candidate is not None else b""
+    except (TypeError, ValueError, UnicodeEncodeError) as exc:
+        raise GovernedMiningError("candidate_commitment_invalid") from exc
+    candidate_commitment = hashlib.sha256(candidate_bytes).hexdigest() if candidate is not None else None
+    issued_at = int(time.time())
     event = {
         "schema": "CRYPTIC-CCPP-MINING-ADMISSION/1",
         "source_id": source_id,
         "purpose": purpose,
         "consent_granted": True,
         "authorized": True,
+        "issued_at": issued_at,
+        "expires_at": issued_at + 300,
         "profile_id": receipt.profile_id,
         "receipt_schema": receipt.schema,
         "receipt_status": receipt.status,
@@ -103,10 +113,12 @@ def governed_pool_admission(
         raise GovernedMiningError("pool_proof_rejected:" + str(exc)) from exc
     if admitted.get("accepted") is not True:
         raise GovernedMiningError("pool_proof_not_accepted")
+    issued_at = int(time.time())
     event = {
         "schema": "CRYPTIC-CCPP-POOL-ADMISSION/1",
         "source_id": source_id, "purpose": purpose,
         "consent_granted": True, "authorized": True,
+        "issued_at": issued_at, "expires_at": issued_at + 300,
         "share_id": admitted["share_id"],
         "pool_id": admitted["pool_id"],
         "job_id": admitted["job_id"],
