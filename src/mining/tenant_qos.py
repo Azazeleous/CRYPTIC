@@ -224,6 +224,18 @@ class TenantQoSScheduler:
                 qos = QoSClass.RESERVED
                 route = "cryptic_model_reserved"
             elif tenant_units + workload.resource_units <= lease.reserved_units + lease.burst_units:
+                other_reserved_headroom = 0
+                for other in self._leases.values():
+                    if (other.tenant_id == workload.tenant_id
+                            or not other.starts_at <= workload.submitted_at < other.expires_at):
+                        continue
+                    other_active = sum(
+                        admission.resource_units for item, admission in self._active.values()
+                        if item.tenant_id == other.tenant_id
+                    )
+                    other_reserved_headroom += max(0, other.reserved_units - other_active)
+                if active + workload.resource_units + other_reserved_headroom > self.model_capacity_units:
+                    raise TenantQoSError("other_tenant_reserved_capacity_protected")
                 qos = QoSClass.INTERACTIVE if workload.operation == "inference" else QoSClass.ELASTIC
                 route = "cryptic_model_burst"
             else:
@@ -254,6 +266,8 @@ class TenantQoSScheduler:
     ) -> AssistanceEnvelope:
         workload.validate()
         _positive_int(issued_at, "issued_at", allow_zero=True)
+        if workload.submitted_at > issued_at:
+            raise TenantQoSError("assistance_issued_before_request")
         if not isinstance(reason, AssistanceReason):
             raise TenantQoSError("assistance_reason_invalid")
         if operation not in ALLOWED_ASSISTANCE_OPERATIONS:
@@ -302,6 +316,8 @@ class TenantQoSScheduler:
             return envelope
 
     def release(self, request_id: str) -> dict[str, Any]:
+        if not isinstance(request_id, str) or not request_id or len(request_id.encode("utf-8")) > 256:
+            raise TenantQoSError("request_id_invalid")
         with self._lock:
             if request_id in self._active:
                 del self._active[request_id]
