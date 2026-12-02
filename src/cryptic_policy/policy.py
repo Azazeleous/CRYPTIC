@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import threading
+import time
 import uuid
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -364,11 +365,17 @@ def make_receipt_reference(receipt: Mapping[str, Any], *, ledger_id: str) -> dic
 class CCPPReceiptVerifier:
     """Verify a receipt reference against a complete local CCPP hash chain."""
 
-    def __init__(self, ledger_path: str | os.PathLike[str], *, ledger_id: str):
+    def __init__(self, ledger_path: str | os.PathLike[str], *, ledger_id: str,
+                 max_age_seconds: int = 300, clock=time.time):
         if not isinstance(ledger_id, str) or not ledger_id.strip() or len(ledger_id) > 128:
             raise CCPPError("receipt_verifier_ledger_id_invalid")
+        if (isinstance(max_age_seconds, bool) or not isinstance(max_age_seconds, int)
+                or not 1 <= max_age_seconds <= 3600 or not callable(clock)):
+            raise CCPPError("receipt_verifier_freshness_policy_invalid")
         self.ledger_path = Path(ledger_path).expanduser()
         self.ledger_id = ledger_id
+        self.max_age_seconds = max_age_seconds
+        self.clock = clock
 
     def __call__(self, reference: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(reference, Mapping):
@@ -396,6 +403,17 @@ class CCPPReceiptVerifier:
                         if row.get("record_hash") != record_hash:
                             return {"valid": False, "reason": "receipt_hash_mismatch"}
                         event = row.get("event", {})
+                        issued_at = event.get("issued_at") if isinstance(event, dict) else None
+                        expires_at = event.get("expires_at") if isinstance(event, dict) else None
+                        current = int(self.clock())
+                        if (isinstance(issued_at, bool) or not isinstance(issued_at, int)
+                                or isinstance(expires_at, bool) or not isinstance(expires_at, int)
+                                or expires_at <= issued_at
+                                or expires_at - issued_at > self.max_age_seconds
+                                or issued_at > current + 30
+                                or expires_at < current
+                                or current - issued_at > self.max_age_seconds):
+                            return {"valid": False, "reason": "receipt_expired_or_not_yet_valid"}
                         return {
                             "valid": True, "sequence": sequence,
                             "record_hash": record_hash,
