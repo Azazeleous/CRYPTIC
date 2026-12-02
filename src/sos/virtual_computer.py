@@ -323,11 +323,18 @@ class VirtualComputer:
         except Exception as exc:
             raise VirtualComputerError("ccpp_receipt_verification_failed") from exc
         event = result.get("event") if isinstance(result, Mapping) else None
+        expected_purpose = {
+            "sos.extension.install": "sos-extension-install",
+            "sos.capability.grant": "sos-capability-grant",
+            "sos.capability.revoke": "sos-capability-revocation",
+            "sos.command": "sos-command-execution",
+        }.get(action)
         if (not isinstance(result, Mapping) or result.get("valid") is not True
                 or result.get("record_hash") != receipt.get("record_hash")
                 or not isinstance(event, Mapping)
                 or event.get("schema") != "CRYPTIC-CCPP-SOS-OPERATION-ADMISSION/1"
                 or event.get("action") != action
+                or event.get("purpose") != expected_purpose
                 or event.get("resource") != resource
                 or event.get("consent_granted") is not True
                 or event.get("authorized") is not True):
@@ -473,10 +480,10 @@ class VirtualComputer:
             raise VirtualComputerError("virtual_process_arguments_invalid")
         args = tuple(argv)
         command = args[0]
+        ccpp_resource = (command + ":" + args[1]) if len(args) > 1 else command
         try:
             ccpp_hash = self._ccpp_admit(
-                ccpp_receipt, action="sos.command",
-                resource=(command + ":" + args[1]) if len(args) > 1 else command,
+                ccpp_receipt, action="sos.command", resource=ccpp_resource,
             )
             with closing(self._connect()) as connection:
                 connection.execute("BEGIN IMMEDIATE")
@@ -507,7 +514,7 @@ class VirtualComputer:
                     raise VirtualComputerError("virtual_process_output_too_large")
                 self._audit(
                     connection, actor=extension_id, action="sos.command",
-                    resource=command, outcome="accepted",
+                    resource=ccpp_resource, outcome="accepted",
                     details={"process_id": process_id, "argv": list(args),
                              "ccpp_receipt_hash": ccpp_hash},
                     timestamp=int(self.clock()),
@@ -524,7 +531,7 @@ class VirtualComputer:
                 connection.execute("BEGIN IMMEDIATE")
                 self._audit(
                     connection, actor=extension_id, action="sos.command",
-                    resource=command, outcome="denied",
+                    resource=ccpp_resource, outcome="denied",
                     details={"process_id": process_id, "argv": list(args), "reason": str(exc)},
                     timestamp=int(self.clock()),
                 )
