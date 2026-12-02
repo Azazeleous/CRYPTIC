@@ -169,7 +169,15 @@ class TenantQoSScheduler:
         if self._event_sink is not None:
             self._event_sink(event_type, payload)
 
-    def register_lease(self, lease: TenantLease) -> dict[str, Any]:
+    def set_event_sink(self, event_sink: Callable[[str, Mapping[str, Any]], Any]) -> None:
+        if not callable(event_sink):
+            raise TenantQoSError("event_sink_invalid")
+        with self._lock:
+            if self._event_sink is not None and self._event_sink != event_sink:
+                raise TenantQoSError("event_sink_already_configured")
+            self._event_sink = event_sink
+
+    def register_lease(self, lease: TenantLease, *, record_event: bool = True) -> dict[str, Any]:
         lease.validate()
         with self._lock:
             if lease.lease_id in self._leases:
@@ -185,11 +193,16 @@ class TenantQoSScheduler:
             if any(item.tenant_id == lease.tenant_id and item.expires_at > lease.starts_at
                    and lease.expires_at > item.starts_at for item in self._leases.values()):
                 raise TenantQoSError("overlapping_tenant_lease")
-            self._emit("lease_registered", asdict(lease))
+            if record_event:
+                self._emit("lease_registered", asdict(lease))
             self._leases[lease.lease_id] = lease
             return {"registered": True, "replayed": False, "lease_id": lease.lease_id}
 
-    def revoke_lease(self, lease_id: str) -> dict[str, Any]:
+    def restore_lease(self, lease: TenantLease) -> dict[str, Any]:
+        """Restore a previously signed, persisted lease without duplicating its audit event."""
+        return self.register_lease(lease, record_event=False)
+
+    def revoke_lease(self, lease_id: str, *, record_event: bool = True) -> dict[str, Any]:
         with self._lock:
             if lease_id not in self._leases:
                 raise TenantQoSError("lease_not_found")
@@ -197,7 +210,8 @@ class TenantQoSScheduler:
                 raise TenantQoSError("lease_has_active_workloads")
             if any(envelope.lease_id == lease_id for envelope in self._assistance_active.values()):
                 raise TenantQoSError("lease_has_active_assistance")
-            self._emit("lease_revoked", {"lease_id": lease_id})
+            if record_event:
+                self._emit("lease_revoked", {"lease_id": lease_id})
             del self._leases[lease_id]
             return {"revoked": True, "lease_id": lease_id}
 
