@@ -340,3 +340,69 @@ def verify_policy_ledger(path: str | os.PathLike[str]) -> dict[str, Any]:
                 "tail_hash": previous}
     return {"valid": True, "records": records, "invalid_line": None,
             "reason": None, "tail_hash": previous}
+
+def make_receipt_reference(receipt: Mapping[str, Any], *, ledger_id: str) -> dict[str, Any]:
+    """Create a non-secret pointer to one committed CCPP ledger record."""
+    if not isinstance(receipt, Mapping):
+        raise CCPPError("receipt_reference_source_invalid")
+    sequence = receipt.get("sequence")
+    record_hash = receipt.get("record_hash")
+    if (isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0
+            or not isinstance(record_hash, str) or len(record_hash) != 64
+            or any(char not in "0123456789abcdef" for char in record_hash)):
+        raise CCPPError("receipt_reference_fields_invalid")
+    if not isinstance(ledger_id, str) or not ledger_id.strip() or len(ledger_id) > 128:
+        raise CCPPError("receipt_reference_ledger_id_invalid")
+    return {
+        "schema": "CRYPTIC-CCPP-RECEIPT-REFERENCE/1",
+        "ledger_id": ledger_id,
+        "sequence": sequence,
+        "record_hash": record_hash,
+    }
+
+
+class CCPPReceiptVerifier:
+    """Verify a receipt reference against a complete local CCPP hash chain."""
+
+    def __init__(self, ledger_path: str | os.PathLike[str], *, ledger_id: str):
+        if not isinstance(ledger_id, str) or not ledger_id.strip() or len(ledger_id) > 128:
+            raise CCPPError("receipt_verifier_ledger_id_invalid")
+        self.ledger_path = Path(ledger_path).expanduser()
+        self.ledger_id = ledger_id
+
+    def __call__(self, reference: Mapping[str, Any]) -> dict[str, Any]:
+        if not isinstance(reference, Mapping):
+            return {"valid": False, "reason": "receipt_reference_invalid"}
+        if reference.get("schema") != "CRYPTIC-CCPP-RECEIPT-REFERENCE/1":
+            return {"valid": False, "reason": "receipt_reference_schema_invalid"}
+        if reference.get("ledger_id") != self.ledger_id:
+            return {"valid": False, "reason": "receipt_reference_ledger_mismatch"}
+        sequence = reference.get("sequence")
+        record_hash = reference.get("record_hash")
+        if (isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0
+                or not isinstance(record_hash, str) or len(record_hash) != 64
+                or any(char not in "0123456789abcdef" for char in record_hash)):
+            return {"valid": False, "reason": "receipt_reference_fields_invalid"}
+        audit = verify_policy_ledger(self.ledger_path)
+        if audit.get("valid") is not True:
+            return {"valid": False, "reason": "receipt_ledger_invalid"}
+        if not self.ledger_path.is_file() or self.ledger_path.is_symlink():
+            return {"valid": False, "reason": "receipt_ledger_missing_or_unsafe"}
+        try:
+            with self.ledger_path.open("rb") as stream:
+                for raw in stream:
+                    row = json.loads(raw[:-1].decode("utf-8"))
+                    if row.get("sequence") == sequence:
+                        if row.get("record_hash") != record_hash:
+                            return {"valid": False, "reason": "receipt_hash_mismatch"}
+                        event = row.get("event", {})
+                        return {
+                            "valid": True, "sequence": sequence,
+                            "record_hash": record_hash,
+                            "event_schema": event.get("schema"),
+                            "ledger_id": self.ledger_id,
+                        }
+        except Exception:
+            return {"valid": False, "reason": "receipt_lookup_failed"}
+        return {"valid": False, "reason": "receipt_sequence_not_found"}
+
