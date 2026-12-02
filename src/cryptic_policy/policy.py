@@ -400,6 +400,7 @@ class CCPPReceiptVerifier:
                             "valid": True, "sequence": sequence,
                             "record_hash": record_hash,
                             "event_schema": event.get("schema"),
+                            "event": dict(event),
                             "ledger_id": self.ledger_id,
                         }
         except Exception:
