@@ -49,7 +49,7 @@ class MTLSTenantAuthenticator:
             raise TenantAuthError("client_certificate_missing")
         try:
             der = ssl.PEM_cert_to_DER_cert(pem)
-        except (ValueError, TypeError) as exc:
+        except (ValueError, TypeError, ssl.SSLError) as exc:
             raise TenantAuthError("client_certificate_invalid") from exc
         fingerprint = hashlib.sha256(der).hexdigest()
         tenant_id = self._tenants.get(fingerprint)
@@ -127,6 +127,8 @@ class TenantWSGI:
             return "401 Unauthorized", str(exc)
         if isinstance(exc, TenantAPIError):
             code = str(exc)
+            if code == "route_not_found":
+                return "404 Not Found", code
             return ("413 Payload Too Large" if code == "request_body_too_large" else "400 Bad Request", code)
         if isinstance(exc, TenantContractError):
             code = str(exc)
