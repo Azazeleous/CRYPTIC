@@ -293,9 +293,15 @@ class VirtualComputerTests(unittest.TestCase):
         def reference(action, resource):
             import time
             now = int(time.time())
+            purposes = {
+                "sos.extension.install": "sos-extension-install",
+                "sos.capability.grant": "sos-capability-grant",
+                "sos.capability.revoke": "sos-capability-revocation",
+                "sos.command": "sos-command-execution",
+            }
             committed = append_policy_receipt(ledger, {
                 "schema": "CRYPTIC-CCPP-SOS-OPERATION-ADMISSION/1",
-                "action": action, "resource": resource,
+                "action": action, "purpose": purposes[action], "resource": resource,
                 "issued_at": now - 1, "expires_at": now + 120,
                 "consent_granted": True, "authorized": True,
             })
