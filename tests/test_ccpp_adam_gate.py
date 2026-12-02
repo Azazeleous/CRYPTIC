@@ -1,4 +1,5 @@
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -13,9 +14,12 @@ class AdamCCPPGateTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.ledger = self.root / "ccpp.jsonl"
+        now = int(time.time())
         committed = append_policy_receipt(self.ledger, {
             "schema": "CRYPTIC-CCPP-ADAM-STATE-ADMISSION/1",
             "purpose": "adam-state-commit",
+            "issued_at": now - 1,
+            "expires_at": now + 120,
             "consent_granted": True,
             "authorized": True,
         })
