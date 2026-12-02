@@ -36,6 +36,8 @@ class GODCCPPAdmissionTests(unittest.TestCase):
 
     def make_reference(self, resource=None):
         now = int(time.time())
+        self.proposal["issued_at"] = now
+        self.proposal["expires_at"] = now + 3600
         digest = resource or sha256_hex(canonical_bytes(dict(self.proposal)))
         receipt = append_policy_receipt(self.ledger, {
             "schema": "CRYPTIC-CCPP-GOD-AUTHORIZATION/1",
