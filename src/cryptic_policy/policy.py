@@ -308,7 +308,7 @@ def verify_policy_ledger(path: str | os.PathLike[str]) -> dict[str, Any]:
             for line_number, raw in enumerate(stream, 1):
                 if len(raw) > 16 * 1024 * 1024:
                     raise ValueError("record_too_large")
-                if not raw.endswith(b"\\n"):
+                if not raw.endswith(b"\n"):
                     raise ValueError("missing_newline")
                 record = json.loads(raw[:-1].decode("utf-8"))
                 if not isinstance(record, dict) or set(record) != expected_keys:
