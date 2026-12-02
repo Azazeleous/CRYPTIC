@@ -234,7 +234,12 @@ def append_policy_receipt(path: str | os.PathLike[str],
     target = Path(path).expanduser()
     target.parent.mkdir(parents=True, exist_ok=True)
     with _LEDGER_LOCK:
-        descriptor = os.open(target, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
+        if target.is_symlink():
+            raise CCPPError("ledger_path_must_not_be_symlink")
+        flags = os.O_RDWR | os.O_CREAT | os.O_APPEND
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
+        descriptor = os.open(target, flags, 0o600)
         try:
             if os.name == "nt":
                 import msvcrt
@@ -242,6 +247,9 @@ def append_policy_receipt(path: str | os.PathLike[str],
             else:
                 import fcntl
                 fcntl.flock(descriptor, fcntl.LOCK_EX)
+            audit = verify_policy_ledger(target)
+            if audit.get("valid") is not True:
+                raise CCPPError("ledger_chain_invalid")
             with os.fdopen(os.dup(descriptor), "rb") as reader:
                 reader.seek(0)
                 lines = reader.read().splitlines()
@@ -281,31 +289,54 @@ def append_policy_receipt(path: str | os.PathLike[str],
 
 
 def verify_policy_ledger(path: str | os.PathLike[str]) -> dict[str, Any]:
-    """Verify every sequence link and record hash in a CCPP JSONL ledger."""
+    """Strictly verify every canonical JSONL record and hash-chain link."""
     target = Path(path).expanduser()
+    if target.is_symlink():
+        return {"valid": False, "records": 0, "invalid_line": None,
+                "reason": "ledger_path_must_not_be_symlink", "tail_hash": GENESIS}
     if not target.exists():
         return {"valid": True, "records": 0, "invalid_line": None,
-                "tail_hash": GENESIS}
+                "reason": None, "tail_hash": GENESIS}
+    if not target.is_file():
+        return {"valid": False, "records": 0, "invalid_line": None,
+                "reason": "ledger_path_not_regular_file", "tail_hash": GENESIS}
     previous = GENESIS
     records = 0
-    with target.open("rb") as stream:
-        for line_number, raw in enumerate(stream, 1):
-            if not raw.strip():
-                continue
-            try:
-                record = json.loads(raw)
-                supplied_hash = record.pop("record_hash")
-                if record.get("schema") != LEDGER_SCHEMA:
-                    raise ValueError("schema")
-                if record.get("sequence") != records or record.get("previous_hash") != previous:
-                    raise ValueError("chain")
-                expected = hashlib.sha256(_canonical(record)).hexdigest()
-                if supplied_hash != expected:
-                    raise ValueError("hash")
-            except Exception:
-                return {"valid": False, "records": records,
-                        "invalid_line": line_number, "tail_hash": previous}
-            previous = supplied_hash
-            records += 1
+    expected_keys = {"schema", "sequence", "previous_hash", "event", "record_hash"}
+    try:
+        with target.open("rb") as stream:
+            for line_number, raw in enumerate(stream, 1):
+                if len(raw) > 16 * 1024 * 1024:
+                    raise ValueError("record_too_large")
+                if not raw.endswith(b"\\n"):
+                    raise ValueError("missing_newline")
+                record = json.loads(raw[:-1].decode("utf-8"))
+                if not isinstance(record, dict) or set(record) != expected_keys:
+                    raise ValueError("record_shape_invalid")
+                if raw[:-1] != _canonical(record):
+                    raise ValueError("record_not_canonical")
+                supplied_hash = record["record_hash"]
+                body = {key: value for key, value in record.items() if key != "record_hash"}
+                if body.get("schema") != LEDGER_SCHEMA:
+                    raise ValueError("schema_invalid")
+                sequence = body.get("sequence")
+                if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence != records:
+                    raise ValueError("sequence_invalid")
+                if body.get("previous_hash") != previous:
+                    raise ValueError("previous_hash_invalid")
+                if not isinstance(body.get("event"), dict):
+                    raise ValueError("event_invalid")
+                if (not isinstance(supplied_hash, str) or len(supplied_hash) != 64
+                        or any(char not in "0123456789abcdef" for char in supplied_hash)):
+                    raise ValueError("record_hash_invalid")
+                expected_hash = hashlib.sha256(_canonical(body)).hexdigest()
+                if supplied_hash != expected_hash:
+                    raise ValueError("record_hash_mismatch")
+                previous = supplied_hash
+                records += 1
+    except Exception as exc:
+        return {"valid": False, "records": records, "invalid_line": records + 1,
+                "reason": type(exc).__name__ + ":" + str(exc)[:160],
+                "tail_hash": previous}
     return {"valid": True, "records": records, "invalid_line": None,
-            "tail_hash": previous}
+            "reason": None, "tail_hash": previous}
