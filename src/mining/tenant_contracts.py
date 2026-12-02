@@ -597,6 +597,8 @@ class TenantContractAuthority:
         if error_code is not None:
             self._validate_identifier(error_code, "error_code", limit=120)
         with self._lock:
+            if self._needs_recovery:
+                raise TenantContractError("tenant_contract_recovery_required")
             conn = _connect(self.database)
             try:
                 conn.execute("BEGIN IMMEDIATE")
