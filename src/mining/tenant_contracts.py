@@ -232,6 +232,26 @@ class TenantContractAuthority:
                 );
                 CREATE INDEX IF NOT EXISTS tenant_contracts_tenant_status
                   ON tenant_contracts(tenant_id,status);
+                CREATE TABLE IF NOT EXISTS tenant_usage (
+                    usage_id TEXT PRIMARY KEY,
+                    request_id TEXT NOT NULL UNIQUE,
+                    contract_id TEXT NOT NULL,
+                    tenant_id TEXT NOT NULL,
+                    model_id TEXT NOT NULL,
+                    model_revision TEXT NOT NULL,
+                    input_tokens INTEGER NOT NULL CHECK(input_tokens >= 0),
+                    output_tokens INTEGER NOT NULL CHECK(output_tokens >= 0),
+                    latency_ms INTEGER NOT NULL CHECK(latency_ms >= 0),
+                    bytes_in INTEGER NOT NULL CHECK(bytes_in >= 0),
+                    bytes_out INTEGER NOT NULL CHECK(bytes_out >= 0),
+                    status TEXT NOT NULL CHECK(status IN ('succeeded','failed','timed_out')),
+                    error_code TEXT,
+                    prompt_sha256 TEXT NOT NULL CHECK(length(prompt_sha256)=64),
+                    contract_digest TEXT NOT NULL CHECK(length(contract_digest)=64),
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS tenant_usage_tenant_created
+                  ON tenant_usage(tenant_id,created_at);
             """)
             self._needs_recovery = conn.execute(
                 "SELECT COUNT(*) FROM tenant_contracts WHERE status='ACTIVE'"
@@ -449,13 +469,174 @@ class TenantContractAuthority:
                 workload, reason=reason, operation=operation, issued_at=issued_at,
             )
 
-    def list_contracts(self) -> list[dict[str, Any]]:
+    def resolve_contract(self, tenant_id: str, model_id: str, *, now: int) -> dict[str, Any]:
+        """Resolve exactly one active, signed tenant lease for an inference request."""
+        self._validate_identifier(tenant_id, "tenant_id")
+        self._validate_identifier(model_id, "model_id")
+        if isinstance(now, bool) or not isinstance(now, int) or now < 0:
+            raise TenantContractError("clock_invalid")
+        with self._lock:
+            if self._needs_recovery:
+                raise TenantContractError("tenant_contract_recovery_required")
+            with _managed_connection(self.database) as conn:
+                rows = conn.execute(
+                    """SELECT contract_id,contract_json,signature,contract_digest
+                       FROM tenant_contracts
+                       WHERE tenant_id=? AND status='ACTIVE' AND model_id=?""",
+                    (tenant_id, model_id),
+                ).fetchall()
+            matches = []
+            for contract_id, raw, signature, digest in rows:
+                canonical = bytes(raw)
+                try:
+                    payload = json.loads(canonical.decode("ascii"))
+                except Exception as exc:
+                    raise TenantContractError("stored_contract_encoding_invalid") from exc
+                envelope = {"payload": payload, "signature": signature}
+                if not self.keyring.verify(envelope) or _canonical(payload) != canonical:
+                    raise TenantContractError("stored_contract_signature_invalid")
+                _, lease, parsed_id = self._parse_envelope(envelope)
+                if parsed_id != contract_id or lease.tenant_id != tenant_id or lease.model_id != model_id:
+                    raise TenantContractError("stored_contract_identity_mismatch")
+                if lease.starts_at <= now < lease.expires_at:
+                    matches.append((contract_id, lease, str(digest)))
+            if not matches:
+                raise TenantContractError("active_model_contract_not_found")
+            if len(matches) != 1:
+                raise TenantContractError("active_model_contract_ambiguous")
+            contract_id, lease, digest = matches[0]
+            return {
+                "contract_id": contract_id,
+                "contract_digest": digest,
+                "lease": asdict(lease),
+            }
+
+    def record_usage(
+        self, *, contract_id: str, request_id: str, tenant_id: str,
+        model_id: str, model_revision: str, input_tokens: int,
+        output_tokens: int, latency_ms: int, bytes_in: int, bytes_out: int,
+        status: str, prompt_sha256: str, error_code: str | None = None,
+    ) -> dict[str, Any]:
+        """Persist one idempotent, prompt-redacted usage receipt and ledger event."""
+        for field, value in (
+            ("contract_id", contract_id), ("request_id", request_id),
+            ("tenant_id", tenant_id), ("model_id", model_id),
+            ("model_revision", model_revision),
+        ):
+            self._validate_identifier(value, field)
+        for field, value in (
+            ("input_tokens", input_tokens), ("output_tokens", output_tokens),
+            ("latency_ms", latency_ms), ("bytes_in", bytes_in), ("bytes_out", bytes_out),
+        ):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise TenantContractError(field + "_invalid")
+        if status not in {"succeeded", "failed", "timed_out"}:
+            raise TenantContractError("usage_status_invalid")
+        if not isinstance(prompt_sha256, str) or len(prompt_sha256) != 64 or any(
+            ch not in "0123456789abcdef" for ch in prompt_sha256
+        ):
+            raise TenantContractError("prompt_sha256_invalid")
+        if error_code is not None:
+            self._validate_identifier(error_code, "error_code", limit=120)
+
+        with self._lock:
+            if self._needs_recovery:
+                raise TenantContractError("tenant_contract_recovery_required")
+            payload, lease, contract_status, _ = self._load_contract(contract_id)
+            if contract_status != "ACTIVE":
+                raise TenantContractError("contract_not_active")
+            if (lease.tenant_id, lease.model_id, lease.model_revision) != (
+                tenant_id, model_id, model_revision
+            ):
+                raise TenantContractError("usage_contract_scope_mismatch")
+            digest = hashlib.sha256(_canonical(payload)).hexdigest()
+            usage_id = hashlib.sha256(
+                (contract_id + "\\x00" + request_id).encode("utf-8")
+            ).hexdigest()
+            now = datetime.now(timezone.utc).isoformat()
+            values = (
+                usage_id, request_id, contract_id, tenant_id, model_id, model_revision,
+                input_tokens, output_tokens, latency_ms, bytes_in, bytes_out,
+                status, error_code, prompt_sha256, digest, now,
+            )
+            conn = _connect(self.database)
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                existing = conn.execute(
+                    "SELECT usage_id,contract_id,tenant_id,model_id,model_revision,"
+                    "input_tokens,output_tokens,latency_ms,bytes_in,bytes_out,status,"
+                    "error_code,prompt_sha256,contract_digest FROM tenant_usage WHERE request_id=?",
+                    (request_id,),
+                ).fetchone()
+                if existing:
+                    expected = values[:1] + values[2:15]
+                    if tuple(existing) == expected:
+                        conn.execute("ROLLBACK")
+                        return {"recorded": True, "replayed": True, "usage_id": usage_id}
+                    raise TenantContractError("usage_request_id_conflict")
+                conn.execute(
+                    """INSERT INTO tenant_usage
+                       (usage_id,request_id,contract_id,tenant_id,model_id,model_revision,
+                        input_tokens,output_tokens,latency_ms,bytes_in,bytes_out,status,
+                        error_code,prompt_sha256,contract_digest,created_at)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    values,
+                )
+                self._append_event_tx(conn, "usage_recorded", {
+                    "usage_id": usage_id, "request_id": request_id,
+                    "contract_id": contract_id, "tenant_id": tenant_id,
+                    "model_id": model_id, "model_revision": model_revision,
+                    "input_tokens": input_tokens, "output_tokens": output_tokens,
+                    "latency_ms": latency_ms, "bytes_in": bytes_in, "bytes_out": bytes_out,
+                    "status": status, "error_code": error_code,
+                    "prompt_sha256": prompt_sha256, "contract_digest": digest,
+                })
+                conn.execute("COMMIT")
+                return {"recorded": True, "replayed": False, "usage_id": usage_id}
+            except Exception:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                raise
+            finally:
+                conn.close()
+
+    def usage_records(self, tenant_id: str, *, limit: int = 100) -> list[dict[str, Any]]:
+        self._validate_identifier(tenant_id, "tenant_id")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
+            raise TenantContractError("usage_limit_invalid")
         with _managed_connection(self.database) as conn:
             rows = conn.execute(
-                """SELECT contract_id,tenant_id,lease_id,key_id,contract_digest,status,
-                          issued_at,created_at,updated_at
-                   FROM tenant_contracts ORDER BY issued_at,contract_id"""
+                """SELECT usage_id,request_id,contract_id,tenant_id,model_id,model_revision,
+                          input_tokens,output_tokens,latency_ms,bytes_in,bytes_out,status,
+                          error_code,prompt_sha256,contract_digest,created_at
+                   FROM tenant_usage WHERE tenant_id=? ORDER BY created_at DESC LIMIT ?""",
+                (tenant_id, limit),
             ).fetchall()
+        fields = (
+            "usage_id", "request_id", "contract_id", "tenant_id", "model_id",
+            "model_revision", "input_tokens", "output_tokens", "latency_ms",
+            "bytes_in", "bytes_out", "status", "error_code", "prompt_sha256",
+            "contract_digest", "created_at",
+        )
+        return [dict(zip(fields, row)) for row in rows]
+
+    def list_contracts(self, tenant_id: str | None = None) -> list[dict[str, Any]]:
+        if tenant_id is not None:
+            self._validate_identifier(tenant_id, "tenant_id")
+        with _managed_connection(self.database) as conn:
+            if tenant_id is None:
+                rows = conn.execute(
+                    """SELECT contract_id,tenant_id,lease_id,key_id,contract_digest,status,
+                              issued_at,created_at,updated_at
+                       FROM tenant_contracts ORDER BY issued_at,contract_id"""
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """SELECT contract_id,tenant_id,lease_id,key_id,contract_digest,status,
+                              issued_at,created_at,updated_at
+                       FROM tenant_contracts WHERE tenant_id=? ORDER BY issued_at,contract_id""",
+                    (tenant_id,),
+                ).fetchall()
         return [
             {
                 "contract_id": row[0], "tenant_id": row[1], "lease_id": row[2],
