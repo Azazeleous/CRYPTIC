@@ -12,6 +12,7 @@ from typing import Any, Mapping
 
 ZERO_HASH = "0" * 64
 EVENT_TYPE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
 
 class TenantLedgerError(ValueError):
@@ -123,7 +124,9 @@ class TenantEventLedger:
         previous_hash = ZERO_HASH
         expected_sequence = 1
         for sequence, event_type, raw, stored_previous, stored_hash in rows:
-            if sequence != expected_sequence or stored_previous != previous_hash:
+            if (sequence != expected_sequence or stored_previous != previous_hash
+                    or not isinstance(stored_hash, str) or not HEX64.fullmatch(stored_hash)
+                    or not isinstance(stored_previous, str) or not HEX64.fullmatch(stored_previous)):
                 return {
                     "valid": False, "reason": "sequence_or_previous_hash_mismatch",
                     "verified_events": expected_sequence - 1,
@@ -138,7 +141,10 @@ class TenantEventLedger:
                     "verified_events": expected_sequence - 1,
                     "head_hash": previous_hash,
                 }
-            if canonical != bytes(raw) or event.get("event_type") != event_type:
+            if (not isinstance(event, dict) or canonical != bytes(raw)
+                    or event.get("schema") != "CRYPTIC-TENANT-EVENT/1"
+                    or event.get("event_type") != event_type
+                    or not EVENT_TYPE.fullmatch(event_type)):
                 return {
                     "valid": False, "reason": "event_content_mismatch",
                     "verified_events": expected_sequence - 1,
