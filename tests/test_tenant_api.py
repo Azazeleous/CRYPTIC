@@ -28,7 +28,7 @@ class TestRuntimeAdapter:
     def verify_revision(self):
         return "rev-0001"
 
-    def infer(self, prompt, *, max_output_tokens, temperature):
+    def infer(self, prompt, *, max_output_tokens, temperature, timeout_seconds=None):
         text = "tenant-scoped response"
         return ModelResponse(
             text=text, provider="test-adapter", model_revision="rev-0001",
