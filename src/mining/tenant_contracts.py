@@ -15,6 +15,8 @@ import hashlib
 import json
 import os
 import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from threading import RLock
@@ -65,6 +67,15 @@ def _connect(path: str) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA synchronous=FULL")
     return conn
+
+
+@contextmanager
+def _managed_connection(path: str):
+    conn = _connect(path)
+    try:
+        yield conn
+    finally:
+        conn.close()
 
 
 class Ed25519ContractKeyring:
@@ -204,7 +215,7 @@ class TenantContractAuthority:
         except TenantQoSError as exc:
             raise TenantContractError("scheduler_event_sink_must_be_unconfigured") from exc
 
-        with _connect(self.database) as conn:
+        with _managed_connection(self.database) as conn:
             conn.executescript("""
                 CREATE TABLE IF NOT EXISTS tenant_contracts (
                     contract_id TEXT PRIMARY KEY,
@@ -222,6 +233,9 @@ class TenantContractAuthority:
                 CREATE INDEX IF NOT EXISTS tenant_contracts_tenant_status
                   ON tenant_contracts(tenant_id,status);
             """)
+            self._needs_recovery = conn.execute(
+                "SELECT COUNT(*) FROM tenant_contracts WHERE status='ACTIVE'"
+            ).fetchone()[0] > 0
         try:
             os.chmod(self.database, 0o600)
         except OSError as exc:
@@ -305,9 +319,11 @@ class TenantContractAuthority:
         signature = str(envelope["signature"])
         canonical = _canonical(payload)
         digest = hashlib.sha256(canonical).hexdigest()
-        now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+        now = datetime.now(timezone.utc).isoformat()
 
         with self._lock:
+            if self._needs_recovery:
+                raise TenantContractError("tenant_contract_recovery_required")
             conn = _connect(self.database)
             registered_in_scheduler = False
             try:
@@ -378,6 +394,8 @@ class TenantContractAuthority:
     def revoke_contract(self, contract_id: str) -> dict[str, Any]:
         self._validate_identifier(contract_id, "contract_id")
         with self._lock:
+            if self._needs_recovery:
+                raise TenantContractError("tenant_contract_recovery_required")
             payload, lease, status, _ = self._load_contract(contract_id)
             if status == "REVOKED":
                 return {"revoked": True, "replayed": True, "contract_id": contract_id}
@@ -410,10 +428,14 @@ class TenantContractAuthority:
 
     def admit(self, workload: Workload) -> Admission:
         with self._lock:
+            if self._needs_recovery:
+                raise TenantContractError("tenant_contract_recovery_required")
             return self.scheduler.admit(workload)
 
     def release(self, request_id: str) -> dict[str, Any]:
         with self._lock:
+            if self._needs_recovery:
+                raise TenantContractError("tenant_contract_recovery_required")
             return self.scheduler.release(request_id)
 
     def request_assistance(
@@ -421,6 +443,8 @@ class TenantContractAuthority:
         operation: str, issued_at: int,
     ) -> AssistanceEnvelope:
         with self._lock:
+            if self._needs_recovery:
+                raise TenantContractError("tenant_contract_recovery_required")
             return self.scheduler.request_assistance(
                 workload, reason=reason, operation=operation, issued_at=issued_at,
             )
@@ -521,6 +545,7 @@ class TenantContractAuthority:
             verified = self.ledger.verify()
             if not verified["valid"]:
                 raise TenantContractError("tenant_event_ledger_invalid_after_recovery")
+            self._needs_recovery = False
             return {
                 "recovered": True,
                 "active_contracts": len(contracts),
