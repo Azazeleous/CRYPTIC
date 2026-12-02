@@ -155,7 +155,7 @@ class OllamaRuntimeAdapter:
             },
         )
         timeout = self.timeout_seconds if timeout_seconds is None else float(timeout_seconds)
-        if not 1 <= timeout <= 600:
+        if not 0.1 <= timeout <= 600:
             raise ModelRuntimeError("ollama_timeout_invalid")
         try:
             with self._opener.open(request, timeout=timeout) as response:
@@ -211,7 +211,18 @@ class OllamaRuntimeAdapter:
         if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not math.isfinite(float(temperature)) or not 0 <= float(temperature) <= 2:
             raise ModelRuntimeError("temperature_invalid")
 
-        before = self.verify_revision(timeout_seconds=timeout_seconds)
+        budget = self.timeout_seconds if timeout_seconds is None else float(timeout_seconds)
+        if not 0.1 <= budget <= 600:
+            raise ModelRuntimeError("ollama_timeout_invalid")
+        deadline = time.monotonic() + budget
+
+        def remaining() -> float:
+            value = deadline - time.monotonic()
+            if value <= 0.1:
+                raise ModelRuntimeError("ollama_timeout")
+            return min(600.0, value)
+
+        before = self.verify_revision(timeout_seconds=remaining())
         started = time.perf_counter()
         result = self._request("POST", "/api/chat", {
             "model": self.model_name,
@@ -221,9 +232,11 @@ class OllamaRuntimeAdapter:
                 "num_predict": max_output_tokens,
                 "temperature": float(temperature),
             },
-        }, timeout_seconds=timeout_seconds)
+        }, timeout_seconds=remaining())
         wall_ms = max(0, int((time.perf_counter() - started) * 1000))
-        after = self.verify_revision(timeout_seconds=timeout_seconds)
+        after = self.verify_revision(timeout_seconds=remaining())
+        if time.monotonic() > deadline:
+            raise ModelRuntimeError("ollama_timeout")
         if before != after or after != self.expected_revision:
             raise ModelRuntimeError("model_revision_changed_during_inference")
 
@@ -399,15 +412,21 @@ class TenantModelService:
             self.authority.finish_request(request_id, tenant_id=tenant_id, status="REJECTED", error_code=error_code)
             raise
         started = time.perf_counter()
+        request_deadline = time.monotonic() + float(deadline_at - now)
         response: ModelResponse | None = None
         runtime_error: Exception | None = None
         try:
+            remaining = request_deadline - time.monotonic()
+            if remaining <= 0.1:
+                raise ModelRuntimeError("deadline_exceeded")
             response = self.registry.infer(
                 model_id, revision, prompt,
                 max_output_tokens=max_output_tokens,
                 temperature=temperature,
-                timeout_seconds=max(1.0, min(600.0, float(deadline_at - now))),
+                timeout_seconds=min(600.0, remaining),
             )
+            if time.monotonic() > request_deadline:
+                raise ModelRuntimeError("deadline_exceeded")
             if not isinstance(response, ModelResponse) or response.model_revision != revision:
                 raise ModelRuntimeError("model_response_revision_invalid")
             if not isinstance(response.text, str) or any(
