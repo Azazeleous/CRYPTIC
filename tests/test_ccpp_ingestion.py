@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from src.cryptic_policy.pipeline import CCPPIngestionGateway
-from src.cryptic_policy.policy import CCPPContext, verify_policy_ledger
+from src.cryptic_policy.policy import CCPPContext, CCPPError, append_policy_receipt, verify_policy_ledger
 from src.ingestion.source_registry import SourceDescriptor, SourcePage
 
 
@@ -75,6 +75,17 @@ class CCPPIngestionTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "key_provider_must_return_32_byte_key"):
             gateway.seal_page(self.descriptor, self.page)
+
+
+    def test_refuses_append_after_existing_ledger_tampering(self):
+        ledger = self.root / "tampered.jsonl"
+        append_policy_receipt(ledger, {"action": "first"})
+        original = ledger.read_text()
+        ledger.write_text(original.replace('"action":"first"', '"action":"forged"'))
+        with self.assertRaisesRegex(CCPPError, "ledger_chain_invalid"):
+            append_policy_receipt(ledger, {"action": "must-not-append"})
+        self.assertNotIn("must-not-append", ledger.read_text())
+
 
 
 if __name__ == "__main__":
