@@ -82,5 +82,23 @@ class GODCCPPAdmissionTests(unittest.TestCase):
             GODNetworkAuthorizer(AllowingGODGate(), require_ccpp=True)
 
 
+    def test_historical_verification_uses_signed_proposal_time(self):
+        now = int(time.time())
+        committed = append_policy_receipt(self.ledger, {
+            "schema": "CRYPTIC-CCPP-GOD-AUTHORIZATION/1",
+            "action": "god.stage.admit", "purpose": "god-stage-admission",
+            "stage": "gcf-proposal", "resource": "historical-proposal",
+            "issued_at": now - 1, "expires_at": now + 30,
+            "consent_granted": True, "authorized": True,
+        })
+        reference = make_receipt_reference(committed, ledger_id=self.ledger_id)
+        expired_now = CCPPReceiptVerifier(
+            self.ledger, ledger_id=self.ledger_id, clock=lambda: now + 60,
+        )
+        self.assertFalse(expired_now(reference)["valid"])
+        self.assertTrue(expired_now.verify_at(reference, now + 5)["valid"])
+
+
+
 if __name__ == "__main__":
     unittest.main()
