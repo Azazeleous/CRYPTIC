@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import uuid
 from pathlib import Path
 from typing import Any, Callable, Mapping
@@ -65,7 +66,36 @@ class CCPPIngestionGateway:
         if not ledger.get("valid"):
             return {"valid": False, "reason": "receipt_ledger_invalid",
                     "ledger": ledger}
-        return {"valid": True, "ledger": ledger,
+        checked_objects = 0
+        if self.receipt_ledger.exists():
+            with self.receipt_ledger.open("rb") as stream:
+                for line_number, raw in enumerate(stream, 1):
+                    record = json.loads(raw[:-1].decode("utf-8"))
+                    event = record["event"]
+                    if event.get("schema") != "CRYPTIC-CCPP-INGESTION-OBJECT/1":
+                        continue
+                    name = event.get("object_path")
+                    if (not isinstance(name, str) or Path(name).name != name
+                            or not name.endswith(".ccpp.json")):
+                        return {"valid": False, "reason": "vault_object_path_invalid",
+                                "line": line_number, "ledger": ledger}
+                    object_path = self.vault_dir / name
+                    if object_path.is_symlink() or not object_path.is_file():
+                        return {"valid": False, "reason": "vault_object_missing_or_unsafe",
+                                "line": line_number, "ledger": ledger}
+                    raw_object = object_path.read_bytes()
+                    if hashlib.sha256(raw_object).hexdigest() != event.get("object_sha256"):
+                        return {"valid": False, "reason": "vault_object_hash_mismatch",
+                                "line": line_number, "ledger": ledger}
+                    envelope = json.loads(raw_object.decode("utf-8"))
+                    if (envelope.get("schema") != "CRYPTIC-CCPP-ENVELOPE/1"
+                            or envelope.get("object_id") != event.get("object_id")
+                            or not isinstance(envelope.get("segments"), list)
+                            or not envelope["segments"]):
+                        return {"valid": False, "reason": "vault_envelope_invalid",
+                                "line": line_number, "ledger": ledger}
+                    checked_objects += 1
+        return {"valid": True, "ledger": ledger, "checked_objects": checked_objects,
                 "vault_dir": str(self.vault_dir), "storage_mode": "encrypted_only"}
 
     def seal_page(self, descriptor: SourceDescriptor, page: SourcePage) -> dict[str, Any]:
@@ -100,6 +130,8 @@ class CCPPIngestionGateway:
         if not isinstance(key, bytes) or len(key) != 32:
             raise CCPPIngestionError("key_provider_must_return_32_byte_key")
         envelope = encrypt_object(payload, context, key)
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", envelope.object_id):
+            raise CCPPIngestionError("object_id_not_safe_for_vault_path")
         encoded = canonical_bytes(envelope.to_dict())
         object_path = self.vault_dir / (envelope.object_id + ".ccpp.json")
         if object_path.exists() or object_path.is_symlink():
@@ -120,7 +152,10 @@ class CCPPIngestionGateway:
         finally:
             os.close(descriptor_fd)
         try:
-            os.replace(temporary, object_path)
+            # Hard-link creation is atomic and refuses to overwrite an existing
+            # object, unlike replace(). The temporary file is on the same volume.
+            os.link(temporary, object_path)
+            temporary.unlink()
             if os.name != "nt":
                 directory_fd = os.open(self.vault_dir, os.O_RDONLY)
                 try:
