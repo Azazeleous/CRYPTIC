@@ -24,7 +24,17 @@ class APEXValidationError(ValueError):
 
 class AdamCommitStore:
     """Append-only state commitment store with parent/height continuity."""
-    def __init__(self, db_path: str | Path):
+    def __init__(self, db_path: str | Path, *,
+                 ccpp_receipt_verifier: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None,
+                 require_ccpp: bool = False):
+        if not isinstance(require_ccpp, bool):
+            raise APEXValidationError("ADAM_CCPP_POLICY_FLAG_INVALID")
+        if require_ccpp and not callable(ccpp_receipt_verifier):
+            raise APEXValidationError("ADAM_CCPP_RECEIPT_VERIFIER_REQUIRED")
+        if ccpp_receipt_verifier is not None and not callable(ccpp_receipt_verifier):
+            raise APEXValidationError("ADAM_CCPP_RECEIPT_VERIFIER_INVALID")
+        self.ccpp_receipt_verifier = ccpp_receipt_verifier
+        self.require_ccpp = require_ccpp
         self.db_path = str(db_path)
         Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
@@ -101,7 +111,8 @@ class AdamCommitStore:
                 "candidate_digest": row["candidate_digest"]}
 
     def commit(self, *, height: int, candidate_digest: str, parent_hash: str,
-               state_bytes: bytes, certificate_digest: str, receipt: Mapping[str, Any]) -> dict:
+               state_bytes: bytes, certificate_digest: str, receipt: Mapping[str, Any],
+               ccpp_receipt: Mapping[str, Any] | None = None) -> dict:
         if isinstance(height, bool) or not isinstance(height, int) or not 1 <= height <= MAX_SQLITE_INT:
             raise APEXValidationError("ADAM_HEIGHT_INVALID")
         if not self._valid_digest(candidate_digest) or not self._valid_digest(parent_hash) or not self._valid_digest(certificate_digest):
@@ -113,6 +124,26 @@ class AdamCommitStore:
             raise APEXValidationError("ADAM_STATE_TOO_LARGE")
         if not isinstance(receipt, Mapping):
             raise APEXValidationError("ADAM_RECEIPT_INVALID")
+        if self.require_ccpp and not isinstance(ccpp_receipt, Mapping):
+            raise APEXValidationError("ADAM_CCPP_RECEIPT_REQUIRED")
+        if ccpp_receipt is not None:
+            if (ccpp_receipt.get("schema") != "CRYPTIC-CCPP-RECEIPT-REFERENCE/1"
+                    or not isinstance(ccpp_receipt.get("ledger_id"), str)
+                    or isinstance(ccpp_receipt.get("sequence"), bool)
+                    or not isinstance(ccpp_receipt.get("sequence"), int)
+                    or ccpp_receipt.get("sequence") < 0
+                    or not self._valid_digest(ccpp_receipt.get("record_hash"))):
+                raise APEXValidationError("ADAM_CCPP_RECEIPT_REFERENCE_INVALID")
+            if self.ccpp_receipt_verifier is None:
+                raise APEXValidationError("ADAM_CCPP_RECEIPT_VERIFIER_REQUIRED")
+            try:
+                ccpp_result = self.ccpp_receipt_verifier(ccpp_receipt)
+            except Exception as exc:
+                raise APEXValidationError("ADAM_CCPP_RECEIPT_VERIFICATION_FAILED") from exc
+            if (not isinstance(ccpp_result, Mapping)
+                    or ccpp_result.get("valid") is not True
+                    or ccpp_result.get("record_hash") != ccpp_receipt.get("record_hash")):
+                raise APEXValidationError("ADAM_CCPP_RECEIPT_REJECTED")
         self.verify_chain()
         state_hash = sha256_hex(raw)
         with self._lock, self._db() as db:
@@ -128,7 +159,10 @@ class AdamCommitStore:
                 db.execute(
                     "INSERT INTO adam_commits VALUES(?,?,?,?,?,?,?)",
                     (height, candidate_digest, parent_hash, state_hash,
-                     certificate_digest, raw, canonical_bytes(dict(receipt)).decode()),
+                     certificate_digest, raw, canonical_bytes({
+                         **dict(receipt),
+                         **({"ccpp_receipt": dict(ccpp_receipt)} if ccpp_receipt is not None else {}),
+                     }).decode()),
                 )
                 db.execute("COMMIT")
             except Exception:
@@ -164,7 +198,8 @@ class APEXValidator:
         self.justice_verifier = justice_verifier or DenyUnconfigured("JUSTICE")
 
     def validate_and_commit(self, certificate: Mapping[str, Any],
-                            state_bytes: bytes) -> dict:
+                            state_bytes: bytes, *,
+                            ccpp_receipt: Mapping[str, Any] | None = None) -> dict:
         if not isinstance(state_bytes, (bytes, bytearray, memoryview)):
             raise APEXValidationError("ADAM_STATE_BYTES_INVALID")
         raw_state = bytes(state_bytes)
@@ -204,4 +239,5 @@ class APEXValidator:
             state_bytes=raw_state,
             certificate_digest=certificate_digest,
             receipt=receipt,
+            ccpp_receipt=ccpp_receipt,
         )
