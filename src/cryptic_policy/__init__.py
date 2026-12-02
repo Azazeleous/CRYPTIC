@@ -12,7 +12,13 @@ __all__ = [
     "CCPPContext", "CCPPError", "CCPPReceiptVerifier", "EncryptedObject", "InverseAdmission",
     "append_policy_receipt", "decrypt_object", "encrypt_object",
     "evaluate_inverse_admission", "make_receipt_reference", "verify_policy_ledger",
-    "CCPPSentinel",
+    "CCPPSentinel", "CCPPActionGate", "CCPPAtlasIndexGate", "CCPPGODStageGate",
+    "CCPPMemoryPromotionGate", "CCPPOrchestratorGate", "CCPPTDOCArtifactGate",
 ]
 
 from .sentinel import CCPPSentinel
+
+from .gates import (
+    CCPPActionGate, CCPPAtlasIndexGate, CCPPGODStageGate,
+    CCPPMemoryPromotionGate, CCPPOrchestratorGate, CCPPTDOCArtifactGate,
+)
