@@ -1,9 +1,10 @@
 """CRYPTIC tenant leasing and QoS admission primitives.
 
-This module is a policy/admission boundary for CRYPTIC model-runtime workloads.
-It does not execute models, mine coins, move assets, or authenticate tenants.
-Production transports must authenticate tenant identity before constructing
-Workload objects; durable contracts and receipts belong in an external store.
+This module is the in-process policy/admission boundary for CRYPTIC model-runtime
+workloads. It does not execute models, mine coins, move assets, or authenticate
+tenants. Production transports must authenticate tenant identity before
+constructing Workload objects; Ed25519 contracts and durable lifecycle records
+are managed by TenantContractAuthority.
 """
 from __future__ import annotations
 
