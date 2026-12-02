@@ -811,6 +811,33 @@ class TenantContractAuthority:
                     self.scheduler.revoke_lease(lease_id, record_event=False)
                 raise TenantContractError("tenant_lease_recovery_failed") from exc
 
+            conn = _connect(self.database)
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                pending_requests = conn.execute(
+                    """SELECT request_id,contract_id,tenant_id,model_id,model_revision
+                       FROM tenant_requests WHERE status='IN_PROGRESS'"""
+                ).fetchall()
+                now = datetime.now(timezone.utc).isoformat()
+                for request_id, contract_id, tenant_id, model_id, model_revision in pending_requests:
+                    conn.execute(
+                        "UPDATE tenant_requests SET status='ABANDONED',error_code=?,updated_at=? "
+                        "WHERE request_id=? AND status='IN_PROGRESS'",
+                        ("process_restart", now, request_id),
+                    )
+                    self._append_event_tx(conn, "tenant_request_abandoned_after_restart", {
+                        "request_id": request_id, "contract_id": contract_id,
+                        "tenant_id": tenant_id, "model_id": model_id,
+                        "model_revision": model_revision, "reason": "process_restart",
+                    })
+                conn.execute("COMMIT")
+            except Exception:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                raise
+            finally:
+                conn.close()
+
             active_model: dict[str, Mapping[str, Any]] = {}
             active_assistance: dict[str, Mapping[str, Any]] = {}
             for record in self.ledger.events():
