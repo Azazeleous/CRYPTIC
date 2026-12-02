@@ -3,13 +3,13 @@
 Shared policy boundary for data handling and governed computation.
 """
 from .policy import (
-    CCPPContext, CCPPError, EncryptedObject, InverseAdmission,
+    CCPPContext, CCPPError, CCPPReceiptVerifier, EncryptedObject, InverseAdmission,
     append_policy_receipt, decrypt_object, encrypt_object,
-    evaluate_inverse_admission, verify_policy_ledger,
+    evaluate_inverse_admission, make_receipt_reference, verify_policy_ledger,
 )
 
 __all__ = [
-    "CCPPContext", "CCPPError", "EncryptedObject", "InverseAdmission",
+    "CCPPContext", "CCPPError", "CCPPReceiptVerifier", "EncryptedObject", "InverseAdmission",
     "append_policy_receipt", "decrypt_object", "encrypt_object",
-    "evaluate_inverse_admission", "verify_policy_ledger",
+    "evaluate_inverse_admission", "make_receipt_reference", "verify_policy_ledger",
 ]
