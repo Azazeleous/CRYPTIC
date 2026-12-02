@@ -305,6 +305,11 @@ class BoundedIngestionRuntime:
             run_started = time.monotonic()
             if isinstance(page_size, bool) or not isinstance(page_size, int) or not 1 <= page_size <= self.policy.max_page_size:
                 raise IngestionRuntimeError("page_size exceeds policy bounds")
+            # Enforce the encrypted-only storage boundary before resolving or
+            # starting any source adapter. A forbidden plaintext destination
+            # must fail without touching external source state.
+            if ccpp_gateway is not None and journal_path is not None:
+                raise IngestionRuntimeError("plaintext_journal_forbidden_in_ccpp_mode")
             adapters = self._resolve(source_ids)
             filters_by_source = filters_by_source or {}
             if not isinstance(filters_by_source, Mapping):
