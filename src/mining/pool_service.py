@@ -60,6 +60,10 @@ class PoolCoordinator:
         clock: Callable[[], int],
         max_submissions_per_minute: int = 120,
         settlement_ledger: Any | None = None,
+        ccpp_receipt_ledger: str | os.PathLike[str] | None = None,
+        ccpp_source_id: str | None = None,
+        ccpp_consent_granted: bool = False,
+        ccpp_authorized: bool = False,
     ):
         path = Path(database).expanduser()
         if str(path) == ":memory:":
@@ -88,6 +92,23 @@ class PoolCoordinator:
                 or not 1 <= max_submissions_per_minute <= 100_000):
             raise PoolServiceError("worker_rate_limit_invalid")
         self.max_submissions_per_minute = max_submissions_per_minute
+        self.ccpp_receipt_ledger = None
+        self.ccpp_source_id = None
+        self.ccpp_consent_granted = False
+        self.ccpp_authorized = False
+        if ccpp_receipt_ledger is not None:
+            ccpp_path = Path(ccpp_receipt_ledger).expanduser()
+            if ccpp_path.exists() and ccpp_path.is_symlink():
+                raise PoolServiceError("ccpp_ledger_symlink_forbidden")
+            if (not isinstance(ccpp_source_id, str) or not ccpp_source_id.strip()
+                    or ccpp_consent_granted is not True or ccpp_authorized is not True):
+                raise PoolServiceError("ccpp_policy_grant_required")
+            self.ccpp_receipt_ledger = str(ccpp_path)
+            self.ccpp_source_id = ccpp_source_id
+            self.ccpp_consent_granted = True
+            self.ccpp_authorized = True
+        elif ccpp_source_id is not None or ccpp_consent_granted is True or ccpp_authorized is True:
+            raise PoolServiceError("ccpp_ledger_path_required_for_policy_grant")
         self._lock = threading.RLock()
         with _connect(self.database) as conn:
             conn.executescript("""
@@ -405,6 +426,36 @@ class PoolCoordinator:
             conn.execute("COMMIT")
             return True
 
+    def _admit_share(self, submission: Mapping[str, Any], *,
+                     authenticated_worker_id: str, now: int) -> dict:
+        """Run existing proof admission, optionally through the CCPP gate."""
+        context = {
+            "trusted_issuer_public_key_hex": self.trusted_issuer_public_key_hex,
+            "expected_issuer_id": self.issuer_id,
+            "expected_pool_id": self.pool_id,
+            "expected_network_id": self.network_id,
+            "authenticated_worker_id": authenticated_worker_id,
+            "active_target_resolver": self.resolve_active_target,
+            "now": now,
+        }
+        if self.ccpp_receipt_ledger is None:
+            return admit_pool_submission(submission, **context)
+        from src.mining.governed_adapter import (
+            GovernedMiningError, governed_pool_admission,
+        )
+        try:
+            result = governed_pool_admission(
+                submission, source_id=self.ccpp_source_id,
+                purpose="pool-share-proof-admission",
+                consent_granted=self.ccpp_consent_granted,
+                authorized=self.ccpp_authorized,
+                receipt_ledger=self.ccpp_receipt_ledger,
+                **context,
+            )
+        except GovernedMiningError as exc:
+            raise PoolServiceError("ccpp_share_admission_failed:" + str(exc)) from exc
+        return result["share"]
+
     def submit_share(self, submission: Mapping[str, Any], *,
                      authenticated_worker_id: str) -> dict:
         """Authenticate-by-injection, verify proof/policy, then durably record share."""
@@ -463,15 +514,8 @@ class PoolCoordinator:
                 raise PoolServiceError("job_not_issued_by_this_pool")
             self._consume_worker_rate_limit(authenticated_worker_id, now=now)
             try:
-                accepted = admit_pool_submission(
-                    submission,
-                    trusted_issuer_public_key_hex=self.trusted_issuer_public_key_hex,
-                    expected_issuer_id=self.issuer_id,
-                    expected_pool_id=self.pool_id,
-                    expected_network_id=self.network_id,
-                    authenticated_worker_id=authenticated_worker_id,
-                    active_target_resolver=self.resolve_active_target,
-                    now=now,
+                accepted = self._admit_share(
+                    submission, authenticated_worker_id=authenticated_worker_id, now=now,
                 )
                 persisted = self.share_ledger.record_accepted_share(accepted)
             except (PoolAdmissionError, PoolLedgerError) as exc:
