@@ -475,7 +475,8 @@ class VirtualComputer:
         command = args[0]
         try:
             ccpp_hash = self._ccpp_admit(
-                ccpp_receipt, action="sos.command", resource=command,
+                ccpp_receipt, action="sos.command",
+                resource=(command + ":" + args[1]) if len(args) > 1 else command,
             )
             with closing(self._connect()) as connection:
                 connection.execute("BEGIN IMMEDIATE")
