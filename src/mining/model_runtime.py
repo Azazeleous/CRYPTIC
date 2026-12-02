@@ -17,6 +17,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from .tenant_qos import Workload
+
 
 class ModelRuntimeError(ValueError):
     """A model binding or inference operation failed closed."""
