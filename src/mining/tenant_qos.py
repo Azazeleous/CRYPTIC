@@ -201,6 +201,8 @@ class TenantQoSScheduler:
     def admit(self, workload: Workload) -> Admission:
         workload.validate()
         with self._lock:
+            if workload.request_id in self._assistance_active:
+                raise TenantQoSError("request_id_conflict")
             existing = self._active.get(workload.request_id)
             if existing is not None:
                 if existing[0] == workload:
@@ -279,11 +281,17 @@ class TenantQoSScheduler:
                           and item.starts_at <= issued_at < item.expires_at), None)
             if lease is None or not lease.cryptic_assistance_enabled:
                 raise TenantQoSError("cryptic_assistance_not_entitled")
+            if workload.request_id in self._active:
+                raise TenantQoSError("request_id_conflict")
             if workload.request_id in self._assistance_active:
                 existing = self._assistance_active[workload.request_id]
                 if (existing.tenant_id == workload.tenant_id
+                        and existing.lease_id == lease.lease_id
+                        and existing.model_id == workload.model_id
                         and existing.operation == operation
-                        and existing.reason == reason.value):
+                        and existing.reason == reason.value
+                        and existing.issued_at == issued_at
+                        and existing.resource_units == lease.assistance_units_per_request):
                     return existing
                 raise TenantQoSError("assistance_request_id_conflict")
             used = sum(item.resource_units for item in self._assistance_active.values())
