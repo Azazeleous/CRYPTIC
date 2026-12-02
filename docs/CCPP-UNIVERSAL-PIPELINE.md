@@ -65,16 +65,26 @@ restricted content in receipts, logs, Git history, or telemetry.
   receipts.
 - **GAIA/NEXUS/UNIOMNI:** verify CCPP receipts before indexing or promoting
   objects; preserve source timestamps and conversation IDs as metadata.
-- **ADAM:** Observe → Propose → Validate → Promote. CCPP evidence is a mandatory
-  input to Validate; Cain/Abel proof roles cannot bypass it.
+- **ADAM:** Observe → Propose → Validate → Promote. `AdamCommitStore` can be
+  configured with `require_ccpp=True` and a `CCPPReceiptVerifier`. It accepts
+  only a fresh, action-specific `CRYPTIC-CCPP-ADAM-STATE-ADMISSION/1` receipt
+  for `adam-state-commit`; Cain/Abel proof roles cannot bypass it.
 - **Sentinel:** continuously audit missing receipts, chain breaks, unauthorized
   scopes, stale grants, unencrypted restricted objects, and policy bypasses.
-- **SOS:** expose only capability-scoped read/write operations through CCPP
-  adapters; no ambient shell, filesystem, or device authority.
+- **SOS:** `VirtualComputer` can be configured with `require_ccpp=True` and a
+  `CCPPReceiptVerifier`. Extension installation, capability grants, revocation,
+  and commands require fresh `CRYPTIC-CCPP-SOS-OPERATION-ADMISSION/1` receipts
+  bound to the exact action and resource. The separate SOS capability grant
+  remains mandatory; CCPP does not replace it. No ambient shell, filesystem,
+  or device authority is introduced.
 - **TDOC:** bind every future document artifact to its CCPP source receipt,
   schema, version, and provenance chain.
 - **Orchestrator:** schedule only admitted jobs, maintain correlation IDs, and
   retain a replayable evidence trail.
+- **Receipt freshness:** `CCPPReceiptVerifier` validates the entire ledger
+  chain and then checks the referenced sequence/hash, ledger identity, and
+  short validity window (default maximum age 300 seconds). Downstream gates
+  must additionally bind the verified event schema, action, and resource.
 
 ## History reconstruction
 
@@ -108,3 +118,22 @@ that an external source is truthful, create consent on behalf of a source
 owner, or make custom transformations secure merely by naming them
 cryptographic. Novel cryptographic constructions require formal analysis and
 independent cryptographic review before production use.
+
+
+## Current code adapters
+
+The following opt-in adapters are present on this feature branch:
+
+- `src/ingestion/runtime.py`: `run(None, source_ids, ccpp_gateway=gateway)`
+  routes pages to encrypted object storage and receipts; passing a legacy
+  journal path in CCPP mode is rejected.
+- `src/adam/commit_store.py`: ADAM commits can require a verified, fresh,
+  action-specific CCPP receipt reference.
+- `src/sos/virtual_computer.py`: SOS mutation and command operations can
+  require fresh, action/resource-bound CCPP receipt references.
+- `src/mining/governed_adapter.py` and `src/mining/pool_service.py`: governed
+  miner and pool admission remain opt-in and preserve consensus preimages.
+
+These are feature-branch integrations, not default-enabled production policy.
+Migration and enforcement across every subsystem require explicit configuration,
+CI evidence, key custody, independent review, and promotion approval.
