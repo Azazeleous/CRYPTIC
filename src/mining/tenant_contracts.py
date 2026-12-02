@@ -234,7 +234,7 @@ class TenantContractAuthority:
                   ON tenant_contracts(tenant_id,status);
                 CREATE TABLE IF NOT EXISTS tenant_usage (
                     usage_id TEXT PRIMARY KEY,
-                    request_id TEXT NOT NULL UNIQUE,
+                    request_id TEXT NOT NULL,
                     contract_id TEXT NOT NULL,
                     tenant_id TEXT NOT NULL,
                     model_id TEXT NOT NULL,
@@ -248,12 +248,13 @@ class TenantContractAuthority:
                     error_code TEXT,
                     prompt_sha256 TEXT NOT NULL CHECK(length(prompt_sha256)=64),
                     contract_digest TEXT NOT NULL CHECK(length(contract_digest)=64),
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    UNIQUE(tenant_id,request_id)
                 );
                 CREATE INDEX IF NOT EXISTS tenant_usage_tenant_created
                   ON tenant_usage(tenant_id,created_at);
                 CREATE TABLE IF NOT EXISTS tenant_requests (
-                    request_id TEXT PRIMARY KEY,
+                    request_id TEXT NOT NULL,
                     contract_id TEXT NOT NULL,
                     tenant_id TEXT NOT NULL,
                     model_id TEXT NOT NULL,
@@ -262,7 +263,8 @@ class TenantContractAuthority:
                       ('IN_PROGRESS','SUCCEEDED','FAILED','REJECTED','ABANDONED')),
                     error_code TEXT,
                     created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY(tenant_id,request_id)
                 );
                 CREATE INDEX IF NOT EXISTS tenant_requests_status
                   ON tenant_requests(status,created_at);
@@ -582,11 +584,13 @@ class TenantContractAuthority:
                 conn.close()
 
     def finish_request(
-        self, request_id: str, *, status: str, error_code: str | None = None,
+        self, request_id: str, *, tenant_id: str, status: str,
+        error_code: str | None = None,
     ) -> dict[str, Any]:
         if status not in {"REJECTED", "ABANDONED"}:
             raise TenantContractError("request_terminal_status_invalid")
         self._validate_identifier(request_id, "request_id")
+        self._validate_identifier(tenant_id, "tenant_id")
         if error_code is not None:
             self._validate_identifier(error_code, "error_code", limit=120)
         with self._lock:
@@ -594,8 +598,8 @@ class TenantContractAuthority:
             try:
                 conn.execute("BEGIN IMMEDIATE")
                 row = conn.execute(
-                    "SELECT status,contract_id,tenant_id,model_id FROM tenant_requests WHERE request_id=?",
-                    (request_id,),
+                    "SELECT status,contract_id,tenant_id,model_id FROM tenant_requests WHERE request_id=? AND tenant_id=?",
+                    (request_id, tenant_id),
                 ).fetchone()
                 if row is None:
                     raise TenantContractError("request_not_found")
@@ -606,8 +610,8 @@ class TenantContractAuthority:
                     raise TenantContractError("request_already_terminal")
                 now = datetime.now(timezone.utc).isoformat()
                 conn.execute(
-                    "UPDATE tenant_requests SET status=?,error_code=?,updated_at=? WHERE request_id=?",
-                    (status, error_code, now, request_id),
+                    "UPDATE tenant_requests SET status=?,error_code=?,updated_at=? WHERE request_id=? AND tenant_id=?",
+                    (status, error_code, now, request_id, tenant_id),
                 )
                 event_type = "tenant_request_rejected" if status == "REJECTED" else "tenant_request_abandoned"
                 self._append_event_tx(conn, event_type, {
@@ -679,7 +683,7 @@ class TenantContractAuthority:
                     "SELECT usage_id,contract_id,tenant_id,model_id,model_revision,"
                     "input_tokens,output_tokens,latency_ms,bytes_in,bytes_out,status,"
                     "error_code,prompt_sha256,contract_digest FROM tenant_usage WHERE request_id=?",
-                    (request_id,),
+                    (request_id, tenant_id),
                 ).fetchone()
                 if existing:
                     expected = values[:1] + values[2:15]
@@ -690,7 +694,7 @@ class TenantContractAuthority:
                 request = conn.execute(
                     "SELECT status,contract_id,tenant_id,model_id,model_revision "
                     "FROM tenant_requests WHERE request_id=?",
-                    (request_id,),
+                    (request_id, tenant_id),
                 ).fetchone()
                 if request is None or request[0] != "IN_PROGRESS":
                     raise TenantContractError("request_not_in_progress")
@@ -705,8 +709,8 @@ class TenantContractAuthority:
                     values,
                 )
                 conn.execute(
-                    "UPDATE tenant_requests SET status=?,updated_at=? WHERE request_id=? AND status='IN_PROGRESS'",
-                    ("SUCCEEDED" if status == "succeeded" else "FAILED", now, request_id),
+                    "UPDATE tenant_requests SET status=?,updated_at=? WHERE request_id=? AND tenant_id=? AND status='IN_PROGRESS'",
+                    ("SUCCEEDED" if status == "succeeded" else "FAILED", now, request_id, tenant_id),
                 )
                 self._append_event_tx(conn, "usage_recorded", {
                     "usage_id": usage_id, "request_id": request_id,
