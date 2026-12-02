@@ -252,6 +252,20 @@ class TenantContractAuthority:
                 );
                 CREATE INDEX IF NOT EXISTS tenant_usage_tenant_created
                   ON tenant_usage(tenant_id,created_at);
+                CREATE TABLE IF NOT EXISTS tenant_requests (
+                    request_id TEXT PRIMARY KEY,
+                    contract_id TEXT NOT NULL,
+                    tenant_id TEXT NOT NULL,
+                    model_id TEXT NOT NULL,
+                    model_revision TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN
+                      ('IN_PROGRESS','SUCCEEDED','FAILED','REJECTED','ABANDONED')),
+                    error_code TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS tenant_requests_status
+                  ON tenant_requests(status,created_at);
             """)
             self._needs_recovery = conn.execute(
                 "SELECT COUNT(*) FROM tenant_contracts WHERE status='ACTIVE'"
@@ -511,6 +525,96 @@ class TenantContractAuthority:
                 "lease": asdict(lease),
             }
 
+    def claim_request(
+        self, *, request_id: str, contract_id: str, tenant_id: str,
+        model_id: str, model_revision: str,
+    ) -> dict[str, Any]:
+        """Permanently reserve an idempotency key before model execution."""
+        for field, value in (
+            ("request_id", request_id), ("contract_id", contract_id),
+            ("tenant_id", tenant_id), ("model_id", model_id),
+            ("model_revision", model_revision),
+        ):
+            self._validate_identifier(value, field)
+        with self._lock:
+            if self._needs_recovery:
+                raise TenantContractError("tenant_contract_recovery_required")
+            _, lease, status, _ = self._load_contract(contract_id)
+            if status != "ACTIVE" or (
+                lease.tenant_id, lease.model_id, lease.model_revision
+            ) != (tenant_id, model_id, model_revision):
+                raise TenantContractError("request_contract_scope_mismatch")
+            now = datetime.now(timezone.utc).isoformat()
+            conn = _connect(self.database)
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                try:
+                    conn.execute(
+                        """INSERT INTO tenant_requests
+                           (request_id,contract_id,tenant_id,model_id,model_revision,
+                            status,error_code,created_at,updated_at)
+                           VALUES(?,?,?,?,?,'IN_PROGRESS',NULL,?,?)""",
+                        (request_id, contract_id, tenant_id, model_id, model_revision, now, now),
+                    )
+                except sqlite3.IntegrityError as exc:
+                    raise TenantContractError("request_id_replayed") from exc
+                self._append_event_tx(conn, "tenant_request_claimed", {
+                    "request_id": request_id, "contract_id": contract_id,
+                    "tenant_id": tenant_id, "model_id": model_id,
+                    "model_revision": model_revision,
+                })
+                conn.execute("COMMIT")
+                return {"claimed": True, "request_id": request_id, "status": "IN_PROGRESS"}
+            except Exception:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                raise
+            finally:
+                conn.close()
+
+    def finish_request(
+        self, request_id: str, *, status: str, error_code: str | None = None,
+    ) -> dict[str, Any]:
+        if status not in {"REJECTED", "ABANDONED"}:
+            raise TenantContractError("request_terminal_status_invalid")
+        self._validate_identifier(request_id, "request_id")
+        if error_code is not None:
+            self._validate_identifier(error_code, "error_code", limit=120)
+        with self._lock:
+            conn = _connect(self.database)
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                row = conn.execute(
+                    "SELECT status,contract_id,tenant_id,model_id FROM tenant_requests WHERE request_id=?",
+                    (request_id,),
+                ).fetchone()
+                if row is None:
+                    raise TenantContractError("request_not_found")
+                if row[0] == status:
+                    conn.execute("ROLLBACK")
+                    return {"finished": True, "replayed": True, "request_id": request_id}
+                if row[0] != "IN_PROGRESS":
+                    raise TenantContractError("request_already_terminal")
+                now = datetime.now(timezone.utc).isoformat()
+                conn.execute(
+                    "UPDATE tenant_requests SET status=?,error_code=?,updated_at=? WHERE request_id=?",
+                    (status, error_code, now, request_id),
+                )
+                event_type = "tenant_request_rejected" if status == "REJECTED" else "tenant_request_abandoned"
+                self._append_event_tx(conn, event_type, {
+                    "request_id": request_id, "contract_id": row[1],
+                    "tenant_id": row[2], "model_id": row[3],
+                    "status": status, "error_code": error_code,
+                })
+                conn.execute("COMMIT")
+                return {"finished": True, "replayed": False, "request_id": request_id}
+            except Exception:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                raise
+            finally:
+                conn.close()
+
     def record_usage(
         self, *, contract_id: str, request_id: str, tenant_id: str,
         model_id: str, model_revision: str, input_tokens: int,
@@ -574,6 +678,15 @@ class TenantContractAuthority:
                         conn.execute("ROLLBACK")
                         return {"recorded": True, "replayed": True, "usage_id": usage_id}
                     raise TenantContractError("usage_request_id_conflict")
+                request = conn.execute(
+                    "SELECT status,contract_id,tenant_id,model_id,model_revision "
+                    "FROM tenant_requests WHERE request_id=?",
+                    (request_id,),
+                ).fetchone()
+                if request is None or request[0] != "IN_PROGRESS":
+                    raise TenantContractError("request_not_in_progress")
+                if tuple(request[1:]) != (contract_id, tenant_id, model_id, model_revision):
+                    raise TenantContractError("usage_request_scope_mismatch")
                 conn.execute(
                     """INSERT INTO tenant_usage
                        (usage_id,request_id,contract_id,tenant_id,model_id,model_revision,
@@ -581,6 +694,10 @@ class TenantContractAuthority:
                         error_code,prompt_sha256,contract_digest,created_at)
                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     values,
+                )
+                conn.execute(
+                    "UPDATE tenant_requests SET status=?,updated_at=? WHERE request_id=? AND status='IN_PROGRESS'",
+                    ("SUCCEEDED" if status == "succeeded" else "FAILED", now, request_id),
                 )
                 self._append_event_tx(conn, "usage_recorded", {
                     "usage_id": usage_id, "request_id": request_id,
