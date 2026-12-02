@@ -88,7 +88,10 @@ class OllamaRuntimeAdapter:
             pass
         if not is_loopback and parsed.scheme != "https":
             raise ModelRuntimeError("remote_ollama_requires_https")
-        if not isinstance(model_name, str) or not model_name or len(model_name) > 256:
+        if (
+            not isinstance(model_name, str) or not model_name or len(model_name) > 256
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in model_name)
+        ):
             raise ModelRuntimeError("ollama_model_name_invalid")
         if not isinstance(expected_revision, str) or len(expected_revision) != 64 or any(
             ch not in "0123456789abcdef" for ch in expected_revision.lower()
@@ -258,9 +261,15 @@ class ModelRuntimeRegistry:
         self, model_id: str, revision: str, adapter: ModelRuntimeAdapter,
         *, verify: bool = True,
     ) -> None:
-        if not isinstance(model_id, str) or not model_id or len(model_id) > 256:
+        if (
+            not isinstance(model_id, str) or not model_id or len(model_id) > 256
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in model_id)
+        ):
             raise ModelRuntimeError("model_id_invalid")
-        if not isinstance(revision, str) or not revision or len(revision) > 256:
+        if (
+            not isinstance(revision, str) or not revision or len(revision) > 256
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in revision)
+        ):
             raise ModelRuntimeError("model_revision_invalid")
         if not callable(getattr(adapter, "infer", None)) or not callable(
             getattr(adapter, "verify_revision", None)
@@ -330,7 +339,10 @@ class TenantModelService:
         deadline_at: int | None = None,
     ) -> dict[str, Any]:
         for field, value in (("tenant_id", tenant_id), ("request_id", request_id), ("model_id", model_id)):
-            if not isinstance(value, str) or not value or len(value.encode("utf-8")) > 256:
+            if (
+                not isinstance(value, str) or not value or len(value.encode("utf-8")) > 256
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
+            ):
                 raise ModelRuntimeError(field + "_invalid")
         if not isinstance(prompt, str) or not prompt.strip():
             raise ModelRuntimeError("prompt_invalid")
