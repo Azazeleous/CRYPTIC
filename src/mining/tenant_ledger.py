@@ -40,9 +40,10 @@ def _connect(path: str) -> sqlite3.Connection:
 class TenantEventLedger:
     """Durable append-only audit journal for tenant lease/QoS lifecycle events.
 
-    Hash chaining detects edits, omissions, reordering, and truncation relative
-    to a separately retained head hash. SQLite triggers are defense-in-depth,
-    not protection from a privileged filesystem/database administrator.
+    Hash chaining detects edits and reordering within the retained event rows.
+    Detecting tail truncation requires an independently retained head checkpoint;
+    SQLite triggers are defense-in-depth, not protection from a privileged
+    filesystem/database administrator.
     """
 
     def __init__(self, database: str | os.PathLike[str]):
@@ -54,7 +55,8 @@ class TenantEventLedger:
             raise TenantLedgerError("database_symlink_forbidden")
         self.database = str(path)
         self._lock = RLock()
-        with _connect(self.database) as conn:
+        conn = _connect(self.database)
+        try:
             conn.executescript("""
                 CREATE TABLE IF NOT EXISTS tenant_events (
                     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -70,6 +72,8 @@ class TenantEventLedger:
                   BEFORE DELETE ON tenant_events
                   BEGIN SELECT RAISE(ABORT,'tenant_event_immutable'); END;
             """)
+        finally:
+            conn.close()
         try:
             os.chmod(self.database, 0o600)
         except OSError as exc:
@@ -116,11 +120,15 @@ class TenantEventLedger:
                 conn.close()
 
     def verify(self) -> dict[str, Any]:
-        with self._lock, _connect(self.database) as conn:
-            rows = conn.execute(
-                "SELECT sequence,event_type,event_json,previous_hash,event_hash "
-                "FROM tenant_events ORDER BY sequence"
-            ).fetchall()
+        conn = _connect(self.database)
+        try:
+            with self._lock:
+                rows = conn.execute(
+                    "SELECT sequence,event_type,event_json,previous_hash,event_hash "
+                    "FROM tenant_events ORDER BY sequence"
+                ).fetchall()
+        finally:
+            conn.close()
         previous_hash = ZERO_HASH
         expected_sequence = 1
         for sequence, event_type, raw, stored_previous, stored_hash in rows:
@@ -167,11 +175,15 @@ class TenantEventLedger:
         }
 
     def events(self) -> list[dict[str, Any]]:
-        with self._lock, _connect(self.database) as conn:
-            rows = conn.execute(
-                "SELECT sequence,event_type,event_json,previous_hash,event_hash "
-                "FROM tenant_events ORDER BY sequence"
-            ).fetchall()
+        conn = _connect(self.database)
+        try:
+            with self._lock:
+                rows = conn.execute(
+                    "SELECT sequence,event_type,event_json,previous_hash,event_hash "
+                    "FROM tenant_events ORDER BY sequence"
+                ).fetchall()
+        finally:
+            conn.close()
         result = []
         for sequence, event_type, raw, previous_hash, event_hash in rows:
             result.append({
