@@ -41,9 +41,10 @@ class ModelResponse:
 
 
 class ModelRuntimeAdapter(Protocol):
-    def verify_revision(self) -> str: ...
+    def verify_revision(self, *, timeout_seconds: float | None = None) -> str: ...
     def infer(
         self, prompt: str, *, max_output_tokens: int, temperature: float,
+        timeout_seconds: float | None = None,
     ) -> ModelResponse: ...
 
 
@@ -136,7 +137,10 @@ class OllamaRuntimeAdapter:
             raise ModelRuntimeError("ollama_response_root_invalid")
         return result
 
-    def _request(self, method: str, path: str, payload: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    def _request(
+        self, method: str, path: str, payload: Mapping[str, Any] | None = None,
+        *, timeout_seconds: float | None = None,
+    ) -> dict[str, Any]:
         body = None if payload is None else json.dumps(
             payload, separators=(",", ":"), ensure_ascii=True, allow_nan=False,
         ).encode("utf-8")
@@ -150,8 +154,11 @@ class OllamaRuntimeAdapter:
                 "Cache-Control": "no-store",
             },
         )
+        timeout = self.timeout_seconds if timeout_seconds is None else float(timeout_seconds)
+        if not 1 <= timeout <= 600:
+            raise ModelRuntimeError("ollama_timeout_invalid")
         try:
-            with self._opener.open(request, timeout=self.timeout_seconds) as response:
+            with self._opener.open(request, timeout=timeout) as response:
                 raw = response.read(self.max_response_bytes + 1)
                 if len(raw) > self.max_response_bytes:
                     raise ModelRuntimeError("ollama_response_too_large")
@@ -168,8 +175,8 @@ class OllamaRuntimeAdapter:
             raise ModelRuntimeError("ollama_timeout") from exc
         return self._decode_json(raw)
 
-    def verify_revision(self) -> str:
-        response = self._request("GET", "/api/tags")
+    def verify_revision(self, *, timeout_seconds: float | None = None) -> str:
+        response = self._request("GET", "/api/tags", timeout_seconds=timeout_seconds)
         models = response.get("models")
         if not isinstance(models, list):
             raise ModelRuntimeError("ollama_model_catalog_invalid")
@@ -192,7 +199,7 @@ class OllamaRuntimeAdapter:
 
     def infer(
         self, prompt: str, *, max_output_tokens: int = 512,
-        temperature: float = 0.2,
+        temperature: float = 0.2, timeout_seconds: float | None = None,
     ) -> ModelResponse:
         if not isinstance(prompt, str) or not prompt.strip():
             raise ModelRuntimeError("prompt_invalid")
@@ -204,7 +211,7 @@ class OllamaRuntimeAdapter:
         if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not math.isfinite(float(temperature)) or not 0 <= float(temperature) <= 2:
             raise ModelRuntimeError("temperature_invalid")
 
-        before = self.verify_revision()
+        before = self.verify_revision(timeout_seconds=timeout_seconds)
         started = time.perf_counter()
         result = self._request("POST", "/api/chat", {
             "model": self.model_name,
@@ -214,9 +221,9 @@ class OllamaRuntimeAdapter:
                 "num_predict": max_output_tokens,
                 "temperature": float(temperature),
             },
-        })
+        }, timeout_seconds=timeout_seconds)
         wall_ms = max(0, int((time.perf_counter() - started) * 1000))
-        after = self.verify_revision()
+        after = self.verify_revision(timeout_seconds=timeout_seconds)
         if before != after or after != self.expected_revision:
             raise ModelRuntimeError("model_revision_changed_during_inference")
 
@@ -302,6 +309,7 @@ class ModelRuntimeRegistry:
     def infer(
         self, model_id: str, revision: str, prompt: str, *,
         max_output_tokens: int, temperature: float,
+        timeout_seconds: float | None = None,
     ) -> ModelResponse:
         binding = self._bindings.get(model_id)
         if binding is None:
@@ -310,6 +318,7 @@ class ModelRuntimeRegistry:
             raise ModelRuntimeError("model_revision_mismatch")
         return binding.adapter.infer(
             prompt, max_output_tokens=max_output_tokens, temperature=temperature,
+            timeout_seconds=timeout_seconds,
         )
 
 
@@ -397,6 +406,7 @@ class TenantModelService:
                 model_id, revision, prompt,
                 max_output_tokens=max_output_tokens,
                 temperature=temperature,
+                timeout_seconds=max(1.0, min(600.0, float(deadline_at - now))),
             )
             if not isinstance(response, ModelResponse) or response.model_revision != revision:
                 raise ModelRuntimeError("model_response_revision_invalid")
