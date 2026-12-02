@@ -87,8 +87,14 @@ restricted content in receipts, logs, Git history, or telemetry.
   weighted memory into durable state.
 - **Atlas:** use `CCPPAtlasIndexGate` before indexing or publishing a record.
 - **TDOC:** use `CCPPTDOCArtifactGate` before promoting a document artifact.
-- **GOD:** use `CCPPGODStageGate` before admitting a privileged governance
-  stage.
+- **GOD/GCF:** `GODNetworkAuthorizer` and
+  `ValidatorSetProposalAuthorizer` can require a fresh
+  `CRYPTIC-CCPP-GOD-AUTHORIZATION/1` receipt bound to the exact canonical GCF
+  proposal digest and `gcf-proposal` stage, before the existing GOD/validator
+  policy runs. CCPP does not replace the host-authoritative GOD gate or GCF
+  quorum/finality checks.
+- **GOD stages:** use `CCPPGODStageGate` for other privileged governance
+  transitions.
 - **Sentinel:** `CCPPSentinel` is a read-only auditor for full-chain integrity,
   protected-event authorization, and referenced encrypted-vault objects.
 - **Receipt freshness:** `CCPPReceiptVerifier` validates the entire ledger
@@ -139,6 +145,9 @@ The following opt-in adapters are present on this feature branch:
   journal path in CCPP mode is rejected.
 - `src/adam/commit_store.py`: ADAM commits can require a verified, fresh,
   action-specific CCPP receipt reference.
+- `src/governance/god_adapter.py`: GOD proposal authorization can require a
+  fresh receipt bound to the canonical GCF proposal digest while retaining the
+  independent host-authoritative GOD and validator-set checks.
 - `src/sos/virtual_computer.py`: SOS mutation and command operations can
   require fresh, action/resource-bound CCPP receipt references.
 - `src/mining/governed_adapter.py` and `src/mining/pool_service.py`: governed
