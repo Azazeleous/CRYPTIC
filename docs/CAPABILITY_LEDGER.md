@@ -2,6 +2,7 @@
 
 | Capability | Status | Evidence required |
 |---|---|---|
+| CRYPTIC tenant lease and QoS admission | implemented reference (E2) | `src/mining/tenant_qos.py` and `tests/test_tenant_qos.py`; bounded in-process lease admission, reserved/burst separation, distinct CRYPTIC assistance capacity, allowlisted assistance envelopes, and release/revocation checks; CI and runtime integration pending; no production tenant service claim |
 | Repository architecture | scaffolded | reviewed architecture and ADRs |
 | GCF/1 signed proposal and weighted BFT round engine | implemented (E3) | Branch CI run 44915510019 passed 215 unit tests (2 skipped) and bounded benchmark; Ed25519 proposals/votes, replay protection, strict >2/3 quorum, durable per-round vote locks, PREVOTE/PRECOMMIT and POLC certificate checks; no live validator network claim |
 | GCF/1 bounded WSGI submission/status adapter | implemented (E3) | Branch CI run 44915510019; bounded JSON body, duplicate-key rejection, proposal/vote/finalize/status routes; authentication and TLS are external deployment requirements |
