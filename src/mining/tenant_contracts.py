@@ -1,0 +1,532 @@
+"""Signed, durable tenant contract authority for CRYPTIC model leasing.
+
+Contracts are Ed25519-signed by an externally provisioned key. SQLite stores the
+signed document and lifecycle state; the existing tenant event table receives
+contract events in the same transaction. On restart, the authority verifies the
+event chain and every active contract before restoring scheduler leases.
+
+This is a single-process authority. Multi-process admission still requires a
+shared transactional allocator and must remain feature-gated.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import os
+import sqlite3
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from threading import RLock
+from typing import Any, Mapping
+
+from .tenant_ledger import TenantEventLedger, TenantLedgerError, ZERO_HASH
+from .tenant_qos import (
+    AssistanceReason,
+    AssistanceEnvelope,
+    Admission,
+    TenantLease,
+    TenantQoSError,
+    TenantQoSScheduler,
+    Workload,
+)
+
+
+class TenantContractError(ValueError):
+    """A signed tenant contract failed validation, persistence, or recovery."""
+
+
+def _canonical(value: Mapping[str, Any]) -> bytes:
+    try:
+        return json.dumps(
+            value, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=True, allow_nan=False,
+        ).encode("ascii")
+    except (TypeError, ValueError, UnicodeEncodeError) as exc:
+        raise TenantContractError("contract_canonicalization_failed") from exc
+
+
+def _b64url_encode(value: bytes) -> str:
+    return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(value: str) -> bytes:
+    if not isinstance(value, str) or not value or len(value) > 256:
+        raise TenantContractError("contract_signature_encoding_invalid")
+    try:
+        return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+    except Exception as exc:
+        raise TenantContractError("contract_signature_encoding_invalid") from exc
+
+
+def _connect(path: str) -> sqlite3.Connection:
+    conn = sqlite3.connect(path, timeout=10.0, isolation_level=None)
+    conn.execute("PRAGMA busy_timeout=10000")
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=FULL")
+    return conn
+
+
+class Ed25519ContractKeyring:
+    """Ed25519 keyring; private keys are injected and never persisted here."""
+
+    def __init__(
+        self,
+        *,
+        public_keys: Mapping[str, Any],
+        private_keys: Mapping[str, Any] | None = None,
+    ) -> None:
+        try:
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+                Ed25519PrivateKey, Ed25519PublicKey,
+            )
+            from cryptography.exceptions import InvalidSignature
+        except ImportError as exc:
+            raise TenantContractError("cryptography_dependency_required") from exc
+
+        self._private_type = Ed25519PrivateKey
+        self._public_type = Ed25519PublicKey
+        self._invalid_signature = InvalidSignature
+        self._public: dict[str, Any] = {}
+        self._private: dict[str, Any] = {}
+
+        for key_id, key in (public_keys or {}).items():
+            self._validate_key_id(key_id)
+            if isinstance(key, bytes):
+                key = Ed25519PublicKey.from_public_bytes(key)
+            if not isinstance(key, Ed25519PublicKey):
+                raise TenantContractError("contract_public_key_invalid")
+            self._public[key_id] = key
+
+        for key_id, key in (private_keys or {}).items():
+            self._validate_key_id(key_id)
+            if isinstance(key, bytes):
+                key = Ed25519PrivateKey.from_private_bytes(key)
+            if not isinstance(key, Ed25519PrivateKey):
+                raise TenantContractError("contract_private_key_invalid")
+            self._private[key_id] = key
+            derived = key.public_key()
+            existing = self._public.get(key_id)
+            if existing is not None:
+                from cryptography.hazmat.primitives import serialization
+                left = existing.public_bytes(
+                    encoding=serialization.Encoding.Raw,
+                    format=serialization.PublicFormat.Raw,
+                )
+                right = derived.public_bytes(
+                    encoding=serialization.Encoding.Raw,
+                    format=serialization.PublicFormat.Raw,
+                )
+                if left != right:
+                    raise TenantContractError("contract_keypair_mismatch")
+            else:
+                self._public[key_id] = derived
+
+    @staticmethod
+    def _validate_key_id(key_id: Any) -> None:
+        if not isinstance(key_id, str) or not key_id or len(key_id) > 128:
+            raise TenantContractError("contract_key_id_invalid")
+
+    def sign(self, payload: Mapping[str, Any], *, key_id: str) -> dict[str, Any]:
+        self._validate_key_id(key_id)
+        private = self._private.get(key_id)
+        if private is None:
+            raise TenantContractError("contract_signing_key_unavailable")
+        raw = _canonical(dict(payload))
+        return {
+            "payload": dict(payload),
+            "signature": _b64url_encode(private.sign(raw)),
+        }
+
+    def verify(self, envelope: Mapping[str, Any]) -> bool:
+        if not isinstance(envelope, Mapping) or set(envelope) != {"payload", "signature"}:
+            return False
+        payload = envelope.get("payload")
+        signature = envelope.get("signature")
+        if not isinstance(payload, Mapping) or not isinstance(signature, str):
+            return False
+        key_id = payload.get("key_id")
+        if not isinstance(key_id, str):
+            return False
+        public = self._public.get(key_id)
+        if public is None:
+            return False
+        try:
+            public.verify(_b64url_decode(signature), _canonical(dict(payload)))
+            return True
+        except (self._invalid_signature, TenantContractError, TypeError, ValueError):
+            return False
+
+
+@dataclass(frozen=True)
+class TenantContractRecord:
+    contract_id: str
+    tenant_id: str
+    lease_id: str
+    model_id: str
+    model_revision: str
+    starts_at: int
+    expires_at: int
+    reserved_units: int
+    burst_units: int
+    max_concurrent_requests: int
+    cryptic_assistance_enabled: bool
+    assistance_units_per_request: int
+    issued_at: int
+    key_id: str
+
+
+class TenantContractAuthority:
+    """Persistent signed-contract authority wrapping a single-process QoS scheduler."""
+
+    SCHEMA = "CRYPTIC-TENANT-CONTRACT/1"
+    _PAYLOAD_FIELDS = frozenset({"schema", "contract_id", "key_id", "issued_at", "lease"})
+
+    def __init__(
+        self,
+        database: str | os.PathLike[str],
+        scheduler: TenantQoSScheduler,
+        keyring: Ed25519ContractKeyring,
+    ) -> None:
+        path = Path(database).expanduser()
+        if str(path) == ":memory:":
+            raise TenantContractError("persistent_database_required")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists() and path.is_symlink():
+            raise TenantContractError("database_symlink_forbidden")
+        self.database = str(path.resolve())
+        self.scheduler = scheduler
+        self.keyring = keyring
+        self.ledger = TenantEventLedger(self.database)
+        self._lock = RLock()
+        try:
+            self.scheduler.set_event_sink(self.ledger.append)
+        except TenantQoSError as exc:
+            raise TenantContractError("scheduler_event_sink_must_be_unconfigured") from exc
+
+        with _connect(self.database) as conn:
+            conn.executescript("""
+                CREATE TABLE IF NOT EXISTS tenant_contracts (
+                    contract_id TEXT PRIMARY KEY,
+                    tenant_id TEXT NOT NULL,
+                    lease_id TEXT NOT NULL UNIQUE,
+                    key_id TEXT NOT NULL,
+                    contract_json BLOB NOT NULL,
+                    signature TEXT NOT NULL,
+                    contract_digest TEXT NOT NULL CHECK(length(contract_digest)=64),
+                    status TEXT NOT NULL CHECK(status IN ('ACTIVE','REVOKED')),
+                    issued_at INTEGER NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS tenant_contracts_tenant_status
+                  ON tenant_contracts(tenant_id,status);
+            """)
+        try:
+            os.chmod(self.database, 0o600)
+        except OSError as exc:
+            raise TenantContractError("database_permissions_failed") from exc
+
+    @staticmethod
+    def _validate_identifier(value: Any, field: str, limit: int = 128) -> str:
+        if not isinstance(value, str) or not value or len(value.encode("utf-8")) > limit:
+            raise TenantContractError(field + "_invalid")
+        return value
+
+    def _payload(self, contract_id: str, lease: TenantLease, issued_at: int, key_id: str) -> dict[str, Any]:
+        self._validate_identifier(contract_id, "contract_id")
+        self._validate_identifier(key_id, "key_id")
+        if isinstance(issued_at, bool) or not isinstance(issued_at, int) or issued_at < 0:
+            raise TenantContractError("issued_at_invalid")
+        lease.validate()
+        return {
+            "schema": self.SCHEMA,
+            "contract_id": contract_id,
+            "key_id": key_id,
+            "issued_at": issued_at,
+            "lease": asdict(lease),
+        }
+
+    def issue_contract(
+        self, contract_id: str, lease: TenantLease, *,
+        issued_at: int, key_id: str,
+    ) -> dict[str, Any]:
+        """Create a signed contract envelope using an injected Ed25519 private key."""
+        payload = self._payload(contract_id, lease, issued_at, key_id)
+        return self.keyring.sign(payload, key_id=key_id)
+
+    def _parse_envelope(self, envelope: Mapping[str, Any]) -> tuple[dict[str, Any], TenantLease, str]:
+        if not self.keyring.verify(envelope):
+            raise TenantContractError("contract_signature_invalid")
+        payload = dict(envelope["payload"])
+        if set(payload) != self._PAYLOAD_FIELDS or payload.get("schema") != self.SCHEMA:
+            raise TenantContractError("contract_schema_invalid")
+        contract_id = self._validate_identifier(payload.get("contract_id"), "contract_id")
+        key_id = self._validate_identifier(payload.get("key_id"), "key_id")
+        issued_at = payload.get("issued_at")
+        if isinstance(issued_at, bool) or not isinstance(issued_at, int) or issued_at < 0:
+            raise TenantContractError("issued_at_invalid")
+        lease_data = payload.get("lease")
+        if not isinstance(lease_data, dict):
+            raise TenantContractError("contract_lease_invalid")
+        try:
+            lease = TenantLease(**lease_data)
+        except (TypeError, ValueError) as exc:
+            raise TenantContractError("contract_lease_invalid") from exc
+        lease.validate()
+        return payload, lease, contract_id
+
+    def _append_event_tx(
+        self, conn: sqlite3.Connection, event_type: str, payload: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        event = {
+            "schema": "CRYPTIC-TENANT-EVENT/1",
+            "event_type": event_type,
+            "payload": dict(payload),
+        }
+        raw = _canonical(event)
+        row = conn.execute(
+            "SELECT sequence,event_hash FROM tenant_events ORDER BY sequence DESC LIMIT 1"
+        ).fetchone()
+        previous_hash = row[1] if row else ZERO_HASH
+        event_hash = hashlib.sha256(bytes.fromhex(previous_hash) + raw).hexdigest()
+        cursor = conn.execute(
+            "INSERT INTO tenant_events(event_type,event_json,previous_hash,event_hash) VALUES(?,?,?,?)",
+            (event_type, raw, previous_hash, event_hash),
+        )
+        return {
+            "sequence": cursor.lastrowid,
+            "event_hash": event_hash,
+            "previous_hash": previous_hash,
+        }
+
+    def register_signed_contract(self, envelope: Mapping[str, Any]) -> dict[str, Any]:
+        payload, lease, contract_id = self._parse_envelope(envelope)
+        signature = str(envelope["signature"])
+        canonical = _canonical(payload)
+        digest = hashlib.sha256(canonical).hexdigest()
+        now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+
+        with self._lock:
+            conn = _connect(self.database)
+            registered_in_scheduler = False
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                existing = conn.execute(
+                    "SELECT contract_json,signature,status FROM tenant_contracts WHERE contract_id=?",
+                    (contract_id,),
+                ).fetchone()
+                if existing:
+                    conn.execute("ROLLBACK")
+                    if bytes(existing[0]) == canonical and existing[1] == signature and existing[2] == "ACTIVE":
+                        return {"registered": True, "replayed": True, "contract_id": contract_id}
+                    raise TenantContractError("contract_id_conflict_or_revoked")
+                self.scheduler.register_lease(lease, record_event=False)
+                registered_in_scheduler = True
+                conn.execute(
+                    """INSERT INTO tenant_contracts
+                       (contract_id,tenant_id,lease_id,key_id,contract_json,signature,
+                        contract_digest,status,issued_at,created_at,updated_at)
+                       VALUES(?,?,?,?,?,?,?,'ACTIVE',?,?,?)""",
+                    (
+                        contract_id, lease.tenant_id, lease.lease_id, payload["key_id"],
+                        canonical, signature, digest, payload["issued_at"], now, now,
+                    ),
+                )
+                self._append_event_tx(conn, "tenant_contract_registered", {
+                    "contract_id": contract_id, "tenant_id": lease.tenant_id,
+                    "lease_id": lease.lease_id, "model_id": lease.model_id,
+                    "model_revision": lease.model_revision, "contract_digest": digest,
+                    "key_id": payload["key_id"],
+                })
+                conn.execute("COMMIT")
+                return {
+                    "registered": True, "replayed": False,
+                    "contract_id": contract_id, "lease_id": lease.lease_id,
+                    "contract_digest": digest,
+                }
+            except Exception:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                if registered_in_scheduler:
+                    self.scheduler.revoke_lease(lease.lease_id, record_event=False)
+                raise
+            finally:
+                conn.close()
+
+    def _load_contract(self, contract_id: str) -> tuple[dict[str, Any], TenantLease, str, str]:
+        with _connect(self.database) as conn:
+            row = conn.execute(
+                "SELECT contract_json,signature,status FROM tenant_contracts WHERE contract_id=?",
+                (contract_id,),
+            ).fetchone()
+        if not row:
+            raise TenantContractError("contract_not_found")
+        canonical, signature, status = bytes(row[0]), str(row[1]), str(row[2])
+        try:
+            payload = json.loads(canonical.decode("ascii"))
+        except Exception as exc:
+            raise TenantContractError("stored_contract_encoding_invalid") from exc
+        envelope = {"payload": payload, "signature": signature}
+        if not self.keyring.verify(envelope) or _canonical(payload) != canonical:
+            raise TenantContractError("stored_contract_signature_invalid")
+        _, lease, parsed_id = self._parse_envelope(envelope)
+        if parsed_id != contract_id:
+            raise TenantContractError("stored_contract_identity_mismatch")
+        return payload, lease, status, signature
+
+    def revoke_contract(self, contract_id: str) -> dict[str, Any]:
+        self._validate_identifier(contract_id, "contract_id")
+        with self._lock:
+            payload, lease, status, _ = self._load_contract(contract_id)
+            if status == "REVOKED":
+                return {"revoked": True, "replayed": True, "contract_id": contract_id}
+            if status != "ACTIVE":
+                raise TenantContractError("contract_state_invalid")
+            self.scheduler.revoke_lease(lease.lease_id, record_event=False)
+            conn = _connect(self.database)
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+                updated = conn.execute(
+                    "UPDATE tenant_contracts SET status='REVOKED',updated_at=? WHERE contract_id=? AND status='ACTIVE'",
+                    (now, contract_id),
+                ).rowcount
+                if updated != 1:
+                    raise TenantContractError("contract_state_conflict")
+                self._append_event_tx(conn, "tenant_contract_revoked", {
+                    "contract_id": contract_id, "tenant_id": lease.tenant_id,
+                    "lease_id": lease.lease_id, "contract_digest": hashlib.sha256(_canonical(payload)).hexdigest(),
+                })
+                conn.execute("COMMIT")
+                return {"revoked": True, "replayed": False, "contract_id": contract_id}
+            except Exception:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                self.scheduler.restore_lease(lease)
+                raise
+            finally:
+                conn.close()
+
+    def admit(self, workload: Workload) -> Admission:
+        with self._lock:
+            return self.scheduler.admit(workload)
+
+    def release(self, request_id: str) -> dict[str, Any]:
+        with self._lock:
+            return self.scheduler.release(request_id)
+
+    def request_assistance(
+        self, workload: Workload, *, reason: AssistanceReason,
+        operation: str, issued_at: int,
+    ) -> AssistanceEnvelope:
+        with self._lock:
+            return self.scheduler.request_assistance(
+                workload, reason=reason, operation=operation, issued_at=issued_at,
+            )
+
+    def list_contracts(self) -> list[dict[str, Any]]:
+        with _connect(self.database) as conn:
+            rows = conn.execute(
+                """SELECT contract_id,tenant_id,lease_id,key_id,contract_digest,status,
+                          issued_at,created_at,updated_at
+                   FROM tenant_contracts ORDER BY issued_at,contract_id"""
+            ).fetchall()
+        return [
+            {
+                "contract_id": row[0], "tenant_id": row[1], "lease_id": row[2],
+                "key_id": row[3], "contract_digest": row[4], "status": row[5],
+                "issued_at": row[6], "created_at": row[7], "updated_at": row[8],
+            }
+            for row in rows
+        ]
+
+    def recover(self) -> dict[str, Any]:
+        """Verify durable authority, restore active leases, and close orphaned work."""
+        with self._lock:
+            if self.scheduler.status()["registered_leases"] != 0:
+                raise TenantContractError("scheduler_must_be_empty_before_recovery")
+            ledger_result = self.ledger.verify()
+            if not ledger_result["valid"]:
+                raise TenantContractError("tenant_event_ledger_invalid:" + ledger_result["reason"])
+
+            with _connect(self.database) as conn:
+                rows = conn.execute(
+                    """SELECT contract_id,contract_json,signature FROM tenant_contracts
+                       WHERE status='ACTIVE' ORDER BY issued_at,contract_id"""
+                ).fetchall()
+
+            contracts: list[tuple[str, TenantLease]] = []
+            for contract_id, raw, signature in rows:
+                canonical = bytes(raw)
+                try:
+                    payload = json.loads(canonical.decode("ascii"))
+                except Exception as exc:
+                    raise TenantContractError("stored_contract_encoding_invalid") from exc
+                envelope = {"payload": payload, "signature": signature}
+                if not self.keyring.verify(envelope) or _canonical(payload) != canonical:
+                    raise TenantContractError("stored_contract_signature_invalid")
+                _, lease, parsed_id = self._parse_envelope(envelope)
+                if parsed_id != contract_id:
+                    raise TenantContractError("stored_contract_identity_mismatch")
+                contracts.append((contract_id, lease))
+
+            # Preflight the complete active lease set before changing the live scheduler.
+            probe = TenantQoSScheduler(
+                model_capacity_units=self.scheduler.model_capacity_units,
+                cryptic_assistance_capacity_units=self.scheduler.cryptic_assistance_capacity_units,
+            )
+            for _, lease in contracts:
+                probe.restore_lease(lease)
+
+            restored: list[str] = []
+            try:
+                for _, lease in contracts:
+                    self.scheduler.restore_lease(lease)
+                    restored.append(lease.lease_id)
+            except Exception as exc:
+                for lease_id in reversed(restored):
+                    self.scheduler.revoke_lease(lease_id, record_event=False)
+                raise TenantContractError("tenant_lease_recovery_failed") from exc
+
+            active_model: dict[str, Mapping[str, Any]] = {}
+            active_assistance: dict[str, Mapping[str, Any]] = {}
+            for record in self.ledger.events():
+                event = record["event"]
+                event_type = event.get("event_type")
+                payload = event.get("payload", {})
+                request_id = payload.get("request_id") if isinstance(payload, dict) else None
+                if not isinstance(request_id, str):
+                    continue
+                if event_type == "workload_admitted":
+                    active_model[request_id] = payload
+                elif event_type == "workload_released":
+                    active_model.pop(request_id, None)
+                elif event_type == "assistance_issued":
+                    active_assistance[request_id] = payload
+                elif event_type == "assistance_released":
+                    active_assistance.pop(request_id, None)
+
+            for request_id, payload in active_model.items():
+                self.ledger.append("workload_recovered_after_restart", {
+                    "request_id": request_id, "prior_admission": dict(payload),
+                    "reason": "process_restart_releases_ephemeral_runtime_capacity",
+                })
+            for request_id, payload in active_assistance.items():
+                self.ledger.append("assistance_recovered_after_restart", {
+                    "request_id": request_id, "prior_envelope": dict(payload),
+                    "reason": "process_restart_releases_ephemeral_assistance_capacity",
+                })
+
+            verified = self.ledger.verify()
+            if not verified["valid"]:
+                raise TenantContractError("tenant_event_ledger_invalid_after_recovery")
+            return {
+                "recovered": True,
+                "active_contracts": len(contracts),
+                "restored_lease_ids": restored,
+                "abandoned_model_requests": len(active_model),
+                "abandoned_assistance_requests": len(active_assistance),
+                "ledger_head_hash": verified["head_hash"],
+                "ledger_events": verified["verified_events"],
+            }
