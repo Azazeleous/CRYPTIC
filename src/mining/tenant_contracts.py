@@ -411,12 +411,14 @@ class TenantContractAuthority:
     def _load_contract(self, contract_id: str) -> tuple[dict[str, Any], TenantLease, str, str]:
         with _managed_connection(self.database) as conn:
             row = conn.execute(
-                "SELECT contract_json,signature,status FROM tenant_contracts WHERE contract_id=?",
+                "SELECT contract_json,signature,status,contract_digest FROM tenant_contracts WHERE contract_id=?",
                 (contract_id,),
             ).fetchone()
         if not row:
             raise TenantContractError("contract_not_found")
-        canonical, signature, status = bytes(row[0]), str(row[1]), str(row[2])
+        canonical, signature, status, stored_digest = bytes(row[0]), str(row[1]), str(row[2]), str(row[3])
+        if hashlib.sha256(canonical).hexdigest() != stored_digest:
+            raise TenantContractError("stored_contract_digest_mismatch")
         try:
             payload = json.loads(canonical.decode("ascii"))
         except Exception as exc:
@@ -513,11 +515,14 @@ class TenantContractAuthority:
                 envelope = {"payload": payload, "signature": signature}
                 if not self.keyring.verify(envelope) or _canonical(payload) != canonical:
                     raise TenantContractError("stored_contract_signature_invalid")
+                actual_digest = hashlib.sha256(canonical).hexdigest()
+                if actual_digest != str(digest):
+                    raise TenantContractError("stored_contract_digest_mismatch")
                 _, lease, parsed_id = self._parse_envelope(envelope)
                 if parsed_id != contract_id or lease.tenant_id != tenant_id or lease.model_id != model_id:
                     raise TenantContractError("stored_contract_identity_mismatch")
                 if lease.starts_at <= now < lease.expires_at:
-                    matches.append((contract_id, lease, str(digest)))
+                    matches.append((contract_id, lease, actual_digest))
             if not matches:
                 raise TenantContractError("active_model_contract_not_found")
             if len(matches) != 1:
@@ -711,6 +716,7 @@ class TenantContractAuthority:
                     "latency_ms": latency_ms, "bytes_in": bytes_in, "bytes_out": bytes_out,
                     "status": status, "error_code": error_code,
                     "prompt_sha256": prompt_sha256, "contract_digest": digest,
+                    "created_at": now,
                 })
                 conn.execute("COMMIT")
                 return {"recorded": True, "replayed": False, "usage_id": usage_id}
@@ -741,7 +747,29 @@ class TenantContractAuthority:
             "bytes_in", "bytes_out", "status", "error_code", "prompt_sha256",
             "contract_digest", "created_at",
         )
-        return [dict(zip(fields, row)) for row in rows]
+        records = [dict(zip(fields, row)) for row in rows]
+        ledger_result = self.ledger.verify()
+        if not ledger_result["valid"]:
+            raise TenantContractError("tenant_event_ledger_invalid:" + ledger_result["reason"])
+        usage_events = {}
+        for event_record in self.ledger.events():
+            event = event_record["event"]
+            if event.get("event_type") == "usage_recorded":
+                payload = event.get("payload", {})
+                if isinstance(payload, dict) and isinstance(payload.get("usage_id"), str):
+                    usage_events[payload["usage_id"]] = payload
+        for record in records:
+            event = usage_events.get(record["usage_id"])
+            if event is None:
+                raise TenantContractError("usage_ledger_event_missing")
+            for field in (
+                "request_id", "contract_id", "tenant_id", "model_id", "model_revision",
+                "input_tokens", "output_tokens", "latency_ms", "bytes_in", "bytes_out",
+                "status", "error_code", "prompt_sha256", "contract_digest", "created_at",
+            ):
+                if event.get(field) != record[field]:
+                    raise TenantContractError("usage_ledger_mismatch")
+        return records
 
     def list_contracts(self, tenant_id: str | None = None) -> list[dict[str, Any]]:
         if self._needs_recovery:
@@ -762,17 +790,19 @@ class TenantContractAuthority:
                 ).fetchall()
         records = []
         for row in rows:
-            try:
-                payload = json.loads(bytes(row[4]).decode("ascii"))
-                lease = payload["lease"]
-            except Exception as exc:
-                raise TenantContractError("stored_contract_encoding_invalid") from exc
+            payload, lease, status, _ = self._load_contract(row[0])
+            if (
+                lease.tenant_id != row[1]
+                or lease.lease_id != row[2]
+                or hashlib.sha256(_canonical(payload)).hexdigest() != row[5]
+            ):
+                raise TenantContractError("stored_contract_identity_or_digest_mismatch")
             records.append({
                 "contract_id": row[0], "tenant_id": row[1], "lease_id": row[2],
-                "key_id": row[3], "model_id": lease["model_id"],
-                "model_revision": lease["model_revision"],
-                "starts_at": lease["starts_at"], "expires_at": lease["expires_at"],
-                "contract_digest": row[5], "status": row[6],
+                "key_id": row[3], "model_id": lease.model_id,
+                "model_revision": lease.model_revision,
+                "starts_at": lease.starts_at, "expires_at": lease.expires_at,
+                "contract_digest": row[5], "status": status,
                 "issued_at": row[7], "created_at": row[8], "updated_at": row[9],
             })
         return records
@@ -788,12 +818,12 @@ class TenantContractAuthority:
 
             with _managed_connection(self.database) as conn:
                 rows = conn.execute(
-                    """SELECT contract_id,contract_json,signature FROM tenant_contracts
+                    """SELECT contract_id,contract_json,signature,contract_digest FROM tenant_contracts
                        WHERE status='ACTIVE' ORDER BY issued_at,contract_id"""
                 ).fetchall()
 
             contracts: list[tuple[str, TenantLease]] = []
-            for contract_id, raw, signature in rows:
+            for contract_id, raw, signature, stored_digest in rows:
                 canonical = bytes(raw)
                 try:
                     payload = json.loads(canonical.decode("ascii"))
@@ -802,6 +832,8 @@ class TenantContractAuthority:
                 envelope = {"payload": payload, "signature": signature}
                 if not self.keyring.verify(envelope) or _canonical(payload) != canonical:
                     raise TenantContractError("stored_contract_signature_invalid")
+                if hashlib.sha256(canonical).hexdigest() != str(stored_digest):
+                    raise TenantContractError("stored_contract_digest_mismatch")
                 _, lease, parsed_id = self._parse_envelope(envelope)
                 if parsed_id != contract_id:
                     raise TenantContractError("stored_contract_identity_mismatch")
