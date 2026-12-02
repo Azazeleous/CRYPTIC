@@ -291,9 +291,12 @@ class VirtualComputerTests(unittest.TestCase):
         ledger_id = "sos-test-ledger"
 
         def reference(action, resource):
+            import time
+            now = int(time.time())
             committed = append_policy_receipt(ledger, {
                 "schema": "CRYPTIC-CCPP-SOS-OPERATION-ADMISSION/1",
                 "action": action, "resource": resource,
+                "issued_at": now - 1, "expires_at": now + 120,
                 "consent_granted": True, "authorized": True,
             })
             return make_receipt_reference(committed, ledger_id=ledger_id)
