@@ -308,5 +308,57 @@ class BoundedRuntimeTests(unittest.TestCase):
         self.assertIn("total_elapsed_ms", report)
 
 
+    def test_ccpp_mode_encrypts_pages_without_writing_plaintext_journal(self):
+        from src.cryptic_policy.pipeline import CCPPIngestionGateway
+        from src.cryptic_policy.policy import CCPPContext
+
+        adapter = DeadlineAdapter("secure-source")
+        self.registry.register(adapter)
+        vault = Path(self.temp.name) / "ccpp-vault"
+        ledger = Path(self.temp.name) / "ccpp-ledger.jsonl"
+        gateway = CCPPIngestionGateway(
+            vault_dir=vault, receipt_ledger=ledger,
+            context_for_source=lambda descriptor: CCPPContext(
+                source_id=descriptor.source_id, purpose="bounded-ingestion-test",
+                classification="confidential", consent_granted=True,
+                authorized=True, segment_bytes=128,
+            ),
+            key_provider=lambda context: bytes(range(32)),
+            key_ref="test-key-ref",
+        )
+        policy = IngestionPolicy(max_workers=1, max_queue_size=0, max_pages=1,
+                                 max_observations=1, max_page_size=1)
+        with BoundedIngestionRuntime(self.registry, policy) as runtime:
+            report = runtime.run(None, ["secure-source"], ccpp_gateway=gateway)
+        self.assertEqual(report["status"], "complete")
+        self.assertEqual(report["storage_mode"], "ccpp_encrypted_only")
+        self.assertIsNone(report["journal"])
+        self.assertTrue(report["ccpp_vault"]["valid"])
+        self.assertEqual(len(list(vault.glob("*.ccpp.json"))), 1)
+        envelope = next(vault.glob("*.ccpp.json")).read_text()
+        self.assertNotIn("genesis_hash", envelope)
+        self.assertTrue(ledger.exists())
+        self.assertFalse(self.journal.exists())
+
+    def test_ccpp_mode_rejects_legacy_plaintext_journal_argument(self):
+        from src.cryptic_policy.pipeline import CCPPIngestionGateway
+        from src.cryptic_policy.policy import CCPPContext
+
+        gateway = CCPPIngestionGateway(
+            vault_dir=Path(self.temp.name) / "vault-deny",
+            receipt_ledger=Path(self.temp.name) / "ledger-deny.jsonl",
+            context_for_source=lambda descriptor: CCPPContext(
+                source_id=descriptor.source_id, purpose="test",
+                classification="internal", consent_granted=True, authorized=True,
+            ),
+            key_provider=lambda context: bytes(range(32)),
+            key_ref="test-key",
+        )
+        with BoundedIngestionRuntime(self.registry) as runtime:
+            with self.assertRaisesRegex(IngestionRuntimeError, "plaintext_journal_forbidden"):
+                runtime.run(self.journal, ["missing"], ccpp_gateway=gateway)
+
+
+
 if __name__ == "__main__":
     unittest.main()
