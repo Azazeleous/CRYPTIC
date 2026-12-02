@@ -718,6 +718,8 @@ class TenantContractAuthority:
                 conn.close()
 
     def usage_records(self, tenant_id: str, *, limit: int = 100) -> list[dict[str, Any]]:
+        if self._needs_recovery:
+            raise TenantContractError("tenant_contract_recovery_required")
         self._validate_identifier(tenant_id, "tenant_id")
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
             raise TenantContractError("usage_limit_invalid")
@@ -738,6 +740,8 @@ class TenantContractAuthority:
         return [dict(zip(fields, row)) for row in rows]
 
     def list_contracts(self, tenant_id: str | None = None) -> list[dict[str, Any]]:
+        if self._needs_recovery:
+            raise TenantContractError("tenant_contract_recovery_required")
         if tenant_id is not None:
             self._validate_identifier(tenant_id, "tenant_id")
         with _managed_connection(self.database) as conn:
