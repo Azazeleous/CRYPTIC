@@ -295,6 +295,47 @@ class TenantContractAuthorityTests(unittest.TestCase):
         with self.assertRaisesRegex(TenantContractError, "usage_request_id_conflict"):
             self.authority.record_usage(**changed)
 
+    def test_contract_digest_column_tampering_is_detected(self):
+        self.authority.register_signed_contract(self.signed())
+        with sqlite3.connect(self.database) as conn:
+            conn.execute(
+                "UPDATE tenant_contracts SET contract_digest=? WHERE contract_id=?",
+                ("0" * 64, "contract-a"),
+            )
+        next_scheduler = TenantQoSScheduler(
+            model_capacity_units=8,
+            cryptic_assistance_capacity_units=2,
+        )
+        next_authority = TenantContractAuthority(
+            self.database, next_scheduler, self.keyring,
+        )
+        with self.assertRaisesRegex(TenantContractError, "stored_contract_digest_mismatch"):
+            next_authority.recover()
+
+    def test_usage_table_tampering_is_detected_against_hash_chain(self):
+        self.authority.register_signed_contract(self.signed())
+        self.authority.claim_request(
+            request_id="tamper-usage",
+            contract_id="contract-a",
+            tenant_id="tenant-a",
+            model_id="cryptic-model",
+            model_revision="rev-0001",
+        )
+        self.authority.record_usage(
+            contract_id="contract-a", request_id="tamper-usage",
+            tenant_id="tenant-a", model_id="cryptic-model",
+            model_revision="rev-0001", input_tokens=1, output_tokens=2,
+            latency_ms=3, bytes_in=4, bytes_out=5, status="succeeded",
+            prompt_sha256=hashlib.sha256(b"prompt").hexdigest(),
+        )
+        with sqlite3.connect(self.database) as conn:
+            conn.execute(
+                "UPDATE tenant_usage SET output_tokens=999 WHERE request_id=? AND tenant_id=?",
+                ("tamper-usage", "tenant-a"),
+            )
+        with self.assertRaisesRegex(TenantContractError, "usage_ledger_mismatch"):
+            self.authority.usage_records("tenant-a")
+
     def test_revocation_is_persistent_and_prevents_recovery(self):
         self.authority.register_signed_contract(self.signed())
         result = self.authority.revoke_contract("contract-a")
