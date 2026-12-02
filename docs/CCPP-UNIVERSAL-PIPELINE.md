@@ -91,8 +91,10 @@ restricted content in receipts, logs, Git history, or telemetry.
   `ValidatorSetProposalAuthorizer` can require a fresh
   `CRYPTIC-CCPP-GOD-AUTHORIZATION/1` receipt bound to the exact canonical GCF
   proposal digest and `gcf-proposal` stage, before the existing GOD/validator
-  policy runs. CCPP does not replace the host-authoritative GOD gate or GCF
-  quorum/finality checks.
+  policy runs. For historical finality-certificate verification, the receipt
+  is checked at the proposal's signed `issued_at` time through
+  `CCPPReceiptVerifier.verify_at`, not against today's clock. CCPP does not
+  replace the host-authoritative GOD gate or GCF quorum/finality checks.
 - **GOD stages:** use `CCPPGODStageGate` for other privileged governance
   transitions.
 - **Sentinel:** `CCPPSentinel` is a read-only auditor for full-chain integrity,
