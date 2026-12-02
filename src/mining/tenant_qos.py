@@ -10,9 +10,9 @@ from __future__ import annotations
 import hashlib
 import json
 import threading
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from enum import Enum
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 
 class TenantQoSError(ValueError):
@@ -150,7 +150,8 @@ class TenantQoSScheduler:
     deployments require a shared transactional allocator before activation.
     """
 
-    def __init__(self, *, model_capacity_units: int, cryptic_assistance_capacity_units: int):
+    def __init__(self, *, model_capacity_units: int, cryptic_assistance_capacity_units: int,
+                 event_sink: Callable[[str, Mapping[str, Any]], Any] | None = None):
         _positive_int(model_capacity_units, "model_capacity_units")
         _positive_int(cryptic_assistance_capacity_units,
                       "cryptic_assistance_capacity_units", allow_zero=True)
@@ -158,8 +159,15 @@ class TenantQoSScheduler:
         self.cryptic_assistance_capacity_units = cryptic_assistance_capacity_units
         self._leases: dict[str, TenantLease] = {}
         self._active: dict[str, tuple[Workload, Admission]] = {}
+        if event_sink is not None and not callable(event_sink):
+            raise TenantQoSError("event_sink_invalid")
+        self._event_sink = event_sink
         self._assistance_active: dict[str, AssistanceEnvelope] = {}
         self._lock = threading.RLock()
+
+    def _emit(self, event_type: str, payload: Mapping[str, Any]) -> None:
+        if self._event_sink is not None:
+            self._event_sink(event_type, payload)
 
     def register_lease(self, lease: TenantLease) -> dict[str, Any]:
         lease.validate()
@@ -177,6 +185,7 @@ class TenantQoSScheduler:
             if any(item.tenant_id == lease.tenant_id and item.expires_at > lease.starts_at
                    and lease.expires_at > item.starts_at for item in self._leases.values()):
                 raise TenantQoSError("overlapping_tenant_lease")
+            self._emit("lease_registered", asdict(lease))
             self._leases[lease.lease_id] = lease
             return {"registered": True, "replayed": False, "lease_id": lease.lease_id}
 
@@ -188,6 +197,7 @@ class TenantQoSScheduler:
                 raise TenantQoSError("lease_has_active_workloads")
             if any(envelope.lease_id == lease_id for envelope in self._assistance_active.values()):
                 raise TenantQoSError("lease_has_active_assistance")
+            self._emit("lease_revoked", {"lease_id": lease_id})
             del self._leases[lease_id]
             return {"revoked": True, "lease_id": lease_id}
 
@@ -259,6 +269,7 @@ class TenantQoSScheduler:
                 admitted_at=workload.submitted_at,
                 policy_digest=_canonical_digest(policy),
             )
+            self._emit("workload_admitted", asdict(admission))
             self._active[workload.request_id] = (workload, admission)
             return admission
 
@@ -320,6 +331,7 @@ class TenantQoSScheduler:
                 capability_scope=tuple(body["capability_scope"]),
                 integrity_sha256=_canonical_digest(body),
             )
+            self._emit("assistance_issued", asdict(envelope))
             self._assistance_active[workload.request_id] = envelope
             return envelope
 
@@ -328,9 +340,11 @@ class TenantQoSScheduler:
             raise TenantQoSError("request_id_invalid")
         with self._lock:
             if request_id in self._active:
+                self._emit("workload_released", {"request_id": request_id, "pool": "model"})
                 del self._active[request_id]
                 return {"released": True, "pool": "model", "request_id": request_id}
             if request_id in self._assistance_active:
+                self._emit("assistance_released", {"request_id": request_id, "pool": "cryptic_assistance"})
                 del self._assistance_active[request_id]
                 return {"released": True, "pool": "cryptic_assistance", "request_id": request_id}
             raise TenantQoSError("active_request_not_found")
