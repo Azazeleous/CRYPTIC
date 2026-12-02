@@ -283,7 +283,10 @@ class TenantContractAuthority:
 
     @staticmethod
     def _validate_identifier(value: Any, field: str, limit: int = 128) -> str:
-        if not isinstance(value, str) or not value or len(value.encode("utf-8")) > limit:
+        if (
+            not isinstance(value, str) or not value or len(value.encode("utf-8")) > limit
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
+        ):
             raise TenantContractError(field + "_invalid")
         return value
 
