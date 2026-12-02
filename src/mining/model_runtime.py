@@ -372,10 +372,18 @@ class TenantModelService:
                 max_output_tokens=max_output_tokens,
                 temperature=temperature,
             )
+            if not isinstance(response, ModelResponse) or response.model_revision != revision:
+                raise ModelRuntimeError("model_response_revision_invalid")
+            if not isinstance(response.text, str) or any(
+                isinstance(value, bool) or not isinstance(value, int) or value < 0
+                for value in (
+                    response.input_tokens, response.output_tokens,
+                    response.latency_ms, response.bytes_in, response.bytes_out,
+                )
+            ):
+                raise ModelRuntimeError("model_response_usage_invalid")
         except Exception as exc:
             runtime_error = exc
-        if response is not None and response.model_revision != revision:
-            runtime_error = ModelRuntimeError("model_revision_mismatch")
             response = None
         latency_ms = max(0, int((time.perf_counter() - started) * 1000))
         status = "succeeded" if response is not None else "failed"
