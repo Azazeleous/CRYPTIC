@@ -158,7 +158,7 @@ class TenantModelServiceTests(unittest.TestCase):
             )
         with self.assertRaisesRegex(TenantContractError, "request_not_found"):
             self.authority.finish_request(
-                "request-bad-deadline", status="REJECTED",
+                "request-bad-deadline", tenant_id="tenant-a", status="REJECTED",
                 error_code="should_not_exist",
             )
 
