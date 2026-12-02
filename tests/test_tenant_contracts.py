@@ -107,6 +107,16 @@ class TenantContractAuthorityTests(unittest.TestCase):
         event_types = [item["event_type"] for item in next_authority.ledger.events()]
         self.assertIn("workload_recovered_after_restart", event_types)
 
+        third_scheduler = TenantQoSScheduler(
+            model_capacity_units=8,
+            cryptic_assistance_capacity_units=2,
+        )
+        third_authority = TenantContractAuthority(
+            self.database, third_scheduler, self.keyring,
+        )
+        second_recovery = third_authority.recover()
+        self.assertEqual(second_recovery["abandoned_model_requests"], 0)
+
     def test_existing_contracts_require_recovery_before_serving(self):
         self.authority.register_signed_contract(self.signed())
         next_scheduler = TenantQoSScheduler(
