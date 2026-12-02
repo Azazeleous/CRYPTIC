@@ -99,6 +99,19 @@ The reference tenant API is implemented in `src/mining/tenant_api.py`:
 - `MTLSTenantAuthenticator` maps the SHA-256 fingerprint of a verified client certificate to a tenant ID. It does not trust `X-Tenant-ID` or a tenant ID in the JSON body.
 - `TenantWSGI` exposes authenticated `GET /v1/tenant/contracts`, `GET /v1/tenant/usage`, and `POST /v1/tenant/infer` routes.
 - The WSGI app must sit behind a TLS terminator that validates client certificates and strips/replaces all client-supplied `SSL_CLIENT_*` headers. The app does not terminate TLS itself.
+
+The tenant app can be composed with the existing worker API without sharing identities:
+
+```python
+tenant_app = TenantWSGI(tenant_authenticator, tenant_authority, model_service)
+app = PoolWSGI(
+    pool_coordinator,
+    worker_authenticator=worker_authenticator,
+    tenant_app=tenant_app,
+)
+```
+
+`PoolWSGI` dispatches `/v1/tenant/*` to the tenant app before worker authentication; all other pool routes continue through the worker certificate authenticator.
 - Request bodies are bounded, duplicate JSON keys and non-finite numbers are rejected, and inference prompts are never written to the usage ledger.
 
 The model runtime is implemented in `src/mining/model_runtime.py`:
