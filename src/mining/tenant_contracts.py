@@ -337,8 +337,8 @@ class TenantContractAuthority:
                     if bytes(existing[0]) == canonical and existing[1] == signature and existing[2] == "ACTIVE":
                         return {"registered": True, "replayed": True, "contract_id": contract_id}
                     raise TenantContractError("contract_id_conflict_or_revoked")
-                self.scheduler.register_lease(lease, record_event=False)
-                registered_in_scheduler = True
+                registration = self.scheduler.register_lease(lease, record_event=False)
+                registered_in_scheduler = not registration["replayed"]
                 conn.execute(
                     """INSERT INTO tenant_contracts
                        (contract_id,tenant_id,lease_id,key_id,contract_json,signature,
@@ -524,11 +524,11 @@ class TenantContractAuthority:
                     continue
                 if event_type == "workload_admitted":
                     active_model[request_id] = payload
-                elif event_type == "workload_released":
+                elif event_type in {"workload_released", "workload_recovered_after_restart"}:
                     active_model.pop(request_id, None)
                 elif event_type == "assistance_issued":
                     active_assistance[request_id] = payload
-                elif event_type == "assistance_released":
+                elif event_type in {"assistance_released", "assistance_recovered_after_restart"}:
                     active_assistance.pop(request_id, None)
 
             for request_id, payload in active_model.items():
