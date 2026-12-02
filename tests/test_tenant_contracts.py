@@ -177,6 +177,45 @@ class TenantContractAuthorityTests(unittest.TestCase):
             next_authority.recover()
         self.assertEqual(next_scheduler.status()["registered_leases"], 0)
 
+    def test_request_id_claim_is_durable_and_replay_protected_after_restart(self):
+        self.authority.register_signed_contract(self.signed())
+        self.authority.claim_request(
+            request_id="request-once",
+            contract_id="contract-a",
+            tenant_id="tenant-a",
+            model_id="cryptic-model",
+            model_revision="rev-0001",
+        )
+        with self.assertRaisesRegex(TenantContractError, "request_id_replayed"):
+            self.authority.claim_request(
+                request_id="request-once",
+                contract_id="contract-a",
+                tenant_id="tenant-a",
+                model_id="cryptic-model",
+                model_revision="rev-0001",
+            )
+        next_scheduler = TenantQoSScheduler(
+            model_capacity_units=8,
+            cryptic_assistance_capacity_units=2,
+        )
+        next_authority = TenantContractAuthority(
+            self.database, next_scheduler, self.keyring,
+        )
+        next_authority.recover()
+        with sqlite3.connect(self.database) as conn:
+            status = conn.execute(
+                "SELECT status FROM tenant_requests WHERE request_id='request-once'"
+            ).fetchone()[0]
+        self.assertEqual(status, "ABANDONED")
+        with self.assertRaisesRegex(TenantContractError, "request_id_replayed"):
+            next_authority.claim_request(
+                request_id="request-once",
+                contract_id="contract-a",
+                tenant_id="tenant-a",
+                model_id="cryptic-model",
+                model_revision="rev-0001",
+            )
+
     def test_contract_resolution_is_tenant_model_and_time_scoped(self):
         self.authority.register_signed_contract(self.signed())
         resolved = self.authority.resolve_contract("tenant-a", "cryptic-model", now=150)
@@ -189,6 +228,13 @@ class TenantContractAuthorityTests(unittest.TestCase):
     def test_usage_meter_is_durable_idempotent_and_prompt_redacted(self):
         self.authority.register_signed_contract(self.signed())
         prompt_hash = hashlib.sha256(b"confidential customer prompt").hexdigest()
+        self.authority.claim_request(
+            request_id="request-metered",
+            contract_id="contract-a",
+            tenant_id="tenant-a",
+            model_id="cryptic-model",
+            model_revision="rev-0001",
+        )
         args = dict(
             contract_id="contract-a",
             request_id="request-metered",
