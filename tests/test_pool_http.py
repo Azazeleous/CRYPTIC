@@ -122,6 +122,27 @@ class PoolWSGITests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not_verified"):
             authenticator({"SSL_CLIENT_VERIFY": "NONE", "SSL_CLIENT_CERT": pem})
 
+    def test_tenant_api_is_dispatched_without_reusing_worker_auth(self):
+        def tenant_app(environ, start_response):
+            start_response("200 OK", [("Content-Type", "application/json")])
+            return [b'{"tenant_api":true}']
+
+        def forbidden_worker_auth(_environ):
+            raise AssertionError("tenant requests must not use worker authentication")
+
+        app = PoolWSGI(
+            self.coordinator,
+            worker_authenticator=forbidden_worker_auth,
+            tenant_app=tenant_app,
+        )
+        captured = {}
+        body = b"".join(app(
+            {"REQUEST_METHOD": "GET", "PATH_INFO": "/v1/tenant/contracts"},
+            lambda status, _headers: captured.update(status=status),
+        ))
+        self.assertEqual(captured["status"], "200 OK")
+        self.assertEqual(body, b'{"tenant_api":true}')
+
     def test_duplicate_json_keys_are_rejected(self):
         status, payload = self.request(
             "POST", "/v1/pool/shares",

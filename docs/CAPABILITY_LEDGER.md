@@ -2,6 +2,7 @@
 
 | Capability | Status | Evidence required |
 |---|---|---|
+| CRYPTIC tenant leasing, mTLS API, model runtime and QoS | implemented reference (E2; PR #50 branch) | `src/mining/tenant_qos.py`, `src/mining/tenant_ledger.py`, `src/mining/tenant_contracts.py`, `src/mining/model_runtime.py`, `src/mining/tenant_api.py`; Ed25519 contract signatures and recovery, tenant-scoped request idempotency, tamper-checked usage receipts, mTLS certificate-fingerprint authentication, digest-pinned Ollama inference, reserved/burst admission. Single-process only; live Ollama/TLS-gateway verification, assistance dispatch, pricing/billing, distributed allocator and independent ledger-head anchor remain open. Core tenancy CI passed at earlier code head; latest API/runtime additions await a new CI run. |
 | Repository architecture | scaffolded | reviewed architecture and ADRs |
 | GCF/1 signed proposal and weighted BFT round engine | implemented (E3) | Branch CI run 44915510019 passed 215 unit tests (2 skipped) and bounded benchmark; Ed25519 proposals/votes, replay protection, strict >2/3 quorum, durable per-round vote locks, PREVOTE/PRECOMMIT and POLC certificate checks; no live validator network claim |
 | GCF/1 bounded WSGI submission/status adapter | implemented (E3) | Branch CI run 44915510019; bounded JSON body, duplicate-key rejection, proposal/vote/finalize/status routes; authentication and TLS are external deployment requirements |

@@ -371,11 +371,36 @@ class JsonRpcProtocolTests(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("CRYPTIC_EVM_RPC_URL"), "set CRYPTIC_EVM_RPC_URL for live EVM RPC verification")
 class LiveEvmRpcTests(unittest.TestCase):
-    def test_live_chain_identity_and_head(self):
+    def test_live_chain_id_and_latest_head(self):
         adapter = EvmReadOnlyAdapter(os.environ["CRYPTIC_EVM_RPC_URL"])
-        observation = adapter.observe()
-        self.assertGreaterEqual(observation["chain_id"], 1)
-        self.assertGreaterEqual(observation["block_number"], 0)
+        try:
+            chain_id = adapter._hex_quantity(adapter.client.call("eth_chainId"), "chain_id")
+            latest = adapter._block_fields(
+                adapter.client.call("eth_getBlockByNumber", ["latest", False]),
+                "latest",
+            )
+            self.assertGreaterEqual(chain_id, 1)
+            self.assertGreaterEqual(latest["number"], 0)
+        finally:
+            adapter.close()
+
+    def test_live_genesis_identity_when_provider_has_archive_history(self):
+        adapter = EvmReadOnlyAdapter(os.environ["CRYPTIC_EVM_RPC_URL"])
+        try:
+            try:
+                observation = adapter.observe()
+            except JsonRpcRemoteError as exc:
+                if "pruned history unavailable" in str(exc).lower():
+                    self.skipTest(
+                        "configured RPC serves the live head but is not an archive provider; "
+                        "genesis identity requires an archive-capable endpoint"
+                    )
+                raise
+            self.assertGreaterEqual(observation["chain_id"], 1)
+            self.assertEqual(len(observation["genesis_hash"]), 66)
+            self.assertGreaterEqual(observation["block_number"], 0)
+        finally:
+            adapter.close()
 
 
 @unittest.skipUnless(os.environ.get("CRYPTIC_SOLANA_RPC_URL"), "set CRYPTIC_SOLANA_RPC_URL for live Solana RPC verification")

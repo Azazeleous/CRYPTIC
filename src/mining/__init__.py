@@ -14,6 +14,14 @@ from .gaia_fabric import (
     verify_lane_plan,
 )
 from .trophy_solver import mine_trophy_ladder, target_for_difficulty
+from .tenant_ledger import TenantEventLedger, TenantLedgerError
+from .tenant_contracts import Ed25519ContractKeyring, TenantContractAuthority, TenantContractError
+from .model_runtime import ModelResponse, ModelRuntimeError, ModelRuntimeRegistry, OllamaRuntimeAdapter, TenantModelService
+from .tenant_api import MTLSTenantAuthenticator, TenantAPIError, TenantAuthError, TenantWSGI
+from .tenant_qos import (
+    AssistanceReason, Admission, AssistanceEnvelope, QoSClass,
+    TenantLease, TenantQoSError, TenantQoSScheduler, Workload,
+)
 from .unified_engine import (
     MiningEngineError, MiningReceipt, UnifiedMiningEngine,
     PROFILE_SHA256D_80, PROFILE_FOUR_LANE_SHA256, PROFILE_HCCGN_WORK,
@@ -50,6 +58,28 @@ __all__ = [
     "verify_lane_plan",
     "mine_trophy_ladder",
     "target_for_difficulty",
+    "TenantEventLedger",
+    "TenantLedgerError",
+    "Ed25519ContractKeyring",
+    "TenantContractAuthority",
+    "TenantContractError",
+    "ModelResponse",
+    "ModelRuntimeError",
+    "ModelRuntimeRegistry",
+    "OllamaRuntimeAdapter",
+    "TenantModelService",
+    "MTLSTenantAuthenticator",
+    "TenantAPIError",
+    "TenantAuthError",
+    "TenantWSGI",
+    "AssistanceReason",
+    "Admission",
+    "AssistanceEnvelope",
+    "QoSClass",
+    "TenantLease",
+    "TenantQoSError",
+    "TenantQoSScheduler",
+    "Workload",
     "MiningEngineError",
     "MiningReceipt",
     "UnifiedMiningEngine",
