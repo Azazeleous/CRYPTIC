@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import threading
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Mapping
 
@@ -168,7 +168,10 @@ class TenantQoSScheduler:
                 if self._leases[lease.lease_id] == lease:
                     return {"registered": True, "replayed": True, "lease_id": lease.lease_id}
                 raise TenantQoSError("lease_id_conflict")
-            reserved = sum(item.reserved_units for item in self._leases.values())
+            reserved = sum(
+                item.reserved_units for item in self._leases.values()
+                if item.starts_at < lease.expires_at and lease.starts_at < item.expires_at
+            )
             if reserved + lease.reserved_units > self.model_capacity_units:
                 raise TenantQoSError("reserved_capacity_exceeded")
             if any(item.tenant_id == lease.tenant_id and item.expires_at > lease.starts_at
