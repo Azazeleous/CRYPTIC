@@ -741,27 +741,33 @@ class TenantContractAuthority:
         if tenant_id is not None:
             self._validate_identifier(tenant_id, "tenant_id")
         with _managed_connection(self.database) as conn:
+            query = (
+                "SELECT contract_id,tenant_id,lease_id,key_id,contract_json,contract_digest,"
+                "status,issued_at,created_at,updated_at FROM tenant_contracts"
+            )
             if tenant_id is None:
-                rows = conn.execute(
-                    """SELECT contract_id,tenant_id,lease_id,key_id,contract_digest,status,
-                              issued_at,created_at,updated_at
-                       FROM tenant_contracts ORDER BY issued_at,contract_id"""
-                ).fetchall()
+                rows = conn.execute(query + " ORDER BY issued_at,contract_id").fetchall()
             else:
                 rows = conn.execute(
-                    """SELECT contract_id,tenant_id,lease_id,key_id,contract_digest,status,
-                              issued_at,created_at,updated_at
-                       FROM tenant_contracts WHERE tenant_id=? ORDER BY issued_at,contract_id""",
+                    query + " WHERE tenant_id=? ORDER BY issued_at,contract_id",
                     (tenant_id,),
                 ).fetchall()
-        return [
-            {
+        records = []
+        for row in rows:
+            try:
+                payload = json.loads(bytes(row[4]).decode("ascii"))
+                lease = payload["lease"]
+            except Exception as exc:
+                raise TenantContractError("stored_contract_encoding_invalid") from exc
+            records.append({
                 "contract_id": row[0], "tenant_id": row[1], "lease_id": row[2],
-                "key_id": row[3], "contract_digest": row[4], "status": row[5],
-                "issued_at": row[6], "created_at": row[7], "updated_at": row[8],
-            }
-            for row in rows
-        ]
+                "key_id": row[3], "model_id": lease["model_id"],
+                "model_revision": lease["model_revision"],
+                "starts_at": lease["starts_at"], "expires_at": lease["expires_at"],
+                "contract_digest": row[5], "status": row[6],
+                "issued_at": row[7], "created_at": row[8], "updated_at": row[9],
+            })
+        return records
 
     def recover(self) -> dict[str, Any]:
         """Verify durable authority, restore active leases, and close orphaned work."""
