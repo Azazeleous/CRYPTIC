@@ -335,6 +335,10 @@ class TenantModelService:
         prompt_bytes = prompt.encode("utf-8")
         if len(prompt_bytes) > 262_144:
             raise ModelRuntimeError("prompt_too_large")
+        if isinstance(max_output_tokens, bool) or not isinstance(max_output_tokens, int) or not 1 <= max_output_tokens <= 8192:
+            raise ModelRuntimeError("max_output_tokens_invalid")
+        if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not math.isfinite(float(temperature)) or not 0 <= float(temperature) <= 2:
+            raise ModelRuntimeError("temperature_invalid")
         now = int(self.clock())
         if now < 0:
             raise ModelRuntimeError("clock_invalid")
@@ -370,27 +374,32 @@ class TenantModelService:
             )
         except Exception as exc:
             runtime_error = exc
+        if response is not None and response.model_revision != revision:
+            runtime_error = ModelRuntimeError("model_revision_mismatch")
+            response = None
         latency_ms = max(0, int((time.perf_counter() - started) * 1000))
         status = "succeeded" if response is not None else "failed"
         error_code = None if runtime_error is None else (
             runtime_error.code if isinstance(runtime_error, ModelRuntimeError) else "model_runtime_error"
         )
-        usage = self.authority.record_usage(
-            contract_id=contract["contract_id"],
-            request_id=request_id,
-            tenant_id=tenant_id,
-            model_id=model_id,
-            model_revision=revision,
-            input_tokens=0 if response is None else response.input_tokens,
-            output_tokens=0 if response is None else response.output_tokens,
-            latency_ms=latency_ms if response is None else response.latency_ms,
-            bytes_in=len(prompt_bytes),
-            bytes_out=0 if response is None else response.bytes_out,
-            status=status,
-            prompt_sha256=hashlib.sha256(prompt_bytes).hexdigest(),
-            error_code=error_code,
-        )
-        released = self.authority.release(request_id)
+        try:
+            usage = self.authority.record_usage(
+                contract_id=contract["contract_id"],
+                request_id=request_id,
+                tenant_id=tenant_id,
+                model_id=model_id,
+                model_revision=revision,
+                input_tokens=0 if response is None else response.input_tokens,
+                output_tokens=0 if response is None else response.output_tokens,
+                latency_ms=latency_ms if response is None else response.latency_ms,
+                bytes_in=len(prompt_bytes),
+                bytes_out=0 if response is None else response.bytes_out,
+                status=status,
+                prompt_sha256=hashlib.sha256(prompt_bytes).hexdigest(),
+                error_code=error_code,
+            )
+        finally:
+            released = self.authority.release(request_id)
         if runtime_error is not None:
             raise ModelRuntimeError("model_inference_failed") from runtime_error
         if response is None:
