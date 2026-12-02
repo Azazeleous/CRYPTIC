@@ -1,4 +1,5 @@
 """Conformance tests for signed tenant contracts and restart recovery."""
+import hashlib
 import os
 import sqlite3
 import tempfile
@@ -175,6 +176,48 @@ class TenantContractAuthorityTests(unittest.TestCase):
         with self.assertRaisesRegex(TenantContractError, "stored_contract_signature_invalid"):
             next_authority.recover()
         self.assertEqual(next_scheduler.status()["registered_leases"], 0)
+
+    def test_contract_resolution_is_tenant_model_and_time_scoped(self):
+        self.authority.register_signed_contract(self.signed())
+        resolved = self.authority.resolve_contract("tenant-a", "cryptic-model", now=150)
+        self.assertEqual(resolved["lease"]["model_revision"], "rev-0001")
+        with self.assertRaisesRegex(TenantContractError, "active_model_contract_not_found"):
+            self.authority.resolve_contract("tenant-b", "cryptic-model", now=150)
+        with self.assertRaisesRegex(TenantContractError, "active_model_contract_not_found"):
+            self.authority.resolve_contract("tenant-a", "cryptic-model", now=1000)
+
+    def test_usage_meter_is_durable_idempotent_and_prompt_redacted(self):
+        self.authority.register_signed_contract(self.signed())
+        prompt_hash = hashlib.sha256(b"confidential customer prompt").hexdigest()
+        args = dict(
+            contract_id="contract-a",
+            request_id="request-metered",
+            tenant_id="tenant-a",
+            model_id="cryptic-model",
+            model_revision="rev-0001",
+            input_tokens=17,
+            output_tokens=29,
+            latency_ms=450,
+            bytes_in=120,
+            bytes_out=240,
+            status="succeeded",
+            prompt_sha256=prompt_hash,
+        )
+        first = self.authority.record_usage(**args)
+        replay = self.authority.record_usage(**args)
+        self.assertFalse(first["replayed"])
+        self.assertTrue(replay["replayed"])
+        records = self.authority.usage_records("tenant-a")
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["output_tokens"], 29)
+        self.assertNotIn("confidential customer prompt", repr(records))
+        event_text = repr(self.authority.ledger.events())
+        self.assertNotIn("confidential customer prompt", event_text)
+        self.assertIn(prompt_hash, event_text)
+        self.assertTrue(self.authority.ledger.verify()["valid"])
+        changed = dict(args, output_tokens=30)
+        with self.assertRaisesRegex(TenantContractError, "usage_request_id_conflict"):
+            self.authority.record_usage(**changed)
 
     def test_revocation_is_persistent_and_prevents_recovery(self):
         self.authority.register_signed_contract(self.signed())
