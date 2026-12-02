@@ -363,7 +363,13 @@ def make_receipt_reference(receipt: Mapping[str, Any], *, ledger_id: str) -> dic
 
 
 class CCPPReceiptVerifier:
-    """Verify a receipt reference against a complete local CCPP hash chain."""
+    """Verify a receipt reference against a complete local CCPP hash chain.
+
+    __call__ checks freshness at the current clock. verify_at supports
+    historical certificate verification by checking validity at the signed
+    operation timestamp rather than incorrectly requiring a historical receipt
+    to remain unexpired today.
+    """
 
     def __init__(self, ledger_path: str | os.PathLike[str], *, ledger_id: str,
                  max_age_seconds: int = 300, clock=time.time):
@@ -378,6 +384,11 @@ class CCPPReceiptVerifier:
         self.clock = clock
 
     def __call__(self, reference: Mapping[str, Any]) -> dict[str, Any]:
+        return self.verify_at(reference, int(self.clock()))
+
+    def verify_at(self, reference: Mapping[str, Any], at_time: int) -> dict[str, Any]:
+        if isinstance(at_time, bool) or not isinstance(at_time, int):
+            return {"valid": False, "reason": "receipt_verification_time_invalid"}
         if not isinstance(reference, Mapping):
             return {"valid": False, "reason": "receipt_reference_invalid"}
         if reference.get("schema") != "CRYPTIC-CCPP-RECEIPT-REFERENCE/1":
@@ -405,14 +416,13 @@ class CCPPReceiptVerifier:
                         event = row.get("event", {})
                         issued_at = event.get("issued_at") if isinstance(event, dict) else None
                         expires_at = event.get("expires_at") if isinstance(event, dict) else None
-                        current = int(self.clock())
                         if (isinstance(issued_at, bool) or not isinstance(issued_at, int)
                                 or isinstance(expires_at, bool) or not isinstance(expires_at, int)
                                 or expires_at <= issued_at
                                 or expires_at - issued_at > self.max_age_seconds
-                                or issued_at > current + 30
-                                or expires_at < current
-                                or current - issued_at > self.max_age_seconds):
+                                or issued_at > at_time + 30
+                                or expires_at < at_time
+                                or at_time - issued_at > self.max_age_seconds):
                             return {"valid": False, "reason": "receipt_expired_or_not_yet_valid"}
                         return {
                             "valid": True, "sequence": sequence,
@@ -420,8 +430,8 @@ class CCPPReceiptVerifier:
                             "event_schema": event.get("schema"),
                             "event": dict(event),
                             "ledger_id": self.ledger_id,
+                            "verified_at": at_time,
                         }
         except Exception:
             return {"valid": False, "reason": "receipt_lookup_failed"}
         return {"valid": False, "reason": "receipt_sequence_not_found"}
-
