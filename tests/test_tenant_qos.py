@@ -57,6 +57,17 @@ class TenantQoSTests(unittest.TestCase):
         with self.assertRaisesRegex(TenantQoSError, "reserved_capacity_exceeded"):
             scheduler.register_lease(lease(tenant_id="tenant-b", lease_id="lease-b", reserved_units=2))
 
+    def test_burst_cannot_consume_another_tenants_reserved_headroom(self):
+        scheduler = TenantQoSScheduler(model_capacity_units=8, cryptic_assistance_capacity_units=1)
+        scheduler.register_lease(lease(reserved_units=4, burst_units=4))
+        scheduler.register_lease(lease(
+            tenant_id="tenant-b", lease_id="lease-b", reserved_units=4,
+            burst_units=0,
+        ))
+        scheduler.admit(workload(request_id="a-reserved", resource_units=4))
+        with self.assertRaisesRegex(TenantQoSError, "other_tenant_reserved_capacity_protected"):
+            scheduler.admit(workload(request_id="a-burst", resource_units=1))
+
     def test_non_overlapping_leases_reuse_capacity(self):
         scheduler = TenantQoSScheduler(model_capacity_units=4, cryptic_assistance_capacity_units=1)
         scheduler.register_lease(lease(reserved_units=4, starts_at=100, expires_at=200))
