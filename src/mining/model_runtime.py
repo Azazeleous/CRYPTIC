@@ -375,7 +375,7 @@ class TenantModelService:
             admission = self.authority.admit(workload)
         except Exception as exc:
             error_code = exc.code if isinstance(exc, ModelRuntimeError) else "admission_rejected"
-            self.authority.finish_request(request_id, status="REJECTED", error_code=error_code)
+            self.authority.finish_request(request_id, tenant_id=tenant_id, status="REJECTED", error_code=error_code)
             raise
         started = time.perf_counter()
         response: ModelResponse | None = None
