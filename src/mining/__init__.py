@@ -15,6 +15,7 @@ from .gaia_fabric import (
 )
 from .trophy_solver import mine_trophy_ladder, target_for_difficulty
 from .tenant_ledger import TenantEventLedger, TenantLedgerError
+from .tenant_contracts import Ed25519ContractKeyring, TenantContractAuthority, TenantContractError
 from .tenant_qos import (
     AssistanceReason, Admission, AssistanceEnvelope, QoSClass,
     TenantLease, TenantQoSError, TenantQoSScheduler, Workload,
@@ -57,6 +58,9 @@ __all__ = [
     "target_for_difficulty",
     "TenantEventLedger",
     "TenantLedgerError",
+    "Ed25519ContractKeyring",
+    "TenantContractAuthority",
+    "TenantContractError",
     "AssistanceReason",
     "Admission",
     "AssistanceEnvelope",
