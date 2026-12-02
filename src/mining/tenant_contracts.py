@@ -371,7 +371,7 @@ class TenantContractAuthority:
                 conn.close()
 
     def _load_contract(self, contract_id: str) -> tuple[dict[str, Any], TenantLease, str, str]:
-        with _connect(self.database) as conn:
+        with _managed_connection(self.database) as conn:
             row = conn.execute(
                 "SELECT contract_json,signature,status FROM tenant_contracts WHERE contract_id=?",
                 (contract_id,),
@@ -405,7 +405,7 @@ class TenantContractAuthority:
             conn = _connect(self.database)
             try:
                 conn.execute("BEGIN IMMEDIATE")
-                now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+                now = datetime.now(timezone.utc).isoformat()
                 updated = conn.execute(
                     "UPDATE tenant_contracts SET status='REVOKED',updated_at=? WHERE contract_id=? AND status='ACTIVE'",
                     (now, contract_id),
@@ -450,7 +450,7 @@ class TenantContractAuthority:
             )
 
     def list_contracts(self) -> list[dict[str, Any]]:
-        with _connect(self.database) as conn:
+        with _managed_connection(self.database) as conn:
             rows = conn.execute(
                 """SELECT contract_id,tenant_id,lease_id,key_id,contract_digest,status,
                           issued_at,created_at,updated_at
@@ -474,7 +474,7 @@ class TenantContractAuthority:
             if not ledger_result["valid"]:
                 raise TenantContractError("tenant_event_ledger_invalid:" + ledger_result["reason"])
 
-            with _connect(self.database) as conn:
+            with _managed_connection(self.database) as conn:
                 rows = conn.execute(
                     """SELECT contract_id,contract_json,signature FROM tenant_contracts
                        WHERE status='ACTIVE' ORDER BY issued_at,contract_id"""
