@@ -185,5 +185,37 @@ class TenantModelServiceTests(unittest.TestCase):
         self.assertEqual(adapter.expected_revision, revision)
 
 
+class LiveOllamaRuntimeTests(unittest.TestCase):
+    @unittest.skipUnless(
+        os.environ.get("CRYPTIC_OLLAMA_BASE_URL")
+        and os.environ.get("CRYPTIC_OLLAMA_MODEL")
+        and os.environ.get("CRYPTIC_OLLAMA_DIGEST"),
+        "configure CRYPTIC_OLLAMA_BASE_URL, CRYPTIC_OLLAMA_MODEL and CRYPTIC_OLLAMA_DIGEST for live Ollama verification",
+    )
+    def test_live_digest_pinned_ollama_inference(self):
+        allowed_hosts = tuple(
+            item.strip()
+            for item in os.environ.get(
+                "CRYPTIC_OLLAMA_ALLOWED_HOSTS", "127.0.0.1,localhost,::1"
+            ).split(",")
+            if item.strip()
+        )
+        adapter = OllamaRuntimeAdapter(
+            base_url=os.environ["CRYPTIC_OLLAMA_BASE_URL"],
+            model_name=os.environ["CRYPTIC_OLLAMA_MODEL"],
+            expected_revision=os.environ["CRYPTIC_OLLAMA_DIGEST"],
+            allowed_hosts=allowed_hosts,
+            timeout_seconds=180,
+        )
+        self.assertEqual(adapter.verify_revision(), os.environ["CRYPTIC_OLLAMA_DIGEST"])
+        response = adapter.infer(
+            "Reply with the exact token CRYPTIC_READY.",
+            max_output_tokens=16,
+            temperature=0.0,
+        )
+        self.assertTrue(response.text.strip())
+        self.assertEqual(response.model_revision, os.environ["CRYPTIC_OLLAMA_DIGEST"])
+
+
 if __name__ == "__main__":
     unittest.main()
