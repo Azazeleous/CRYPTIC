@@ -216,6 +216,36 @@ class TenantContractAuthorityTests(unittest.TestCase):
                 model_revision="rev-0001",
             )
 
+    def test_request_idempotency_keys_are_scoped_per_tenant(self):
+        self.authority.register_signed_contract(self.signed())
+        second = self.authority.issue_contract(
+            "contract-b",
+            make_lease(
+                tenant_id="tenant-b",
+                lease_id="lease-b",
+                model_id="cryptic-model",
+                model_revision="rev-0001",
+                reserved_units=2,
+            ),
+            issued_at=120,
+            key_id="contract-k1",
+        )
+        self.authority.register_signed_contract(second)
+        self.authority.claim_request(
+            request_id="same-id",
+            contract_id="contract-a",
+            tenant_id="tenant-a",
+            model_id="cryptic-model",
+            model_revision="rev-0001",
+        )
+        self.authority.claim_request(
+            request_id="same-id",
+            contract_id="contract-b",
+            tenant_id="tenant-b",
+            model_id="cryptic-model",
+            model_revision="rev-0001",
+        )
+
     def test_contract_resolution_is_tenant_model_and_time_scoped(self):
         self.authority.register_signed_contract(self.signed())
         resolved = self.authority.resolve_contract("tenant-a", "cryptic-model", now=150)
