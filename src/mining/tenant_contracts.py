@@ -482,8 +482,8 @@ class TenantContractAuthority:
                 rows = conn.execute(
                     """SELECT contract_id,contract_json,signature,contract_digest
                        FROM tenant_contracts
-                       WHERE tenant_id=? AND status='ACTIVE' AND model_id=?""",
-                    (tenant_id, model_id),
+                       WHERE tenant_id=? AND status='ACTIVE'""",
+                    (tenant_id,),
                 ).fetchall()
             matches = []
             for contract_id, raw, signature, digest in rows:
@@ -530,7 +530,7 @@ class TenantContractAuthority:
         ):
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise TenantContractError(field + "_invalid")
-        if status not in {"succeeded", "failed", "timed_out"}:
+        if not isinstance(status, str) or status not in {"succeeded", "failed", "timed_out"}:
             raise TenantContractError("usage_status_invalid")
         if not isinstance(prompt_sha256, str) or len(prompt_sha256) != 64 or any(
             ch not in "0123456789abcdef" for ch in prompt_sha256
