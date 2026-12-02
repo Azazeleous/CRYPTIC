@@ -353,6 +353,13 @@ class TenantModelService:
         if isinstance(deadline_at, bool) or not isinstance(deadline_at, int) or deadline_at <= now or deadline_at > lease["expires_at"]:
             raise ModelRuntimeError("deadline_invalid")
 
+        self.authority.claim_request(
+            request_id=request_id,
+            contract_id=contract["contract_id"],
+            tenant_id=tenant_id,
+            model_id=model_id,
+            model_revision=revision,
+        )
         workload = Workload(
             request_id=request_id,
             tenant_id=tenant_id,
@@ -362,7 +369,12 @@ class TenantModelService:
             submitted_at=now,
             deadline_at=deadline_at,
         )
-        admission = self.authority.admit(workload)
+        try:
+            admission = self.authority.admit(workload)
+        except Exception as exc:
+            error_code = exc.code if isinstance(exc, ModelRuntimeError) else "admission_rejected"
+            self.authority.finish_request(request_id, status="REJECTED", error_code=error_code)
+            raise
         started = time.perf_counter()
         response: ModelResponse | None = None
         runtime_error: Exception | None = None
