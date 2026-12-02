@@ -79,8 +79,18 @@ restricted content in receipts, logs, Git history, or telemetry.
   or device authority is introduced.
 - **TDOC:** bind every future document artifact to its CCPP source receipt,
   schema, version, and provenance chain.
-- **Orchestrator:** schedule only admitted jobs, maintain correlation IDs, and
-  retain a replayable evidence trail.
+- **Orchestrator:** use `CCPPOrchestratorGate` to require an
+  `orchestrator.job.schedule` receipt bound to the exact job ID before
+  scheduling. This is an adapter contract; no existing scheduler is silently
+  claimed to be wired.
+- **Memory:** use `CCPPMemoryPromotionGate` before promoting extracted or
+  weighted memory into durable state.
+- **Atlas:** use `CCPPAtlasIndexGate` before indexing or publishing a record.
+- **TDOC:** use `CCPPTDOCArtifactGate` before promoting a document artifact.
+- **GOD:** use `CCPPGODStageGate` before admitting a privileged governance
+  stage.
+- **Sentinel:** `CCPPSentinel` is a read-only auditor for full-chain integrity,
+  protected-event authorization, and referenced encrypted-vault objects.
 - **Receipt freshness:** `CCPPReceiptVerifier` validates the entire ledger
   chain and then checks the referenced sequence/hash, ledger identity, and
   short validity window (default maximum age 300 seconds). Downstream gates
@@ -137,3 +147,15 @@ The following opt-in adapters are present on this feature branch:
 These are feature-branch integrations, not default-enabled production policy.
 Migration and enforcement across every subsystem require explicit configuration,
 CI evidence, key custody, independent review, and promotion approval.
+
+
+## Downstream gate adapters
+
+`src/cryptic_policy/gates.py` provides action-specific, fail-closed adapters
+for the orchestrator, memory promotion, Atlas indexing, TDOC artifact
+promotion, and GOD stage admission. Each gate checks the complete CCPP receipt
+chain through its supplied verifier and binds the receipt to one exact action,
+purpose, and resource identifier. These adapters are reusable contracts; a
+specific scheduler, memory store, Atlas indexer, TDOC publisher, or GOD
+controller is only considered integrated after it calls the gate in its own
+execution path and supplies a real ledger verifier.
