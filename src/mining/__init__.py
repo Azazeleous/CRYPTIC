@@ -16,6 +16,7 @@ from .gaia_fabric import (
 from .trophy_solver import mine_trophy_ladder, target_for_difficulty
 from .tenant_ledger import TenantEventLedger, TenantLedgerError
 from .tenant_contracts import Ed25519ContractKeyring, TenantContractAuthority, TenantContractError
+from .model_runtime import ModelResponse, ModelRuntimeError, ModelRuntimeRegistry, OllamaRuntimeAdapter, TenantModelService
 from .tenant_qos import (
     AssistanceReason, Admission, AssistanceEnvelope, QoSClass,
     TenantLease, TenantQoSError, TenantQoSScheduler, Workload,
@@ -61,6 +62,11 @@ __all__ = [
     "Ed25519ContractKeyring",
     "TenantContractAuthority",
     "TenantContractError",
+    "ModelResponse",
+    "ModelRuntimeError",
+    "ModelRuntimeRegistry",
+    "OllamaRuntimeAdapter",
+    "TenantModelService",
     "AssistanceReason",
     "Admission",
     "AssistanceEnvelope",
