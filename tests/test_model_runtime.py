@@ -25,12 +25,14 @@ class TestRuntimeAdapter:
         self.revision = revision
         self.fail = fail
         self.calls = 0
+        self.last_timeout = None
 
     def verify_revision(self):
         return self.revision
 
     def infer(self, prompt, *, max_output_tokens, temperature, timeout_seconds=None):
         self.calls += 1
+        self.last_timeout = timeout_seconds
         if self.fail:
             raise ModelRuntimeError("provider_unavailable")
         return ModelResponse(
@@ -97,6 +99,8 @@ class TenantModelServiceTests(unittest.TestCase):
         self.assertEqual(result["usage"]["input_tokens"], 12)
         self.assertEqual(result["usage"]["output_tokens"], 24)
         self.assertEqual(self.adapter.calls, 1)
+        self.assertGreater(self.adapter.last_timeout, 0)
+        self.assertLessEqual(self.adapter.last_timeout, 50)
         self.assertEqual(len(self.authority.usage_records("tenant-a")), 1)
         self.assertEqual(self.scheduler.status()["model_active_units"], 0)
 
