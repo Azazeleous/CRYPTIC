@@ -1,0 +1,217 @@
+"""Conformance tests for signed tenant contracts and restart recovery."""
+import os
+import sqlite3
+import tempfile
+import unittest
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from src.mining.tenant_contracts import (
+    Ed25519ContractKeyring,
+    TenantContractAuthority,
+    TenantContractError,
+)
+from src.mining.tenant_ledger import TenantEventLedger
+from src.mining.tenant_qos import TenantLease, TenantQoSError, TenantQoSScheduler, Workload
+
+
+def make_lease(**changes):
+    values = dict(
+        tenant_id="tenant-a",
+        lease_id="lease-a",
+        model_id="cryptic-model",
+        model_revision="rev-0001",
+        starts_at=100,
+        expires_at=1000,
+        reserved_units=4,
+        burst_units=2,
+        max_concurrent_requests=2,
+        cryptic_assistance_enabled=True,
+        assistance_units_per_request=1,
+    )
+    values.update(changes)
+    return TenantLease(**values)
+
+
+def make_workload(**changes):
+    values = dict(
+        request_id="request-a",
+        tenant_id="tenant-a",
+        model_id="cryptic-model",
+        operation="inference",
+        resource_units=2,
+        submitted_at=150,
+        deadline_at=200,
+    )
+    values.update(changes)
+    return Workload(**values)
+
+
+class TenantContractAuthorityTests(unittest.TestCase):
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.database = os.path.join(self.tempdir.name, "tenant-authority.sqlite3")
+        self.private_key = Ed25519PrivateKey.generate()
+        self.keyring = Ed25519ContractKeyring(
+            public_keys={"contract-k1": self.private_key.public_key()},
+            private_keys={"contract-k1": self.private_key},
+        )
+        self.scheduler = TenantQoSScheduler(
+            model_capacity_units=8,
+            cryptic_assistance_capacity_units=2,
+        )
+        self.authority = TenantContractAuthority(
+            self.database, self.scheduler, self.keyring,
+        )
+
+    def tearDown(self):
+        self.tempdir.cleanup()
+
+    def signed(self, contract_id="contract-a", lease=None):
+        return self.authority.issue_contract(
+            contract_id,
+            lease or make_lease(),
+            issued_at=120,
+            key_id="contract-k1",
+        )
+
+    def test_signed_contract_registers_and_is_idempotent(self):
+        envelope = self.signed()
+        first = self.authority.register_signed_contract(envelope)
+        second = self.authority.register_signed_contract(envelope)
+        self.assertFalse(first["replayed"])
+        self.assertTrue(second["replayed"])
+        self.assertEqual(self.scheduler.status()["registered_leases"], 1)
+        self.assertTrue(self.authority.ledger.verify()["valid"])
+
+    def test_restart_recovers_signed_lease_and_closes_orphaned_work(self):
+        envelope = self.signed()
+        self.authority.register_signed_contract(envelope)
+        self.authority.admit(make_workload())
+
+        next_scheduler = TenantQoSScheduler(
+            model_capacity_units=8,
+            cryptic_assistance_capacity_units=2,
+        )
+        next_authority = TenantContractAuthority(
+            self.database, next_scheduler, self.keyring,
+        )
+        result = next_authority.recover()
+
+        self.assertTrue(result["recovered"])
+        self.assertEqual(result["active_contracts"], 1)
+        self.assertEqual(result["abandoned_model_requests"], 1)
+        self.assertEqual(next_scheduler.status()["registered_leases"], 1)
+        self.assertEqual(next_scheduler.status()["model_active_units"], 0)
+        self.assertTrue(next_authority.ledger.verify()["valid"])
+        event_types = [item["event_type"] for item in next_authority.ledger.events()]
+        self.assertIn("workload_recovered_after_restart", event_types)
+
+    def test_invalid_signature_fails_before_scheduler_mutation(self):
+        envelope = self.signed()
+        envelope["payload"]["lease"]["model_revision"] = "attacker-revision"
+        with self.assertRaisesRegex(TenantContractError, "contract_signature_invalid"):
+            self.authority.register_signed_contract(envelope)
+        self.assertEqual(self.scheduler.status()["registered_leases"], 0)
+        self.assertEqual(self.authority.list_contracts(), [])
+
+    def test_unknown_signing_key_fails_closed(self):
+        other = Ed25519PrivateKey.generate()
+        other_keyring = Ed25519ContractKeyring(
+            public_keys={"other-key": other.public_key()},
+            private_keys={"other-key": other},
+        )
+        envelope = other_keyring.sign(
+            {
+                "schema": "CRYPTIC-TENANT-CONTRACT/1",
+                "contract_id": "contract-x",
+                "key_id": "other-key",
+                "issued_at": 120,
+                "lease": __import__("dataclasses").asdict(make_lease()),
+            },
+            key_id="other-key",
+        )
+        with self.assertRaisesRegex(TenantContractError, "contract_signature_invalid"):
+            self.authority.register_signed_contract(envelope)
+
+    def test_stored_contract_tampering_is_detected_during_recovery(self):
+        self.authority.register_signed_contract(self.signed())
+        with sqlite3.connect(self.database) as conn:
+            conn.execute(
+                "UPDATE tenant_contracts SET contract_json=? WHERE contract_id=?",
+                (b'{"schema":"forged"}', "contract-a"),
+            )
+        next_scheduler = TenantQoSScheduler(
+            model_capacity_units=8,
+            cryptic_assistance_capacity_units=2,
+        )
+        next_authority = TenantContractAuthority(
+            self.database, next_scheduler, self.keyring,
+        )
+        with self.assertRaisesRegex(TenantContractError, "stored_contract_signature_invalid"):
+            next_authority.recover()
+        self.assertEqual(next_scheduler.status()["registered_leases"], 0)
+
+    def test_revocation_is_persistent_and_prevents_recovery(self):
+        self.authority.register_signed_contract(self.signed())
+        result = self.authority.revoke_contract("contract-a")
+        self.assertTrue(result["revoked"])
+        next_scheduler = TenantQoSScheduler(
+            model_capacity_units=8,
+            cryptic_assistance_capacity_units=2,
+        )
+        next_authority = TenantContractAuthority(
+            self.database, next_scheduler, self.keyring,
+        )
+        recovered = next_authority.recover()
+        self.assertEqual(recovered["active_contracts"], 0)
+        self.assertEqual(next_scheduler.status()["registered_leases"], 0)
+        self.assertEqual(next_authority.list_contracts()[0]["status"], "REVOKED")
+
+    def test_active_workload_blocks_contract_revocation(self):
+        self.authority.register_signed_contract(self.signed())
+        self.authority.admit(make_workload())
+        with self.assertRaisesRegex(TenantQoSError, "lease_has_active_workloads"):
+            self.authority.revoke_contract("contract-a")
+        self.authority.release("request-a")
+        self.assertTrue(self.authority.revoke_contract("contract-a")["revoked"])
+
+    def test_overlapping_reserved_contracts_fail_closed(self):
+        self.authority.register_signed_contract(self.signed())
+        other = self.authority.issue_contract(
+            "contract-b",
+            make_lease(
+                tenant_id="tenant-b",
+                lease_id="lease-b",
+                reserved_units=5,
+                burst_units=0,
+            ),
+            issued_at=120,
+            key_id="contract-k1",
+        )
+        with self.assertRaisesRegex(TenantQoSError, "reserved_capacity_exceeded"):
+            self.authority.register_signed_contract(other)
+        self.assertEqual(len(self.authority.list_contracts()), 1)
+
+    def test_recovery_refuses_corrupt_event_ledger(self):
+        self.authority.register_signed_contract(self.signed())
+        with sqlite3.connect(self.database) as conn:
+            conn.execute("DROP TRIGGER tenant_events_no_update")
+            conn.execute(
+                "UPDATE tenant_events SET event_json=? WHERE sequence=1",
+                (b'{"event_type":"tampered"}',),
+            )
+        next_scheduler = TenantQoSScheduler(
+            model_capacity_units=8,
+            cryptic_assistance_capacity_units=2,
+        )
+        next_authority = TenantContractAuthority(
+            self.database, next_scheduler, self.keyring,
+        )
+        with self.assertRaisesRegex(TenantContractError, "tenant_event_ledger_invalid"):
+            next_authority.recover()
+        self.assertEqual(next_scheduler.status()["registered_leases"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
