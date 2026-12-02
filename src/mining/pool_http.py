@@ -62,11 +62,15 @@ class MTLSWorkerAuthenticator:
 
 class PoolWSGI:
     def __init__(self, coordinator: PoolCoordinator, *,
-                 worker_authenticator: Callable[[dict], str]):
+                 worker_authenticator: Callable[[dict], str],
+                 tenant_app: Callable | None = None):
         if not callable(worker_authenticator):
             raise ValueError("trusted_worker_authenticator_required")
+        if tenant_app is not None and not callable(tenant_app):
+            raise ValueError("tenant_wsgi_app_invalid")
         self.coordinator = coordinator
         self.worker_authenticator = worker_authenticator
+        self.tenant_app = tenant_app
 
     @staticmethod
     def _response(start_response: Callable, status: str, payload: dict):
@@ -122,6 +126,10 @@ class PoolWSGI:
     def __call__(self, environ: dict, start_response: Callable):
         method = environ.get("REQUEST_METHOD", "GET").upper()
         path = environ.get("PATH_INFO", "")
+        if path.startswith("/v1/tenant/"):
+            if self.tenant_app is None:
+                return self._response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
+            return self.tenant_app(environ, start_response)
         try:
             try:
                 worker_id = self.worker_authenticator(environ)
