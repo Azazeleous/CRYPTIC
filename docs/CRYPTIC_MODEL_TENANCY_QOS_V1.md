@@ -50,7 +50,7 @@ CRYPTIC Model Runtime        |
 | ELASTIC | Batch, training, retrieval and indexing | Tenant burst allowance and primary pool capacity |
 | CRYPTIC_ASSISTANCE | Explicitly entitled fallback, verification or recovery work | Separate CRYPTIC assistance capacity; never borrows another tenant's reservation |
 
-The initial reference controller performs admission and resource-unit accounting. It does not yet implement a priority queue, preemption, GPU partitioning, token-rate metering, or a distributed allocator.
+The initial reference controller performs admission and resource-unit accounting. It does not yet implement a priority queue, preemption, GPU partitioning, token-rate metering, or a distributed allocator. `TenantEventLedger` provides a durable SQLite WAL/full-sync append-only hash-chained audit stream for lease, admission, assistance and release lifecycle events. The journal is not yet a replayable source of scheduler state: lease recovery and active-work reconciliation must be implemented before restart-safe production operation.
 
 ## 4. CRYPTIC assistance contract
 
@@ -107,7 +107,7 @@ Mining pool protocols are not repurposed as model-inference protocols. The tenan
 
 ## 8. Production activation gates
 
-The current Python controller is a single-process reference admission implementation. It is not yet a production tenant service. Production requires all of the following:
+The current Python controller is a single-process reference admission implementation. The optional event ledger persists lifecycle evidence but does not restore scheduler state after a process restart. It is not yet a production tenant service. Production requires all of the following:
 
 - authenticated tenant identity and authorization;
 - durable lease and event storage;
