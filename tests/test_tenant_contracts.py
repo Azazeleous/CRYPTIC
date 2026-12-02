@@ -107,6 +107,20 @@ class TenantContractAuthorityTests(unittest.TestCase):
         event_types = [item["event_type"] for item in next_authority.ledger.events()]
         self.assertIn("workload_recovered_after_restart", event_types)
 
+    def test_existing_contracts_require_recovery_before_serving(self):
+        self.authority.register_signed_contract(self.signed())
+        next_scheduler = TenantQoSScheduler(
+            model_capacity_units=8,
+            cryptic_assistance_capacity_units=2,
+        )
+        next_authority = TenantContractAuthority(
+            self.database, next_scheduler, self.keyring,
+        )
+        with self.assertRaisesRegex(TenantContractError, "tenant_contract_recovery_required"):
+            next_authority.admit(make_workload())
+        next_authority.recover()
+        self.assertEqual(next_scheduler.status()["registered_leases"], 1)
+
     def test_invalid_signature_fails_before_scheduler_mutation(self):
         envelope = self.signed()
         envelope["payload"]["lease"]["model_revision"] = "attacker-revision"
