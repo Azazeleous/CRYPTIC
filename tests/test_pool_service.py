@@ -269,7 +269,7 @@ class PoolCoordinatorTests(unittest.TestCase):
             issuer_id="issuer", pool_id="gaia-internal",
             network_id="hccgn-test",
             trusted_issuer_public_key_hex=self.public_hex,
-            resolve_active_target=lambda boundary: b"\\xff" * 32,
+            resolve_active_target=lambda boundary: bytes([255]) * 32,
             clock=lambda: self.now,
             ccpp_receipt_ledger=policy_ledger,
             ccpp_source_id="pool:gaia-internal",
