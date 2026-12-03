@@ -40,6 +40,7 @@ _CORRELATION_FIELDS = (
     "content_sha256",
     "repository_full_name",
     "evidence_id",
+    "wallet_address",
 )
 
 
@@ -236,6 +237,8 @@ class UniversalMiningEngine:
             raise UniversalMiningError("query_must_be_object")
 
         selected = tuple(source_ids) if source_ids is not None else self.registered_sources(domain)
+        if any(not isinstance(source_id, str) for source_id in selected):
+            raise UniversalMiningError("source_id_must_be_string")
         if len(set(selected)) != len(selected):
             raise UniversalMiningError("duplicate_source_id_requested")
         for source_id in selected:
@@ -271,8 +274,9 @@ class UniversalMiningEngine:
                     raise UniversalMiningError("source_returned_none")
                 iterator = iter(found)
                 for ordinal, raw in enumerate(iterator):
-                    if ordinal >= remaining:
+                    if remaining <= 0:
                         break
+                    remaining -= 1
                     if not isinstance(raw, Mapping):
                         errors.append({"source_id": source_id, "item": ordinal, "code": "item_not_object"})
                         continue
@@ -312,7 +316,6 @@ class UniversalMiningEngine:
                         payload_sha256=payload_digest,
                         payload=payload,
                     ))
-                    remaining -= 1
             except Exception as exc:
                 errors.append({
                     "source_id": source_id,
