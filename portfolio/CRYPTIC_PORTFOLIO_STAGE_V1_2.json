@@ -1,0 +1,168 @@
+{
+  "schema": "cryptic.portfolio-stage.v1.2",
+  "title": "CRYPTIC",
+  "version": "1.2.0",
+  "updated_at": "2026-12-03",
+  "merged_pull_requests": [
+    {
+      "repository": "Azazeleous/CRYPTIC",
+      "pr": 54,
+      "merge_commit": "5bec11b6612a893e04006b10641a60d6e8f82c9a",
+      "status": "merged_ci_green"
+    },
+    {
+      "repository": "Azazeleous/CRYPTIC",
+      "pr": 55,
+      "merge_commit": "f4ea982d0cfa77267bf89ca333080142e8078ebe",
+      "status": "merged_ci_green"
+    },
+    {
+      "repository": "Azazeleous/OMNI-KERNEL-The-Oracle-Singularity",
+      "pr": 11,
+      "merge_commit": "4fb4760402f954bc9b2a611e103c818d63cbd2a2",
+      "status": "merged_security_check_green"
+    },
+    {
+      "repository": "Azazeleous/The-Golden-Atlas-Forge",
+      "pr": 3,
+      "merge_commit": "b1f08812f6fc97d76800daee88747a869667e9fa",
+      "status": "merged_contract_only_no_workflow"
+    },
+    {
+      "repository": "machackabook/Gaia-The-Nexus-Generation",
+      "pr": 10,
+      "merge_commit": "08f0f2b4f304d691388612e5e736dfcce141eab8",
+      "status": "merged_contract_only_no_workflow"
+    },
+    {
+      "repository": "machackabook/Project-NexusCryptic",
+      "pr": 11,
+      "merge_commit": "044fe57ff0b09338eb4e9591725418743e284501",
+      "status": "merged_contract_only_workflow_startup_failure"
+    },
+    {
+      "repository": "machackabook/NEXUS-SENTINEL-LEDGER",
+      "pr": 3,
+      "merge_commit": "ff605798647f12c9ac6dfbd205bae09576d87551",
+      "status": "merged_schema_only_workflow_startup_failure"
+    }
+  ],
+  "open_pull_requests": [
+    {
+      "repository": "machackabook/Cryptic",
+      "pr": 33,
+      "branch": "enhancement/universal-mining-dashboard-v1-20261203",
+      "status": "blocked_ci",
+      "validation": "Four Actions workflows report failure; job summaries and logs are unavailable."
+    },
+    {
+      "repository": "Azazeleous/The-Mint",
+      "pr": 1,
+      "branch": "enhancement/universal-mining-v1-20261203",
+      "status": "fix_committed_validation_pending",
+      "fixes": [
+        "Added UNIVERSAL_MINING_DOMAINS = DOMAINS compatibility export",
+        "Gated genesis-history test behind CRYPTIC_EVM_RPC_ARCHIVAL=1"
+      ],
+      "validation": "Previous run reached 696 tests and failed only because the configured RPC provider is pruned; the archive-gate fix is committed but no new workflow run is observed for the corrected head."
+    },
+    {
+      "repository": "Azazeleous/Defi-",
+      "pr": 2,
+      "branch": "enhancement/cryptic-digital-asset-discovery-v1-20261203",
+      "status": "ci_workflow_added_validation_pending",
+      "fixes": [
+        "Added CRYPTIC EVM Discovery Build workflow",
+        "Removed npm cache requirement because no package-lock.json exists"
+      ],
+      "validation": "First run failed at setup-node because lockfile was missing; corrected workflow committed, no subsequent run observed."
+    }
+  ],
+  "path_maps": [
+    {
+      "repository": "Azazeleous/CRYPTIC",
+      "paths": [
+        "docs/CRYPTIC_PATHING_UNIVERSAL_MINING_V1.md",
+        "docs/CRYPTIC_PATHING_RIEMANNIAN_V1.md"
+      ]
+    },
+    {
+      "repository": "machackabook/Cryptic",
+      "paths": [
+        "docs/CRYPTIC_PATHING_DASHBOARD_V1.md"
+      ]
+    },
+    {
+      "repository": "machackabook/Project-NexusCryptic",
+      "paths": [
+        "ADAM_CORE/CRYPTIC_PATHING_ADMISSION_V1.md"
+      ]
+    },
+    {
+      "repository": "machackabook/NEXUS-SENTINEL-LEDGER",
+      "paths": [
+        "docs/CRYPTIC_PATHING_RECEIPTS_V1.md"
+      ]
+    },
+    {
+      "repository": "machackabook/Gaia-The-Nexus-Generation",
+      "paths": [
+        "docs/CRYPTIC_PATHING_FACTORY_V1.md"
+      ]
+    },
+    {
+      "repository": "Azazeleous/The-Mint",
+      "paths": [
+        "docs/CRYPTIC_PATHING_MINT_V1.md"
+      ]
+    },
+    {
+      "repository": "Azazeleous/OMNI-KERNEL-The-Oracle-Singularity",
+      "paths": [
+        "docs/CRYPTIC_PATHING_KERNEL_V1.md"
+      ]
+    },
+    {
+      "repository": "Azazeleous/The-Golden-Atlas-Forge",
+      "paths": [
+        "docs/CRYPTIC_PATHING_ATLAS_V1.md"
+      ]
+    },
+    {
+      "repository": "Azazeleous/Defi-",
+      "paths": [
+        "docs/CRYPTIC_PATHING_EVM_V1.md"
+      ]
+    }
+  ],
+  "canonical_feature_paths": {
+    "universal_mining": "Azazeleous/CRYPTIC/src/mining/universal.py",
+    "riemannian_geometry": "Azazeleous/CRYPTIC/src/geometry/riemannian.py",
+    "deterministic_hash_grid": "Azazeleous/CRYPTIC/src/geometry/hash_grid.py",
+    "dashboard": "machackabook/Cryptic/modules/mining.js",
+    "geometry_visualization": "machackabook/Cryptic/modules/geometry.js",
+    "adam_admission": "machackabook/Project-NexusCryptic/ADAM_CORE/UNIVERSAL_MINING_INTEGRATION.md",
+    "receipt_schema": "machackabook/NEXUS-SENTINEL-LEDGER/schemas/cryptic.universal-mining-receipt.v1.schema.json",
+    "factory_contract": "machackabook/Gaia-The-Nexus-Generation/factory/cryptic-universal-mining-v1.json",
+    "atlas_contract": "Azazeleous/The-Golden-Atlas-Forge/atlas/cryptic-universal-mining-v1.json",
+    "evm_discovery": "Azazeleous/Defi-/src/engine/mining/publicEvmDiscovery.ts"
+  },
+  "preservation": {
+    "delete_existing_files": false,
+    "delete_existing_branches": false,
+    "rewrite_history": false,
+    "preserve_duplicate_observations": true,
+    "preserve_divergent_branches": true
+  },
+  "policy": {
+    "merge_failed_executable_code": false,
+    "require_ci_for_executable_changes": true,
+    "require_adam_gates": [
+      "observe",
+      "propose",
+      "validate",
+      "promote"
+    ],
+    "production_claim_without_receipt": false
+  }
+}
