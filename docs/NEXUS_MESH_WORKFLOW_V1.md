@@ -1,6 +1,6 @@
 # NEXUS Mesh Workflow Contract v1
 
-Status: implemented as a sender-side contract; downstream receivers are not yet confirmed.
+Status: RECEIVER_IMPLEMENTATIONS_VERIFIED / END_TO_END_DISPATCH_NOT_YET_VERIFIED.
 
 ## Purpose
 
@@ -40,7 +40,22 @@ SHA-256 is the integrity digest. FNV-1a-32 is a non-cryptographic diagnostic fin
 2. The sender emits one `repository_dispatch` event per configured target.
 3. Each target is attempted independently. One unavailable target does not cancel delivery attempts to other targets.
 4. If `NEXUS_MESH_TOKEN` is absent, the sender records a clear skip and exits successfully. Local CI and repository work remain unaffected.
-5. A receiver must explicitly implement the `repository_dispatch` event type before it can act on the event.
+5. Five registered downstream repositories currently contain `repository_dispatch` receivers for `nexus_mesh_update`; each validates the envelope and integrity fields and publishes a receipt-only artifact. Receiver execution and successful end-to-end delivery still require independent run evidence.
+
+
+## Verified receiver implementations
+
+The following repositories contain `.github/workflows/nexus-mesh-receive.yml` with the same blob SHA `eb2f25034350111845e1cd1a119214d01cf6f9df`:
+
+- `machackabook/NEXUS`
+- `machackabook/Gaia-The-Nexus-Generation`
+- `NexusCryptic/NEXUS_Protocol`
+- `NexusCryptic/Gaia-The-Nexus-Generation`
+- `NexusCryptic/The-Ledger`
+
+The receiver validates protocol `nexus-mesh/1`, the approved source repository, source commit, workflow run metadata, SHA-256, and FNV-1a-32 diagnostic fingerprint. It then uploads a `nexus-mesh-receipt/1` artifact. This is receipt-only; it does not merge code, mutate repository state, or establish computational capability exchange.
+
+The sender currently requires `NEXUS_MESH_TOKEN` to be configured in the CRYPTIC repository Actions secrets. Without it, dispatch is skipped. The missing-token summary path was corrected to use the supported Actions summary list method; an execution after this correction is still required to verify the fix.
 
 ## Non-captivity guarantees
 
