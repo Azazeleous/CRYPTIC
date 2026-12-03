@@ -1,5 +1,5 @@
 import unittest
-from mesh_runtime import canonical, encrypt_payload, decrypt_payload, ALLOWED_TYPES
+from integrations.neutronality.mesh_runtime import canonical, encrypt_payload, decrypt_payload, ALLOWED_TYPES
 
 class MeshRuntimeTests(unittest.TestCase):
     def test_canonical_json_is_stable(self):
