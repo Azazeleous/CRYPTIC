@@ -2,6 +2,7 @@
 """Neutronality local-first event mesh. Python 3.10+; loopback-only control plane."""
 from __future__ import annotations
 import base64, hashlib, json, os, secrets, sqlite3, time, uuid
+from contextlib import contextmanager
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -36,10 +37,18 @@ def encrypt_payload(value:Any,aad:bytes)->tuple[str,str]:
     nonce=secrets.token_bytes(12);return nonce.hex(),AES.encrypt(nonce,canonical(value),aad).hex()
 def decrypt_payload(nonce_hex:str,ciphertext_hex:str,aad:bytes)->Any:
     return json.loads(AES.decrypt(bytes.fromhex(nonce_hex),bytes.fromhex(ciphertext_hex),aad).decode("utf-8"))
-def connect()->sqlite3.Connection:
+@contextmanager
+def connect():
     db=sqlite3.connect(DB,timeout=10);db.row_factory=sqlite3.Row
     db.execute("""CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT UNIQUE NOT NULL,ts REAL NOT NULL,event_type TEXT NOT NULL,sender TEXT NOT NULL,nonce TEXT NOT NULL,ciphertext TEXT NOT NULL,payload_sha256 TEXT NOT NULL,previous_hash TEXT NOT NULL,record_hash TEXT NOT NULL)""")
-    return db
+    try:
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
 def verify_ledger()->dict[str,Any]:
     previous="";count=0
     with connect() as db:rows=db.execute("SELECT * FROM events ORDER BY seq").fetchall()
@@ -57,6 +66,7 @@ def append_event(event_type:str,sender:str,payload:Any)->dict[str,Any]:
     aad=canonical({"schema":"nexus.mesh.event.v1","event_id":event_id,"event_type":event_type,"sender":sender,"ts":ts})
     nonce,ciphertext=encrypt_payload(payload,aad);payload_hash=hashlib.sha256(canonical(payload)).hexdigest()
     with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
         row=db.execute("SELECT record_hash FROM events ORDER BY seq DESC LIMIT 1").fetchone();previous=row["record_hash"] if row else ""
         rec={"seq":db.execute("SELECT COALESCE(MAX(seq),0)+1 FROM events").fetchone()[0],"event_id":event_id,"ts":ts,"event_type":event_type,"sender":sender,"nonce":nonce,"ciphertext":ciphertext,"payload_sha256":payload_hash,"previous_hash":previous}
         record_hash=hashlib.sha256(canonical(rec)).hexdigest()
