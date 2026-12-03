@@ -1,0 +1,45 @@
+{
+  "schema": "cryptic.portfolio.stage.v1",
+  "version": "1.3.0",
+  "date": "2026-12-03",
+  "title": "CRYPTIC",
+  "predecessor": "portfolio/CRYPTIC_PORTFOLIO_STAGE_V1_2.json",
+  "change": "Rotational dynamics damping model integrated as an additive classical mechanics capability.",
+  "canonical": {
+    "specification": "docs/CRYPTIC_ROTATIONAL_DYNAMICS_V1.md",
+    "implementation": "src/physics/rotational_dynamics.py",
+    "tests": "tests/test_rotational_dynamics.py",
+    "model": "I*theta_ddot + c*theta_dot + kappa*theta = torque(t)",
+    "damping_ratio": "zeta = c/(2*sqrt(kappa*I))",
+    "critical_damping": "c_crit = 2*sqrt(kappa*I)"
+  },
+  "repository_integrations": [
+    "machackabook/Cryptic",
+    "Azazeleous/The-Mint",
+    "Azazeleous/Defi-",
+    "Azazeleous/OMNI-KERNEL-The-Oracle-Singularity",
+    "Azazeleous/The-Golden-Atlas-Forge",
+    "machackabook/Gaia-The-Nexus-Generation",
+    "machackabook/Project-NexusCryptic",
+    "machackabook/NEXUS-SENTINEL-LEDGER"
+  ],
+  "boundaries": [
+    "Model applies to a linear single-degree-of-freedom torsional oscillator.",
+    "Derived model values are not physical sensor telemetry.",
+    "No actuator control, wallet signing, asset transfer, or mining authorization is enabled.",
+    "Mining and digital-asset discovery have no direct damping dependency."
+  ],
+  "validation": {
+    "central_repository_ci": "not observed for the connector-created main-branch commits",
+    "mint_pr_ci": "all four workflows passed on the latest observed feature-branch run",
+    "dashboard_pr_ci": "four workflows failed; one job did not expose steps/logs",
+    "defi_pr_ci": "dependency installation failed because Vite 8 peer requirements conflicted with esbuild 0.25; esbuild updated to ^0.28.2; corrected run not yet observed",
+    "promotion": "not production-verified"
+  },
+  "preservation": {
+    "deletions": 0,
+    "force_pushes": 0,
+    "history_rewrites": 0,
+    "branch_deletions": 0
+  }
+}
