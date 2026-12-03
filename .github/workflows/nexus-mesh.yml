@@ -1,0 +1,110 @@
+name: NEXUS Mesh Workflow
+
+on:
+  workflow_run:
+    workflows: ["CRYPTIC CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-mesh-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    name: Publish independent mesh events
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Build and dispatch mesh events
+        uses: actions/github-script@v7
+        env:
+          NEXUS_MESH_TOKEN: ${{ secrets.NEXUS_MESH_TOKEN }}
+        with:
+          github-token: ${{ secrets.NEXUS_MESH_TOKEN || github.token }}
+          script: |
+            const targets = [
+              "machackabook/NEXUS",
+              "machackabook/Gaia-The-Nexus-Generation",
+              "NexusCryptic/NEXUS_Protocol",
+              "NexusCryptic/Gaia-The-Nexus-Generation",
+              "NexusCryptic/The-Ledger"
+            ];
+
+            if (!process.env.NEXUS_MESH_TOKEN) {
+              core.notice("NEXUS_MESH_TOKEN is not configured. No cross-repository dispatch was attempted; local CI remains independent.");
+              await core.summary
+                .addHeading("NEXUS Mesh")
+                .addBulletList(["Local workflow completed", "Cross-repository dispatch: skipped (token not configured)", "No target was modified"])
+                .write();
+              return;
+            }
+
+            const sourceRepo = context.repo.owner + "/" + context.repo.repo;
+            const run = context.payload.workflow_run || {};
+            const sourceCommit = run.head_sha || context.sha;
+            const runId = run.id || context.runId;
+            const runUrl = run.html_url || `https://github.com/${sourceRepo}/actions/runs/${runId}`;
+
+            const body = {
+              protocol: "nexus-mesh/1",
+              source: {
+                repository: sourceRepo,
+                commit: sourceCommit,
+                workflow_run_id: runId,
+                workflow_run_url: runUrl
+              },
+              observed_at: new Date().toISOString(),
+              beat: context.runNumber
+            };
+
+            const canonical = JSON.stringify(body);
+            const crypto = require("crypto");
+            const sha256 = crypto.createHash("sha256").update(canonical, "utf8").digest("hex");
+            let hash = 0x811c9dc5;
+            for (const byte of Buffer.from(canonical, "utf8")) {
+              hash ^= byte;
+              hash = Math.imul(hash, 0x01000193) >>> 0;
+            }
+            body.integrity = {
+              sha256,
+              fnv1a32: hash.toString(16).padStart(8, "0")
+            };
+
+            const results = [];
+            for (const fullName of targets) {
+              const [owner, repo] = fullName.split("/");
+              try {
+                await github.rest.repos.createDispatchEvent({
+                  owner,
+                  repo,
+                  event_type: "nexus_mesh_update",
+                  client_payload: body
+                });
+                results.push({ target: fullName, status: "accepted" });
+              } catch (error) {
+                results.push({
+                  target: fullName,
+                  status: "failed",
+                  detail: String(error.message || error).slice(0, 240)
+                });
+                core.warning(`Dispatch to ${fullName} failed; continuing to remaining targets.`);
+              }
+            }
+
+            await core.summary
+              .addHeading("NEXUS Mesh Dispatch Results")
+              .addTable([
+                [{data: "Target", header: true}, {data: "Result", header: true}],
+                ...results.map(r => [r.target, r.status])
+              ])
+              .addRaw(`\nProtocol: nexus-mesh/1\nSource: ${sourceRepo}@${sourceCommit}\nSHA-256: ${sha256}\nFNV-1a-32 (diagnostic only): ${body.integrity.fnv1a32}\n`)
+              .write();
+
+            const accepted = results.filter(r => r.status === "accepted").length;
+            core.notice(`GitHub accepted ${accepted}/${results.length} dispatch events. Receiver processing is not implied.`);
