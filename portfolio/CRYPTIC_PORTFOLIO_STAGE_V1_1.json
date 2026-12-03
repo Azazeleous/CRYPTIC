@@ -1,0 +1,182 @@
+{
+  "schema": "cryptic.portfolio-stage.v1.1",
+  "title": "CRYPTIC",
+  "version": "1.1.0",
+  "stage": "universal_mining_and_riemannian_field_model",
+  "updated_at": "2026-12-03",
+  "preservation": {
+    "delete_existing_files": false,
+    "delete_existing_branches": false,
+    "rewrite_history": false,
+    "overwrite_existing_artifacts": false,
+    "preserve_duplicate_observations": true,
+    "preserve_divergent_branches": true
+  },
+  "repositories": [
+    {
+      "repository": "Azazeleous/CRYPTIC",
+      "pull_requests": [
+        54,
+        55
+      ],
+      "status": "merged",
+      "merge_commits": [
+        "5bec11b6612a893e04006b10641a60d6e8f82c9a",
+        "f4ea982d0cfa77267bf89ca333080142e8078ebe"
+      ],
+      "canonical_paths": [
+        "src/mining/universal.py",
+        "src/geometry/riemannian.py",
+        "src/geometry/hash_grid.py"
+      ],
+      "functions": [
+        "MiningSource.validate",
+        "UniversalMiningEngine.register_source",
+        "UniversalMiningEngine.run",
+        "correlate_records",
+        "metric_tensor",
+        "christoffel_symbols",
+        "exp_map",
+        "laplace_beltrami",
+        "riemannian_field_residual",
+        "multi_resolution_hash"
+      ],
+      "validation": "all four workflows succeeded on the latest checked PR heads"
+    },
+    {
+      "repository": "Azazeleous/OMNI-KERNEL-The-Oracle-Singularity",
+      "pull_requests": [
+        11
+      ],
+      "status": "merged",
+      "merge_commit": "4fb4760402f954bc9b2a611e103c818d63cbd2a2",
+      "canonical_paths": [
+        "catalog/CRYPTIC_MATHEMATICAL_CORE_V1.json",
+        "docs/CRYPTIC_MATHEMATICAL_CORE_V1.md",
+        "docs/CRYPTIC_PATHING_KERNEL_V1.md"
+      ],
+      "validation": "Public security boundary workflow succeeded"
+    },
+    {
+      "repository": "Azazeleous/The-Golden-Atlas-Forge",
+      "pull_requests": [
+        3
+      ],
+      "status": "merged",
+      "merge_commit": "b1f08812f6fc97d76800daee88747a869667e9fa",
+      "canonical_paths": [
+        "atlas/cryptic-universal-mining-v1.json",
+        "docs/CRYPTIC_UNIVERSAL_MINING_ATLAS.md",
+        "docs/CRYPTIC_PATHING_ATLAS_V1.md"
+      ],
+      "validation": "documentation and schema integration; no workflow run was returned"
+    },
+    {
+      "repository": "machackabook/Gaia-The-Nexus-Generation",
+      "pull_requests": [
+        10
+      ],
+      "status": "merged",
+      "merge_commit": "08f0f2b4f304d691388612e5e736dfcce141eab8",
+      "canonical_paths": [
+        "factory/cryptic-universal-mining-v1.json",
+        "docs/CRYPTIC_UNIVERSAL_MINING_FACTORY.md",
+        "docs/CRYPTIC_PATHING_FACTORY_V1.md"
+      ],
+      "validation": "factory contract only; no workflow run was returned"
+    },
+    {
+      "repository": "machackabook/Project-NexusCryptic",
+      "pull_requests": [
+        11
+      ],
+      "status": "merged",
+      "merge_commit": "044fe57ff0b09338eb4e9591725418743e284501",
+      "canonical_paths": [
+        "ADAM_CORE/UNIVERSAL_MINING_INTEGRATION.md",
+        "ADAM_CORE/universal_mining_manifest.json",
+        "ADAM_CORE/CRYPTIC_PATHING_ADMISSION_V1.md"
+      ],
+      "validation": "documentation/manifest only; workflow reported startup_failure with no jobs"
+    },
+    {
+      "repository": "machackabook/NEXUS-SENTINEL-LEDGER",
+      "pull_requests": [
+        3
+      ],
+      "status": "merged",
+      "merge_commit": "ff605798647f12c9ac6dfbd205bae09576d87551",
+      "canonical_paths": [
+        "schemas/cryptic.universal-mining-receipt.v1.schema.json",
+        "mesh/UNIVERSAL_MINING_CONTRACTS.json",
+        "docs/CRYPTIC_PATHING_RECEIPTS_V1.md"
+      ],
+      "validation": "schema/contract only; workflow reported startup_failure with no jobs; no ledger writer claimed"
+    },
+    {
+      "repository": "machackabook/Cryptic",
+      "pull_requests": [
+        33
+      ],
+      "status": "open_validation_blocked",
+      "branch": "enhancement/universal-mining-dashboard-v1-20261203",
+      "canonical_paths": [
+        "modules/mining.js",
+        "modules/geometry.js",
+        "ui/dashboard.js",
+        "modules/manifest.extensions.json",
+        "docs/CRYPTIC_PATHING_DASHBOARD_V1.md"
+      ],
+      "validation": "four Actions workflows failed; logs endpoint returned 404"
+    },
+    {
+      "repository": "Azazeleous/The-Mint",
+      "pull_requests": [
+        1
+      ],
+      "status": "open_validation_blocked",
+      "branch": "enhancement/universal-mining-v1-20261203",
+      "canonical_paths": [
+        "src/mining/universal.py",
+        "src/geometry/riemannian.py",
+        "src/geometry/hash_grid.py",
+        "docs/CRYPTIC_PATHING_MINT_V1.md"
+      ],
+      "validation": "CRYPTIC CI, mining-engine tests and local trophy-mining workflow failed"
+    },
+    {
+      "repository": "Azazeleous/Defi-",
+      "pull_requests": [
+        2
+      ],
+      "status": "open_validation_required",
+      "branch": "enhancement/cryptic-digital-asset-discovery-v1-20261203",
+      "canonical_paths": [
+        "src/engine/mining/publicEvmDiscovery.ts",
+        "server.ts",
+        "src/components/UniversalMiningDiscoveryPanel.tsx",
+        "docs/CRYPTIC_PATHING_EVM_V1.md"
+      ],
+      "validation": "no workflow run returned; build and endpoint verification required"
+    }
+  ],
+  "promotion_policy": {
+    "default": "review_then_merge",
+    "require_ci_for_executable_changes": true,
+    "require_adam_gates": [
+      "observe",
+      "propose",
+      "validate",
+      "promote"
+    ],
+    "merge_without_proof": false,
+    "production_claim_without_receipt": false
+  },
+  "next_actions": [
+    "Repair browser CI and inspect actual logs before merging PR 33.",
+    "Resolve The Mint failures and rerun its independent CI.",
+    "Add and run TypeScript/Vite build validation for DeFi PR 2.",
+    "Connect the universal mining receipt sink to the Sentinel append-only writer through a tested adapter.",
+    "Activate factory workers only after ADAM and ledger integration tests pass."
+  ]
+}
