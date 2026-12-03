@@ -1,0 +1,35 @@
+name: NEXUS V104 Mesh Contract
+on:
+  pull_request:
+    paths:
+      - ".nexus/**"
+      - "contracts/**"
+      - "scripts/verify_mesh.py"
+      - ".github/workflows/nexus-v104-mesh-contract.yml"
+  push:
+    branches:
+      - "main"
+      - "nexus/v104-dependency-mesh"
+    paths:
+      - ".nexus/**"
+      - "contracts/**"
+      - "scripts/verify_mesh.py"
+      - ".github/workflows/nexus-v104-mesh-contract.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mesh-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project repository
+        uses: actions/checkout@v4
+      - name: Checkout authoritative NEXUS contract
+        uses: actions/checkout@v4
+        with:
+          repository: Azazeleous/CRYPTIC
+          ref: nexus/v104-dependency-mesh
+          path: .nexus-contract
+      - name: Verify NEXUS dependency contract
+        run: |
+          python .nexus-contract/scripts/verify_mesh.py .nexus/v104/mesh-manifest.json --contract .nexus-contract/contracts/nexus-mesh-v104.json
