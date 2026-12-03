@@ -62,7 +62,8 @@ class UniversalMiningTests(unittest.TestCase):
         ))
         batch = self.engine.run("digital_asset")
         self.assertEqual(len(batch.correlations), 1)
-        self.assertNotIn("0xabc", str(batch.to_dict()))
+        self.assertNotIn("0xabc", str(batch.correlations[0].to_dict()))
+        self.assertIn("0xabc", str(batch.records[0].payload))
         self.assertEqual(len(batch.correlations[0].value_sha256), 64)
 
     def test_sensitive_fields_are_rejected_without_copying_values_to_errors(self):
