@@ -14,6 +14,15 @@ from .gaia_fabric import (
     verify_lane_plan,
 )
 from .trophy_solver import mine_trophy_ladder, target_for_difficulty
+from .universal import (
+    DOMAINS as UNIVERSAL_MINING_DOMAINS,
+    DiscoveryBatch,
+    DiscoveryRecord,
+    MiningSource,
+    UniversalMiningEngine,
+    UniversalMiningError,
+    correlate_records,
+)
 from .unified_engine import (
     MiningEngineError, MiningReceipt, UnifiedMiningEngine,
     PROFILE_SHA256D_80, PROFILE_FOUR_LANE_SHA256, PROFILE_HCCGN_WORK,
@@ -56,6 +65,13 @@ __all__ = [
     "PROFILE_SHA256D_80",
     "PROFILE_FOUR_LANE_SHA256",
     "PROFILE_HCCGN_WORK",
+    "UNIVERSAL_MINING_DOMAINS",
+    "DiscoveryBatch",
+    "DiscoveryRecord",
+    "MiningSource",
+    "UniversalMiningEngine",
+    "UniversalMiningError",
+    "correlate_records",
     "SCHEDULE_SEQUENTIAL",
     "SCHEDULE_SYMPLECTIC",
     "DiscretePhasePoint",
