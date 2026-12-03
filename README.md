@@ -53,3 +53,8 @@ Production-gate adapters are available for signed GOD decisions, independent HTT
 ## Riemannian Field Model
 
 The additive geometry package in `src/geometry` provides a validated 3D positive-definite metric, finite-difference Christoffel symbols, fixed-step RK4 geodesics and exponential maps, the Gaussian-sine scalar field, the Laplace–Beltrami operator, and a deterministic multi-resolution spatial hash grid. See `docs/RIEMANNIAN_FIELD_MODEL_V1.md`. The browser runtime has a companion local visualization panel.
+
+
+## CRYPTIC portfolio integration
+
+The current cross-repository merge receipt and source/function pathing map are recorded in [docs/CRYPTIC_PORTFOLIO_MERGE_RECEIPT_20261203.md](docs/CRYPTIC_PORTFOLIO_MERGE_RECEIPT_20261203.md) and [portfolio/CRYPTIC_PORTFOLIO_STAGE_V1_1.json](portfolio/CRYPTIC_PORTFOLIO_STAGE_V1_1.json). The registry distinguishes merged contracts from open changes awaiting validation; it does not imply all adapters or workers are active.
