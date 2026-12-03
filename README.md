@@ -58,3 +58,8 @@ The additive geometry package in `src/geometry` provides a validated 3D positive
 ## CRYPTIC portfolio integration
 
 The current cross-repository merge receipt and source/function pathing map are recorded in [docs/CRYPTIC_PORTFOLIO_MERGE_RECEIPT_20261203.md](docs/CRYPTIC_PORTFOLIO_MERGE_RECEIPT_20261203.md) and [portfolio/CRYPTIC_PORTFOLIO_STAGE_V1_1.json](portfolio/CRYPTIC_PORTFOLIO_STAGE_V1_1.json). The registry distinguishes merged contracts from open changes awaiting validation; it does not imply all adapters or workers are active.
+
+
+## Portfolio status update
+
+See [CRYPTIC Portfolio Stage v1.2](portfolio/CRYPTIC_PORTFOLIO_STAGE_V1_2.json) and [validation follow-up](docs/CRYPTIC_VALIDATION_UPDATE_20261203.md) for merge SHAs, canonical paths, feature mappings, and the three branches still awaiting verified checks.
