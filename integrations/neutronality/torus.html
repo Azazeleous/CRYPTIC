@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neutronality ◈ Torus Mesh</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#02040b;color:#d8fbff;font:12px ui-monospace,monospace}
+canvas{position:fixed;inset:0;width:100%;height:100%}#ca{pointer-events:none}
+.panel{position:fixed;background:#050b18df;border:1px solid #14dff755;border-radius:12px;padding:12px;backdrop-filter:blur(12px);box-shadow:0 0 32px #00dfff17}
+#head{top:14px;left:14px}#controls{right:14px;top:14px;width:260px}#foot{left:14px;bottom:14px}
+h1{font-size:13px;margin:0 0 5px;letter-spacing:.12em}.cyan{color:#69f5ff}.green{color:#78ffad}
+button{background:#071729;color:#bafaff;border:1px solid #22dff977;border-radius:7px;padding:7px;margin:4px 2px;cursor:pointer}
+label{display:block;margin-top:8px;color:#9ebac8}input{width:100%}pre{white-space:pre-wrap;max-height:120px;overflow:auto;color:#a8c3ce}
+</style></head><body>
+<canvas id="gl"></canvas><canvas id="ca"></canvas>
+<div id="head" class="panel"><h1>◈ NEUTRONALITY / TORUS MESH</h1><div>CRYPTIC • ADAM • RAVEN/EYTE • V1</div></div>
+<div id="controls" class="panel"><div>REGIME <b id="reg" class="cyan">GENESIS</b></div><div>TICK <b id="tick">0</b> · FPS <b id="fps">0</b></div>
+<label>Curvature</label><input id="curv" type="range" min="-0.8" max="0.8" step=".01" value=".2">
+<label>Field scale</label><input id="scale" type="range" min=".5" max="2" step=".01" value="1">
+<button id="pause">Pause</button><button id="pulse">Emit mesh pulse</button><button id="verify">Verify ledger</button><button id="snapshot">Encrypted snapshot</button>
+<pre id="status">API: checking…</pre></div>
+<div id="foot" class="panel"><span class="green">LOCAL-FIRST</span> · 127.0.0.1:8787 · AES-256-GCM · SHA-256 ledger</div>
+<script>
+const $=id=>document.getElementById(id),canvas=$("gl"),gl=canvas.getContext("webgl2",{antialias:false});
+let token=sessionStorage.getItem("nexus_mesh_token")||prompt("Paste the one-time local API token printed by mesh_runtime.py");
+if(token)sessionStorage.setItem("nexus_mesh_token",token);
+const headers={"Content-Type":"application/json","Authorization":"Bearer "+(token||"")};
+const vs="#version 300 es\nin vec2 p;\nvoid main(){gl_Position=vec4(p,0.,1.);}";
+const fs="#version 300 es\nprecision highp float;\nout vec4 c;\nuniform vec2 R;uniform float T,K,S;\nfloat h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nfloat n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}\nfloat fb(vec2 p){float v=0.,a=.5;for(int i=0;i<7;i++){v+=a*n(p);p*=2.03;a*=.5;}return v;}\nfloat tor(vec3 p){float r=length(p.xz)-.62;return length(vec2(r,p.y))-.17;}\nfloat field(vec3 p){p/=1.+K*dot(p,p)*.12;return tor(p)+(fb(p.xz*3.+T*.025)-.5)*.035;}\nvoid main(){vec2 q=(gl_FragCoord.xy-.5*R)/R.y;vec3 ro=vec3(0,0,2.8),rd=normalize(vec3(q,-1.7));float z=0.,hit=0.,glow=0.;for(int i=0;i<120;i++){vec3 p=ro+rd*z;float d=field(p)*S;glow+=exp(-abs(d)*55.)*.012;if(abs(d)<.002){hit=1.;break;}z+=clamp(abs(d),.006,.08);if(z>5.)break;}float stars=pow(max(0.,1.-fb(q*4.)),8.)*.5;float grid=step(.985,fract(q.x*18.))*.16+step(.985,fract(q.y*18.))*.16;vec3 col=vec3(.003,.008,.026)+vec3(0,.18,.34)*stars+vec3(0,.8,1.)*glow+vec3(0,.22,.3)*grid;if(hit>.5)col+=vec3(.05,.65,1.)*(1.-z/5.)*1.5;col*=1.-smoothstep(.2,1.1,length(q));c=vec4(col,1.);}";
+if(!gl){$("status").textContent="WebGL2 unavailable";throw Error("WebGL2 unavailable")}
+function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
+const pr=gl.createProgram();gl.attachShader(pr,compile(gl.VERTEX_SHADER,vs));gl.attachShader(pr,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pr));gl.useProgram(pr);
+const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+const a=gl.getAttribLocation(pr,"p");gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+const U=n=>gl.getUniformLocation(pr,n),u={R:U("R"),T:U("T"),K:U("K"),S:U("S")};
+function resize(){canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;gl.viewport(0,0,canvas.width,canvas.height);$("ca").width=innerWidth;$("ca").height=innerHeight}
+addEventListener("resize",resize);resize();
+let paused=false,t=0,tick=0,last=performance.now(),frames=0;
+const N=64;let cells=new Uint8Array(N*N),next=new Uint8Array(N*N);for(let i=0;i<cells.length;i++)cells[i]=Math.random()>.82?1:0;
+function caStep(){for(let y=0;y<N;y++)for(let x=0;x<N;x++){let sum=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(dx||dy)sum+=cells[((y+dy+N)%N)*N+(x+dx+N)%N];let i=y*N+x;next[i]=cells[i]?(sum===2||sum===3?1:0):(sum===3?1:0)}[cells,next]=[next,cells]}
+function drawCA(){const c=$("ca"),ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);const w=c.width/N,h=c.height/N;ctx.fillStyle="rgba(0,220,255,.17)";for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(cells[y*N+x])ctx.fillRect(x*w,y*h,Math.max(1,w*.7),Math.max(1,h*.7))}
+function frame(now){const dt=Math.min(.08,(now-last)/1000);last=now;frames++;if(!paused){t+=dt;tick++;if(tick%4===0)caStep()}if(now-(frame.fpsAt||now)>1000){$("fps").textContent=frames;frames=0;frame.fpsAt=now}gl.uniform2f(u.R,canvas.width,canvas.height);gl.uniform1f(u.T,t);gl.uniform1f(u.K,+$("curv").value);gl.uniform1f(u.S,+$("scale").value);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);if(tick%4===0)drawCA();$("tick").textContent=tick;$("reg").textContent=["GENESIS","EXPANSION","RESONANCE","FOLD","TURBULENCE","CONVERGENCE"][Math.floor((t%60)/10)];requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+async function api(path,body){const r=await fetch(path,{method:body?"POST":"GET",headers,body:body?JSON.stringify(body):undefined});const j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j}
+async function action(fn){try{$("status").textContent=JSON.stringify(await fn(),null,2)}catch(e){$("status").textContent="ERROR: "+e.message}}
+$("pause").onclick=()=>{paused=!paused;$("pause").textContent=paused?"Resume":"Pause"};
+$("pulse").onclick=()=>action(()=>api("/api/events",{event_type:"mesh.heartbeat",sender:"torus-ui",payload:{tick,regime:$("reg").textContent,curvature:+$("curv").value,field_scale:+$("scale").value}}));
+$("verify").onclick=()=>action(()=>api("/api/verify"));
+$("snapshot").onclick=()=>action(()=>api("/api/snapshot",{}));
+new BroadcastChannel("NEUTRONALITY_MESH_V1").postMessage({kind:"ui-ready",at:Date.now()});
+</script></body></html>
