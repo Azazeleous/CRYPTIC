@@ -1,0 +1,33 @@
+{
+  "schema": "cryptic.riemannian-field-model.v1",
+  "project_title": "CRYPTIC",
+  "dimension": 3,
+  "metric_signature": "positive_definite_riemannian",
+  "metric_validation": "sylvester_criterion",
+  "geodesic_integrator": "fixed_step_rk4",
+  "default_geodesic_steps": 128,
+  "max_geodesic_steps": 10000,
+  "scalar_field": "a*exp(-(x*x+y*y))*sin(z*t)",
+  "field_operator": "laplace_beltrami",
+  "field_equation": "Delta_g(phi)-V'(phi)=J",
+  "hash_grid": {
+    "algorithm": "blake2b-128",
+    "deterministic": true,
+    "default_resolutions": [
+      4,
+      8,
+      16,
+      32
+    ],
+    "default_seed": 73,
+    "neural_feature_training": false
+  },
+  "not_implemented": [
+    "general_log_map",
+    "curvature_tensor",
+    "parallel_transport",
+    "lorentzian_wave_operator",
+    "trained_nerf",
+    "instant_ngp"
+  ]
+}
