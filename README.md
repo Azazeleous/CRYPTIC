@@ -48,3 +48,8 @@ Never commit API tokens, private keys, seed phrases, passwords, device credentia
 
 
 Production-gate adapters are available for signed GOD decisions, independent HTTPS sequence anchoring, separate GAIA-JUSTICE policy/evidence providers, and mTLS remote Ed25519 signing. These are deployable integration clients; no live authority or production service is implied. See docs/PRODUCTION_GATES_RUNBOOK.md for the five external activation gates and required evidence. The public [machackabook/G.O.D. integration contract](https://github.com/machackabook/G.O.D./blob/main/docs/CRYPTIC-PRODUCTION-GATE-INTEGRATION.md) documents the browser-capability boundary; that repository is not the authoritative GOD policy service and does not grant `gcf.consensus.propose`.
+
+
+## Riemannian Field Model
+
+The additive geometry package in `src/geometry` provides a validated 3D positive-definite metric, finite-difference Christoffel symbols, fixed-step RK4 geodesics and exponential maps, the Gaussian-sine scalar field, the Laplace–Beltrami operator, and a deterministic multi-resolution spatial hash grid. See `docs/RIEMANNIAN_FIELD_MODEL_V1.md`. The browser runtime has a companion local visualization panel.
