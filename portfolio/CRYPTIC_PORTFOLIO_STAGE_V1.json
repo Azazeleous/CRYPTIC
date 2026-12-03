@@ -1,0 +1,150 @@
+{
+  "schema": "cryptic.portfolio-stage.v1",
+  "title": "CRYPTIC",
+  "version": "1.0.0",
+  "stage": "universal_mining_and_riemannian_field_model",
+  "rollout_status": "first_wave_review_branches",
+  "inventory_status": "partial_first_party_repositories_in_progress",
+  "preservation": {
+    "delete_existing_files": false,
+    "delete_existing_branches": false,
+    "rewrite_history": false,
+    "overwrite_existing_artifacts": false,
+    "preserve_duplicate_observations": true,
+    "preserve_divergent_branches": true
+  },
+  "promotion_policy": {
+    "default": "draft_review",
+    "require_ci": true,
+    "require_adam_gates": [
+      "observe",
+      "propose",
+      "validate",
+      "promote"
+    ],
+    "merge_without_proof": false,
+    "production_claim_without_receipt": false
+  },
+  "repositories": [
+    {
+      "repository": "Azazeleous/CRYPTIC",
+      "pull_requests": [
+        54,
+        55
+      ],
+      "capabilities": [
+        "universal_mining_engine",
+        "riemannian_field_model",
+        "deterministic_hash_grid"
+      ],
+      "status": "draft_review",
+      "validation": "PR54 test correction committed; latest run pending confirmation. PR55 full CI and production gate passed at last check; mining-engine suite pending."
+    },
+    {
+      "repository": "machackabook/Cryptic",
+      "pull_requests": [
+        33
+      ],
+      "capabilities": [
+        "universal_mining_dashboard",
+        "riemannian_field_lab",
+        "local_extension_loader"
+      ],
+      "status": "draft_review",
+      "validation": "Actions startup failures reported; job logs unavailable; not verified."
+    },
+    {
+      "repository": "machackabook/Project-NexusCryptic",
+      "pull_requests": [
+        11
+      ],
+      "capabilities": [
+        "adam_mining_admission",
+        "branch_preservation",
+        "braille_companion"
+      ],
+      "status": "draft_review",
+      "validation": "Review branch; independent CI not confirmed."
+    },
+    {
+      "repository": "machackabook/NEXUS-SENTINEL-LEDGER",
+      "pull_requests": [
+        3
+      ],
+      "capabilities": [
+        "universal_mining_receipt_schema",
+        "provenance_contract"
+      ],
+      "status": "draft_review",
+      "validation": "Schema contract added; verifier activation not claimed."
+    },
+    {
+      "repository": "machackabook/Gaia-The-Nexus-Generation",
+      "pull_requests": [
+        10
+      ],
+      "capabilities": [
+        "bounded_factory_jobs",
+        "resource_governance",
+        "discovery_delivery"
+      ],
+      "status": "draft_review",
+      "validation": "Factory integration contract added; workers not claimed live."
+    },
+    {
+      "repository": "Azazeleous/The-Mint",
+      "pull_requests": [
+        1
+      ],
+      "capabilities": [
+        "universal_mining_engine_port",
+        "riemannian_field_model_port"
+      ],
+      "status": "draft_review",
+      "validation": "Implementation port added; CI not confirmed."
+    },
+    {
+      "repository": "Azazeleous/OMNI-KERNEL-The-Oracle-Singularity",
+      "pull_requests": [
+        11
+      ],
+      "capabilities": [
+        "mathematical_source_catalog",
+        "cross_repository_reference"
+      ],
+      "status": "draft_review",
+      "validation": "Source catalog only; no duplicate runtime implementation."
+    },
+    {
+      "repository": "Azazeleous/The-Golden-Atlas-Forge",
+      "pull_requests": [
+        3
+      ],
+      "capabilities": [
+        "six_domain_discovery_atlas",
+        "provenance_index"
+      ],
+      "status": "draft_review",
+      "validation": "Atlas schema only; no fabricated records."
+    },
+    {
+      "repository": "Azazeleous/Defi-",
+      "pull_requests": [
+        2
+      ],
+      "capabilities": [
+        "read_only_evm_asset_discovery",
+        "audited_observation_receipt"
+      ],
+      "status": "draft_review",
+      "validation": "Server and UI implementation added; inactive until CRYPTIC_EVM_RPC_URL is configured and build is verified."
+    }
+  ],
+  "next_stage": [
+    "Complete first-party repository inventory and distinguish project repos from forks and templates.",
+    "Resolve CI startup failures and verify all review branches.",
+    "Connect the Sentinel receipt writer to the canonical discovery record.",
+    "Register and verify source adapters per domain.",
+    "Promote only after ADAM proof gates."
+  ]
+}
