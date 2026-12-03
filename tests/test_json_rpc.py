@@ -371,6 +371,7 @@ class JsonRpcProtocolTests(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("CRYPTIC_EVM_RPC_URL"), "set CRYPTIC_EVM_RPC_URL for live EVM RPC verification")
 class LiveEvmRpcTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("CRYPTIC_EVM_RPC_ARCHIVAL") == "1", "set CRYPTIC_EVM_RPC_ARCHIVAL=1 only for an endpoint exposing genesis history")
     def test_live_chain_identity_and_head(self):
         adapter = EvmReadOnlyAdapter(os.environ["CRYPTIC_EVM_RPC_URL"])
         observation = adapter.observe()
