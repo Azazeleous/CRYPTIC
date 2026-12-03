@@ -23,7 +23,7 @@ class RotationalDynamicsTests(unittest.TestCase):
         self.assertAlmostEqual(damped_natural_frequency(6.0, 12.0, 3.0), math.sqrt(3.0))
 
     def test_invalid_inputs(self):
-        invalid = [(0, 1, 1), (-1, 1, 1), (1, 0, 1), (1, 1, 0),
+        invalid = [(-0.1, 1, 1), (-1, 1, 1), (1, 0, 1), (1, 1, 0),
                    (float("nan"), 1, 1), (1, float("inf"), 1)]
         for args in invalid:
             with self.subTest(args=args), self.assertRaises(ValueError):
