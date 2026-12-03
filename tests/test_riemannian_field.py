@@ -94,5 +94,23 @@ class MultiResolutionHashGridTests(unittest.TestCase):
             multi_resolution_hash((0, 0, 0), (4, 4))
 
 
+    def test_nonconstant_conformal_metric_has_connection_and_bent_geodesic(self):
+        curvature = 0.45
+        def metric(point):
+            scale = math.exp(2.0 * curvature * math.exp(-sum(value * value for value in point)))
+            return ((scale, 0.0, 0.0), (0.0, scale, 0.0), (0.0, 0.0, scale))
+        gamma = christoffel_symbols(metric, (0.3, 0.2, 0.0))
+        self.assertTrue(any(abs(gamma[k][i][j]) > 1e-5 for k in range(3) for i in range(3) for j in range(3)))
+        endpoint = exp_map(metric, (0.3, 0.2, 0.0), (0.0, 0.8, 0.1), steps=256)
+        self.assertTrue(all(math.isfinite(value) for value in endpoint))
+        self.assertGreater(sum((endpoint[i] - ((0.3, 0.2, 0.0)[i] + (0.0, 0.8, 0.1)[i])) ** 2 for i in range(3)), 1e-8)
+
+    def test_laplace_beltrami_constant_diagonal_metric(self):
+        field = lambda p: p[0] ** 2 + p[1] ** 2 + p[2] ** 2
+        metric = constant_diagonal_metric(2, 4, 8)
+        value = laplace_beltrami(metric, field, (0.2, -0.3, 0.4), step=1e-3)
+        self.assertAlmostEqual(value, 1.75, places=4)
+
+
 if __name__ == "__main__":
     unittest.main()
