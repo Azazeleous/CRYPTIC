@@ -40,7 +40,7 @@ jobs:
               core.notice("NEXUS_MESH_TOKEN is not configured. No cross-repository dispatch was attempted; local CI remains independent.");
               await core.summary
                 .addHeading("NEXUS Mesh")
-                .addBulletList(["Local workflow completed", "Cross-repository dispatch: skipped (token not configured)", "No target was modified"])
+                .addList(["Local workflow completed", "Cross-repository dispatch: skipped (token not configured)", "No target was modified"])
                 .write();
               return;
             }
