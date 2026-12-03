@@ -71,3 +71,6 @@ python -m unittest discover -s tests -v
 ## Status
 
 The module supplies a bounded orchestration API and deterministic unit tests. It does not claim that all six adapter families have been connected to live data sources. Each adapter must be added and independently tested in its owning repository before it can be called operational.
+
+
+Observation payloads retain normalized source evidence, including public identifiers when supplied by the source. Correlation records themselves expose only the digest of a matched value; they do not replace or erase the source payload.
