@@ -1,0 +1,167 @@
+{
+  "schema": "cryptic.integration-catalog.v1",
+  "status": "DISCOVERED_NOT_YET_INTEGRATED",
+  "canonical_repository": "Azazeleous/CRYPTIC",
+  "integration_branch": "integration/chat-convergence-v1",
+  "policy": {
+    "preserve_sources": true,
+    "no_destructive_merges": true,
+    "all_changes_branch_first": true,
+    "public_pages_read_only": true,
+    "model_is_not_authority": true,
+    "oracle_is_not_crypto": true,
+    "admission_requires_tests": true
+  },
+  "components": [
+    {
+      "repo": "machackabook/NEXUS",
+      "role": "golden-atlas-forge-seed, workflows, proof-html, scout",
+      "evidence": "DISCOVERED",
+      "note": "16-file repo; includes hourly forge workflow and Python forge package"
+    },
+    {
+      "repo": "machackabook/Nexus_Core",
+      "role": "gateway, device factories, Gemini/Colab bridge, Drive federation",
+      "evidence": "DISCOVERED",
+      "note": "35-file repo; contains __pycache__ artifact to exclude from ingestion"
+    },
+    {
+      "repo": "machackabook/The-Nexus-Generation",
+      "role": "minimal public identity shell",
+      "evidence": "DISCOVERED",
+      "note": "2 files"
+    },
+    {
+      "repo": "machackabook/Gaia-The-Nexus-Generation",
+      "role": "public factory roadmap, Cryptic pathing/rotational dynamics, public site registry",
+      "evidence": "DISCOVERED",
+      "note": "23 files"
+    },
+    {
+      "repo": "machackabook/The-NexusGemini-V1",
+      "role": "Gemini GitHub Actions workflows and model automation",
+      "evidence": "DISCOVERED",
+      "note": "40 files; workflow security review required"
+    },
+    {
+      "repo": "machackabook/Project-NexusCryptic",
+      "role": "ADAM core, recovery anchors, memory and universal mining integration",
+      "evidence": "DISCOVERED",
+      "note": "13,396 files; huge mixed corpus with installers, aliases, binaries; bounded ingestion required"
+    },
+    {
+      "repo": "machackabook/GAIASiris",
+      "role": "black-box/evolutionary optimization algorithms",
+      "evidence": "DISCOVERED",
+      "note": "119 files; useful optimization candidate, upstream attribution/license review required"
+    },
+    {
+      "repo": "machackabook/NEXUS-SENTINEL-LEDGER",
+      "role": "append-only claims, remedy engine, policy gate, repo mesh manifest",
+      "evidence": "DISCOVERED",
+      "note": "40 files; preserve ledger and secrets boundary"
+    },
+    {
+      "repo": "machackabook/machackabook-nexus",
+      "role": "polymorphic Nexus HTML shell",
+      "evidence": "DISCOVERED",
+      "note": "2 files; inspect before runtime integration"
+    },
+    {
+      "repo": "machackabook/uniomni-singularity",
+      "role": "singularity integration foundation",
+      "evidence": "DISCOVERED",
+      "note": "2 files"
+    },
+    {
+      "repo": "machackabook/nexus-repo-sync",
+      "role": "bidirectional mesh, cascade/evolution workflows, sync registry",
+      "evidence": "DISCOVERED",
+      "note": "70 files; review automation overlap and loop controls"
+    },
+    {
+      "repo": "Azazeleous/OMNI-KERNEL-The-Oracle-Singularity",
+      "role": "Oracle mathematical core, phase/rotation docs, catalog, imported artifact archive",
+      "evidence": "DISCOVERED",
+      "note": "112 files"
+    },
+    {
+      "repo": "Azazeleous/CRYPTIC",
+      "role": "canonical Cryptic runtime, Riemannian geometry, mining, device, PQ, Cloudflare sequence anchor",
+      "evidence": "DISCOVERED",
+      "note": "386 files; current integration root"
+    },
+    {
+      "repo": "Azazeleous/The-Golden-Atlas-Forge",
+      "role": "polyglot artifact parser, forge orchestration, evidence receipts, cross-repo reports",
+      "evidence": "DISCOVERED",
+      "note": "79 files; includes reports and source artifacts"
+    },
+    {
+      "repo": "NexusCryptic/demo-repository",
+      "role": "small public/demo web shell",
+      "evidence": "DISCOVERED",
+      "note": "5 files"
+    },
+    {
+      "repo": "NexusCryptic/NEXUS_CORE",
+      "role": "Nexus core shell lineage",
+      "evidence": "DISCOVERED",
+      "note": "10 files; overlaps CrypticNEXUS"
+    },
+    {
+      "repo": "NexusCryptic/CrypticNEXUS",
+      "role": "Nexus core shell lineage",
+      "evidence": "DISCOVERED",
+      "note": "10 files; compare before consolidating"
+    },
+    {
+      "repo": "NexusCryptic/NEXUS_Proto",
+      "role": "protocol prototype shell",
+      "evidence": "DISCOVERED",
+      "note": "9 files"
+    },
+    {
+      "repo": "NexusCryptic/NEX",
+      "role": "minimal Nexus shell lineage",
+      "evidence": "DISCOVERED",
+      "note": "9 files"
+    },
+    {
+      "repo": "NexusCryptic/Gaia-The-Nexus-Generation",
+      "role": "private agent roster, role instructions, task queue, cycle plans",
+      "evidence": "DISCOVERED",
+      "note": "78 files; private governance source; keep private"
+    },
+    {
+      "repo": "NexusCryptic/NEXUS_Protocol",
+      "role": "mesh receive protocol",
+      "evidence": "DISCOVERED",
+      "note": "4 files"
+    },
+    {
+      "repo": "NexusCryptic/NEXUS",
+      "role": "living-system runtime history and V2 runtime fabric",
+      "evidence": "DISCOVERED",
+      "note": "11 files"
+    },
+    {
+      "repo": "NexusCryptic/Welcome-Sentience",
+      "role": "public pages, editorial pipeline, mesh manifest, research ledger",
+      "evidence": "DISCOVERED",
+      "note": "17 files"
+    },
+    {
+      "repo": "NexusCryptic/TOPSecret",
+      "role": "private placeholder repository",
+      "evidence": "DISCOVERED",
+      "note": "4 files; no content ingestion until classification"
+    },
+    {
+      "repo": "NexusCryptic/The-Ledger",
+      "role": "append-only ledger, gateway and extensive recovery corpus",
+      "evidence": "DISCOVERED",
+      "note": "13,365 files; mixed binaries/aliases; bounded ingest and secret scan required"
+    }
+  ]
+}
