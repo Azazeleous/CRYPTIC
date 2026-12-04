@@ -135,7 +135,8 @@ export class GaiaRelay {
   async webSocketMessage(socket, message) {
     let frame;
     try {
-      frame = JSON.parse(typeof message === "string" ? message : await message.text());
+      const raw = typeof message === "string" ? message : new TextDecoder().decode(message);
+      frame = JSON.parse(raw);
     } catch {
       return;
     }
