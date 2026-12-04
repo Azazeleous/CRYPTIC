@@ -102,3 +102,24 @@ Review license, maintenance, provenance, dependencies, advisories, API stability
 
 ## Non-goals
 No promise of universal password rotation, global passkey revocation, silent remote passkey creation, guaranteed BLE distance or immunity from malware.
+
+
+## Additional implementation tracks from the initial roadmap
+
+These are delivery surfaces, not claims of existing runtime capability:
+
+- SS-Block multi-platform bootstrap: guarded setup for Termux, Windows and Chromebook, with platform detection and no destructive defaults.
+- Nexus credential lifecycle daemon: event-driven orchestration with explicit policy, dry-run planning, approval gates and provider adapter contracts.
+- Hardware key enrollment UI: operator-guided FIDO2/NFC registration, device inventory, replacement and recovery drills.
+- Secure storage bridge: platform-specific keystore adapters with capability detection and no plaintext export to logs or repository files.
+- Rotate Everything command: a plan-first command that enumerates supported providers and presents a reviewable transaction plan; it must not imply universal support or execute destructive operations without approval.
+
+## Five additional recommended builds
+
+6. **Provider Compatibility & Revocation Matrix** — continuously test documented provider capabilities, scopes, rate limits, passkey/session revocation semantics and recovery limitations; publish a machine-readable compatibility report.
+7. **Passkey Conformance Lab** — isolated WebAuthn test relying parties, browser/device matrix, enrollment/re-authentication/revocation tests and regression evidence; never use production credentials.
+8. **BLE Presence Guardian Test Harness** — threat-model and test proximity spoofing, relay, replay, address randomization and signal instability. BLE remains a non-authoritative risk signal unless a separately reviewed cryptographic protocol is proven.
+9. **Identity Supply-Chain Attestation** — SBOM, dependency pinning, signed build provenance, release verification and secret scanning for identity components and their workflows.
+10. **Identity Operations Observatory** — privacy-preserving dashboard for device enrollment state, provider adapter health, rotation transaction stages, recovery readiness, failed revocations and signed evidence receipts.
+
+Recommended sequence: compatibility matrix -> conformance lab -> control plane pilot -> enrollment station -> recovery vault -> supply-chain attestation -> observatory. Keep BLE testing isolated and non-authoritative until its threat model passes review.
