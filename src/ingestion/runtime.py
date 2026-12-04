@@ -291,9 +291,10 @@ class BoundedIngestionRuntime:
             raise
         return adapters
 
-    def run(self, journal_path: str | Path, source_ids: Sequence[str], *,
+    def run(self, journal_path: str | Path | None, source_ids: Sequence[str], *,
             page_size: int = 1,
-            filters_by_source: Mapping[str, Mapping[str, object]] | None = None) -> dict[str, object]:
+            filters_by_source: Mapping[str, Mapping[str, object]] | None = None,
+            ccpp_gateway: object | None = None) -> dict[str, object]:
         if self._closed:
             raise IngestionRuntimeError("runtime is closed")
         if self._poisoned:
@@ -304,6 +305,11 @@ class BoundedIngestionRuntime:
             run_started = time.monotonic()
             if isinstance(page_size, bool) or not isinstance(page_size, int) or not 1 <= page_size <= self.policy.max_page_size:
                 raise IngestionRuntimeError("page_size exceeds policy bounds")
+            # Enforce the encrypted-only storage boundary before resolving or
+            # starting any source adapter. A forbidden plaintext destination
+            # must fail without touching external source state.
+            if ccpp_gateway is not None and journal_path is not None:
+                raise IngestionRuntimeError("plaintext_journal_forbidden_in_ccpp_mode")
             adapters = self._resolve(source_ids)
             filters_by_source = filters_by_source or {}
             if not isinstance(filters_by_source, Mapping):
@@ -316,9 +322,22 @@ class BoundedIngestionRuntime:
             for source_filters in filters_by_source.values():
                 if any(not isinstance(key, str) or _FORBIDDEN_FILTER_KEY.search(key) for key in source_filters):
                     raise IngestionRuntimeError("filters must not contain credential fields")
-            before = audit_journal(journal_path)
-            if not before["valid"]:
-                raise IngestionRuntimeError("refusing to ingest into an invalid journal")
+            if ccpp_gateway is None:
+                if journal_path is None:
+                    raise IngestionRuntimeError("journal_path_required_without_ccpp_gateway")
+                before = audit_journal(journal_path)
+                if not before["valid"]:
+                    raise IngestionRuntimeError("refusing to ingest into an invalid journal")
+            else:
+                if journal_path is not None:
+                    raise IngestionRuntimeError("plaintext_journal_forbidden_in_ccpp_mode")
+                if not callable(getattr(ccpp_gateway, "audit", None)) or not callable(
+                    getattr(ccpp_gateway, "seal_page", None)
+                ):
+                    raise IngestionRuntimeError("invalid_ccpp_gateway_contract")
+                before = ccpp_gateway.audit()
+                if not isinstance(before, Mapping) or before.get("valid") is not True:
+                    raise IngestionRuntimeError("refusing CCPP ingestion with invalid vault or ledger")
 
             collection_started = time.monotonic()
             deadline = collection_started + self.policy.max_duration_seconds
@@ -394,15 +413,32 @@ class BoundedIngestionRuntime:
                     if time.monotonic() >= deadline:
                         timed_out = True
                         break
-                    position = append_page(journal_path, descriptor, page)
-                    appended.append({
-                        "source_id": source_id, "page_index": page_index,
-                        "sequence": position["sequence"],
-                        "observation_id": position["observation_id"],
-                        "record_digest": position["record_digest"],
-                    })
-            after = audit_journal(journal_path)
-            replay = replay_journal(journal_path) if after["valid"] else None
+                    if ccpp_gateway is not None:
+                        position = ccpp_gateway.seal_page(descriptor, page)
+                        appended.append({
+                            "source_id": source_id, "page_index": page_index,
+                            "sequence": position["sequence"],
+                            "object_id": position["object_id"],
+                            "object_sha256": position["object_sha256"],
+                            "record_hash": position["record_hash"],
+                            "persistence_status": position["persistence_status"],
+                        })
+                    else:
+                        position = append_page(journal_path, descriptor, page)
+                        appended.append({
+                            "source_id": source_id, "page_index": page_index,
+                            "sequence": position["sequence"],
+                            "observation_id": position["observation_id"],
+                            "record_digest": position["record_digest"],
+                        })
+            if ccpp_gateway is not None:
+                after = ccpp_gateway.audit()
+                replay = None
+                if not isinstance(after, Mapping) or after.get("valid") is not True:
+                    raise IngestionRuntimeError("CCPP vault or receipt ledger failed final audit")
+            else:
+                after = audit_journal(journal_path)
+                replay = replay_journal(journal_path) if after["valid"] else None
             finalization_finished = time.monotonic()
             source_reports = []
             for adapter in adapters:
@@ -433,7 +469,10 @@ class BoundedIngestionRuntime:
                 "collection_elapsed_ms": max(0, int((collection_finished - collection_started) * 1000)),
                 "finalization_elapsed_ms": max(0, int((finalization_finished - finalization_started) * 1000)),
                 "total_elapsed_ms": max(0, int((finalization_finished - run_started) * 1000)),
-                "sources": source_reports, "appended": appended, "journal": after,
+                "sources": source_reports, "appended": appended,
+                "storage_mode": "ccpp_encrypted_only" if ccpp_gateway is not None else "legacy_raw_observation_journal",
+                "journal": after if ccpp_gateway is None else None,
+                "ccpp_vault": after if ccpp_gateway is not None else None,
                 "replay_digest": replay["replay_digest"] if replay else None,
                 "replay_valid": replay["valid"] if replay else False,
                 "replay_quality_ok": replay["quality_ok"] if replay else False,
