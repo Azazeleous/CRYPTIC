@@ -1,0 +1,98 @@
+# CRYPTIC — GAIA City Citizen Identity Contract v1
+
+**State:** PROPOSED / documentation-only  
+**Authority:** CRYPTIC Identity Fabric and current Phase X GOD / APEX / ADAM policy  
+**Subject:** software-agent identities created by Golden Atlas Forge
+
+## 1. Scope and identity semantics
+
+A City Citizen is a software-agent record, not a human identity and not evidence of consciousness. The canonical subject identifier is an opaque random ID such as citizen-<128-bit-random-token>. It is not derived from a username, email, device serial, IP address, biometric, or other personal identifier.
+
+The citizen record may reference:
+- blueprint ID and SHA-256 digest;
+- role, district, capabilities, and policy version;
+- lifecycle and evidence state;
+- an opaque enclave reference;
+- an optional signer key ID and attestation receipt reference, only after an existing authorized identity process has established them.
+
+It must not contain passwords, passkeys, session tokens, recovery codes, private memory, raw prompts containing secrets, or hardware secrets.
+
+## 2. Phase X non-destructive boundary
+
+This contract does not authorize credential creation, password rotation, session revocation, passkey deletion, authenticator enrollment, recovery-factor mutation, device de-registration, or provider write calls.
+
+The current CRYPTIC Phase X policy remains controlling. No city lifecycle event may bypass GOD → APEX VALIDATOR → ADAM Observe → Propose → Validate → Promote. Human approval remains mandatory for promotion.
+
+A lifecycle label such as RETIRED or SUSPENDED is an application-level state only. It must not be interpreted as an instruction to revoke live identity-provider credentials.
+
+## 3. Identity binding
+
+A citizen begins in PROPOSED state with no signer identity and no device trust assertion. If a signing identity is later required, it must be bound through an already approved CRYPTIC identity authority and its normal enrollment ceremony. The City Forge must not generate or export private keys.
+
+Recommended record fields:
+- subject_id
+- subject_type = SOFTWARE_AGENT
+- blueprint_id
+- blueprint_digest
+- lifecycle_state
+- evidence_state
+- policy_version
+- signer_key_id (nullable)
+- attestation_ref (nullable)
+- enclave_ref (opaque, nullable)
+- created_at
+
+An absent signer or attestation is UNKNOWN / NOT_BOUND, never VERIFIED.
+
+## 4. Device trust and proximity
+
+TPM, StrongBox, Secure Enclave, Verified Boot, or remote attestation evidence may be referenced only after the platform has actually produced and independently verified it. Do not infer hardware protection from an OS name or device model.
+
+BLE and NFC proximity may be contextual signals only. BLE presence is not authentication, does not establish identity, and must not trigger credential issuance or revocation. The city visualization has no authority to enroll or control devices.
+
+## 5. Enclave binding
+
+Each citizen receives an independent opaque storage reference. Platform-specific encrypted storage is provisioned outside the public website:
+
+- macOS: encrypted APFS sparsebundle.
+- Debian/Crostini: gocryptfs or an approved encrypted volume.
+- Android: app-private storage and Android Keystore/StrongBox only when supported.
+- Windows: approved user-scoped encryption with capability detection.
+
+The public identity record may store an opaque enclave reference, backend type, schema version, ciphertext digest, and lifecycle state. It must not publish mount paths, passphrases, recovery material, plaintext files, or memory contents.
+
+ENCLAVE_VERIFIED requires a tested mount/unmount cycle, access-control review, backup and restore test, and independent evidence receipt. File existence alone is not verification.
+
+## 6. Signed event envelope
+
+Proposed event envelope: cryptic.city.citizen-event.v1
+
+Required fields:
+- event_id, sequence, occurred_at, event_type;
+- subject_id, actor_ref, policy_version;
+- payload_digest, previous_event_digest;
+- signer_key_id, signature_algorithm, signature;
+- evidence_state, approval_ref, source_commit.
+
+Payloads are redacted metadata only. A hash without a trusted signature and independently known anchor is not an attestation. Browser-generated hashes remain LOCAL_UNANCHORED and must never be upgraded to VERIFIED.
+
+## 7. Lifecycle and gates
+
+BLUEPRINT → FORGED → IDENTITY_PENDING → IDENTITY_BOUND → ENCLAVE_PENDING → ENCLAVE_VERIFIED → ACTIVE → REVIEW / RETIRED.
+
+- PROPOSED: generated from a reviewed blueprint; no execution implied.
+- IDENTITY_BOUND: existing authorized identity authority has confirmed the subject binding.
+- ENCLAVE_VERIFIED: encrypted storage and recovery tests have passed with evidence.
+- ACTIVE: only after explicit human approval and ADAM promotion.
+- RETIRED: logical application state; no implicit provider credential mutation.
+
+## 8. Acceptance criteria
+
+1. Opaque identifiers contain no personal or device-derived data.
+2. No private key or credential is generated by the City Forge.
+3. No automatic provider write, enrollment, revocation, or rotation is introduced.
+4. Public projections exclude memory and secrets.
+5. Attestation claims cite verifiable evidence and trusted signer identity.
+6. Every promotion is reversible, reviewed, and recorded through the existing CRYPTIC / ADAM evidence path.
+
+This document defines an integration contract only. It does not claim that citizen identity binding, enclave attestation, or live city-to-CRYPTIC transport is implemented.
