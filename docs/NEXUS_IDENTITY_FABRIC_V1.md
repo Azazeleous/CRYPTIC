@@ -123,3 +123,71 @@ These are delivery surfaces, not claims of existing runtime capability:
 10. **Identity Operations Observatory** — privacy-preserving dashboard for device enrollment state, provider adapter health, rotation transaction stages, recovery readiness, failed revocations and signed evidence receipts.
 
 Recommended sequence: compatibility matrix -> conformance lab -> control plane pilot -> enrollment station -> recovery vault -> supply-chain attestation -> observatory. Keep BLE testing isolated and non-authoritative until its threat model passes review.
+
+
+# PHASE X — GOD / APEX / ADAM GOVERNED ENHANCEMENT MODE
+
+**Policy precedence:** This addendum governs Phase X and supersedes any earlier lifecycle language in this document that could be interpreted as permission to rotate, revoke, delete, disable, replace, invalidate or otherwise mutate credentials, sessions, authenticators or recovery methods.
+
+## X.0 Absolute operating boundary
+Phase X is enhancement-only. It may inspect, document, validate, test in isolated synthetic environments, improve security controls, add observability, harden build pipelines and prepare proposals. It MUST NOT change live identity-provider state.
+
+Explicitly prohibited in Phase X:
+- Password or secret rotation, reset or replacement.
+- Session, token, passkey, authenticator, hardware-key or recovery-factor revocation/deletion/disablement.
+- Account lockout, forced sign-out, recovery-channel changes or device de-registration.
+- Automatic enrollment or issuance of credentials.
+- Any destructive remediation, cleanup, quarantine action against live identity state, or provider write call.
+
+No exception is implied by a CLI flag, webhook, risk score, BLE signal, device event, GitHub workflow, operator convenience or previous approval. No revocation operation is in scope. Existing credentials and recovery paths remain untouched.
+
+## X.1 Constitutional governance chain
+GOD is the governing authority over identity, justice, computation, consensus, value, security, governance and accountability. Its live policy is private and authoritative; this repository records policy interfaces and references, not private policy contents or secrets.
+
+Every proposed Phase X enhancement follows:
+
+GOD active policy and authority
+-> APEX VALIDATOR independent validation
+-> ADAM Observe -> Propose -> Validate -> Promote
+-> GCF finality
+-> HCCGN proof
+-> justice check
+-> EVE independent verification / dissent
+-> append-only Ledger evidence.
+
+ADAM may commit only when all required predicates are independently established: GOD authority AND APEX approval AND GCF finality AND HCCGN proof AND justice. Any missing, stale, ambiguous, unauthenticated or failed predicate blocks promotion. APEX may reject invalidity; it cannot manufacture authority, evidence, finality or validity. EVE preserves independent verification and dissent; it does not silently waive a failed gate.
+
+## X.2 ADAM state machine and permissions
+- OBSERVE: read-only inventory, source inspection, telemetry review and capability detection.
+- PROPOSE: generate a versioned proposal with scope, threat model, expected benefit, dependencies, risk, tests, rollback/disable plan and evidence requirements.
+- VALIDATE: APEX verifies policy authority and activation, proposer legitimacy, source/provenance, hashes, signatures, capabilities, security, justice, reproducibility and evidence completeness. GCF/HCCGN requirements are checked by their designated authorities.
+- PROMOTE: documentation or non-destructive enhancement may be promoted only after every mandatory gate passes and ADAM records the authorized commitment.
+
+Planning permission is not execution permission. Phase X promotion permission is limited to non-destructive artifacts and controls. It never grants live credential-mutation permission.
+
+## X.3 GOD policy integrity and amendments
+Use the active GOD policy identifier, version, signature/key reference, activation boundary and digest as verification metadata. Do not copy private GOD policy, keys, tokens or protected material into GitHub. Reject expired, inactive, untrusted or predecessor-mismatched policy. Amendments require authenticated authority, explicit future activation, monotonic sequence and predecessor linkage. Never rewrite finalized commitments or backdate policy activation.
+
+## X.4 Enhancement backlog
+Permitted work includes:
+1. Identity Control Plane in read-only / proposal-only mode.
+2. Hardware Key Enrollment Station UX and conformance tests using synthetic test identities only; no production enrollment.
+3. Device Attestation & Trust Registry that records capability and verification status without changing device or provider state.
+4. Credential Exposure Sentinel that detects and reports, but does not automatically revoke, rotate, lock or disable.
+5. Identity Recovery & Continuity Vault design, metadata inventory and offline drill procedures using test material only.
+6. Provider Compatibility Matrix, Passkey Conformance Lab, BLE threat-model harness, SBOM/provenance verification and privacy-preserving Observatory.
+7. CI/CD hardening, secret scanning, least-privilege workflows, signed evidence and tamper-detection tests.
+
+## X.5 Evidence and ledger contract
+Every proposal and gate result receives an append-only, redacted receipt: policy reference/version/digest, proposal digest, source commit and provenance, validator identity reference, gate verdicts, evidence digests, timestamp, and final state. Never record credentials, tokens, recovery codes, private keys, raw assertions or private GOD policy. Distinguish NOT_CHECKED, PASS, FAIL, UNKNOWN and NOT_APPLICABLE. UNKNOWN is never PASS. Documentation alone never proves runtime implementation.
+
+## X.6 Fail-closed verdicts
+GOD policy unavailable or unverifiable -> DENY.
+APEX rejection or missing validation -> DENY.
+Missing GCF finality, HCCGN proof or justice predicate -> HOLD / QUARANTINE.
+EVE dissent or independent verification failure -> HOLD for review.
+Ledger append/signature/checkpoint failure -> HOLD; preserve existing evidence.
+No component may bypass, downgrade, self-approve or silently override a failed gate.
+
+## X.7 Scope statement
+This is a governance and security architecture update only. It does not assert that GOD policy was fetched, cryptographically verified, or committed to ADAM in this GitHub operation. It does not assert that any gate passed, any runtime service was deployed, or any production identity was modified. The live GOD policy remains the authority for any future decision.
