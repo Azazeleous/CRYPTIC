@@ -7,9 +7,9 @@ export function validateEtherEvent(event) {
   if (typeof event.id !== "string" || event.id.length < 8 || event.id.length > 128) return false;
   if (typeof event.type !== "string" || !EVENT_TYPE.test(event.type)) return false;
   if (typeof event.source !== "string" || !EVENT_TYPE.test(event.source)) return false;
-  if (typeof event.target !== "string" || event.target.length > 128) return false;
+  if (typeof event.target !== "string" || !(event.target === "*" || EVENT_TYPE.test(event.target))) return false;
   if (typeof event.timestamp !== "string" || !Number.isFinite(Date.parse(event.timestamp))) return false;
-  if (typeof event.correlation_id !== "string" || event.correlation_id.length > 128) return false;
+  if (typeof event.correlation_id !== "string" || !EVENT_TYPE.test(event.correlation_id)) return false;
   if (!Number.isInteger(event.ttl) || event.ttl < 0 || event.ttl > 16) return false;
   if (event.payload !== undefined && (!event.payload || typeof event.payload !== "object" || Array.isArray(event.payload))) return false;
   try {
