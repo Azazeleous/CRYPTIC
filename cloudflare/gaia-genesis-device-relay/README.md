@@ -22,7 +22,7 @@ Events use protocol `ntoether/1` and carry ID, type, source, target, timestamp, 
 - Durable Object class: `GaiaRelay`
 - Existing Durable Object namespace: `8246d3f7e02b41a1bfedfbfcb26624b8`
 - Existing compatibility date: `2026-11-19`
-- Existing secrets remain external: `DEVICE_TOKEN`, `CHATGPT_TOKEN`
+- Required external secret names: `DEVICE_TOKEN` for /device and `CHATGPT_TOKEN` for /mcp. Live Cloudflare inventory currently reports no secret bindings; provision them before expecting either authenticated endpoint to work.
 
 ## Deployment safety
 
