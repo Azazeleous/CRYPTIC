@@ -63,3 +63,7 @@ The current cross-repository merge receipt and source/function pathing map are r
 ## Portfolio status update
 
 See [CRYPTIC Portfolio Stage v1.2](portfolio/CRYPTIC_PORTFOLIO_STAGE_V1_2.json) and [validation follow-up](docs/CRYPTIC_VALIDATION_UPDATE_20261203.md) for merge SHAs, canonical paths, feature mappings, and the three branches still awaiting verified checks.
+
+## Nexus Bridge adapter contract (design)
+
+See [Nexus Bridge Runtime Adapter Contract v1](docs/NEXUS-BRIDGE-ADAPTER-CONTRACT-V1.md) and the [session grant JSON Schema](schemas/nexus-bridge-session-v1.schema.json). The contract composes existing enrollment, scoped grants, revocation, and audit primitives; it does not claim that the browser, desktop, signaling, or TURN adapters are deployed.
