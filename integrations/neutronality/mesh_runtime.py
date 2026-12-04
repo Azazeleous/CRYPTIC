@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Neutronality local-first event mesh. Python 3.10+; loopback-only control plane."""
+from __future__ import annotations
+import base64, hashlib, json, os, secrets, sqlite3, time, uuid
+from contextlib import contextmanager
+from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+ROOT=Path(__file__).resolve().parent
+DATA=ROOT/"data"; ARCHIVE=ROOT/"archive"; DB=DATA/"mesh.sqlite3"; KEY_FILE=DATA/"mesh.key"; TOKEN_FILE=DATA/"api.token"
+MAX_BODY=512*1024; HOST,PORT="127.0.0.1",8787
+ALLOWED_TYPES={"mesh.heartbeat","telemetry.pulse","raven.emit","eyte.observe","torus.tick","ingest.document","adam.gate"}
+DATA.mkdir(parents=True,exist_ok=True); ARCHIVE.mkdir(parents=True,exist_ok=True)
+def private_write(path:Path,value:bytes)->None:
+    fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
+    with os.fdopen(fd,"wb") as f:f.write(value)
+    try:os.chmod(path,0o600)
+    except OSError:pass
+def load_key()->bytes:
+    supplied=os.environ.get("NEXUS_MESH_KEY_HEX","").strip()
+    if supplied:
+        try:key=bytes.fromhex(supplied)
+        except ValueError as exc:raise RuntimeError("NEXUS_MESH_KEY_HEX must be 64 hex characters") from exc
+        if len(key)!=32:raise RuntimeError("NEXUS_MESH_KEY_HEX must decode to exactly 32 bytes")
+        return key
+    if not KEY_FILE.exists():private_write(KEY_FILE,secrets.token_bytes(32))
+    key=KEY_FILE.read_bytes()
+    if len(key)!=32:raise RuntimeError("mesh.key invalid; move it aside and restart to create a new local key")
+    return key
+def load_api_token()->tuple[str,bool]:
+    if TOKEN_FILE.exists():return TOKEN_FILE.read_text("utf-8").strip(),False
+    token=secrets.token_urlsafe(36);private_write(TOKEN_FILE,token.encode());return token,True
+KEY=load_key(); AES=AESGCM(KEY); API_TOKEN,TOKEN_CREATED=load_api_token()
+def canonical(value:Any)->bytes:return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode("utf-8")
+def encrypt_payload(value:Any,aad:bytes)->tuple[str,str]:
+    nonce=secrets.token_bytes(12);return nonce.hex(),AES.encrypt(nonce,canonical(value),aad).hex()
+def decrypt_payload(nonce_hex:str,ciphertext_hex:str,aad:bytes)->Any:
+    return json.loads(AES.decrypt(bytes.fromhex(nonce_hex),bytes.fromhex(ciphertext_hex),aad).decode("utf-8"))
+@contextmanager
+def connect():
+    db=sqlite3.connect(DB,timeout=10);db.row_factory=sqlite3.Row
+    db.execute("""CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT UNIQUE NOT NULL,ts REAL NOT NULL,event_type TEXT NOT NULL,sender TEXT NOT NULL,nonce TEXT NOT NULL,ciphertext TEXT NOT NULL,payload_sha256 TEXT NOT NULL,previous_hash TEXT NOT NULL,record_hash TEXT NOT NULL)""")
+    try:
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+def verify_ledger()->dict[str,Any]:
+    previous="";count=0
+    with connect() as db:rows=db.execute("SELECT * FROM events ORDER BY seq").fetchall()
+    for row in rows:
+        rec={k:row[k] for k in ("seq","event_id","ts","event_type","sender","nonce","ciphertext","payload_sha256","previous_hash")}
+        if rec["previous_hash"]!=previous:return {"valid":False,"records":count,"error":"previous-hash mismatch"}
+        digest=hashlib.sha256(canonical(rec)).hexdigest()
+        if digest!=row["record_hash"]:return {"valid":False,"records":count,"error":"record-hash mismatch"}
+        previous,count=digest,count+1
+    return {"valid":True,"records":count,"head":previous,"error":None}
+def append_event(event_type:str,sender:str,payload:Any)->dict[str,Any]:
+    if event_type not in ALLOWED_TYPES:raise ValueError("event type is not allowlisted")
+    if len(canonical(payload))>MAX_BODY:raise ValueError("payload too large")
+    event_id,ts=str(uuid.uuid4()),time.time()
+    aad=canonical({"schema":"nexus.mesh.event.v1","event_id":event_id,"event_type":event_type,"sender":sender,"ts":ts})
+    nonce,ciphertext=encrypt_payload(payload,aad);payload_hash=hashlib.sha256(canonical(payload)).hexdigest()
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row=db.execute("SELECT record_hash FROM events ORDER BY seq DESC LIMIT 1").fetchone();previous=row["record_hash"] if row else ""
+        rec={"seq":db.execute("SELECT COALESCE(MAX(seq),0)+1 FROM events").fetchone()[0],"event_id":event_id,"ts":ts,"event_type":event_type,"sender":sender,"nonce":nonce,"ciphertext":ciphertext,"payload_sha256":payload_hash,"previous_hash":previous}
+        record_hash=hashlib.sha256(canonical(rec)).hexdigest()
+        db.execute("INSERT INTO events(event_id,ts,event_type,sender,nonce,ciphertext,payload_sha256,previous_hash,record_hash) VALUES(?,?,?,?,?,?,?,?,?)",(event_id,ts,event_type,sender,nonce,ciphertext,payload_hash,previous,record_hash))
+    return {"schema":"nexus.mesh.event.v1","event_id":event_id,"ts":ts,"event_type":event_type,"sender":sender,"payload_sha256":payload_hash,"record_hash":record_hash}
+def read_events(limit:int=100)->list[dict[str,Any]]:
+    limit=max(1,min(int(limit),500))
+    with connect() as db:rows=db.execute("SELECT * FROM events ORDER BY seq DESC LIMIT ?",(limit,)).fetchall()
+    out=[]
+    for row in reversed(rows):
+        aad=canonical({"schema":"nexus.mesh.event.v1","event_id":row["event_id"],"event_type":row["event_type"],"sender":row["sender"],"ts":row["ts"]})
+        payload=decrypt_payload(row["nonce"],row["ciphertext"],aad)
+        out.append({"seq":row["seq"],"event_id":row["event_id"],"ts":row["ts"],"event_type":row["event_type"],"sender":row["sender"],"payload":payload,"payload_sha256":row["payload_sha256"],"record_hash":row["record_hash"]})
+    return out
+class Handler(BaseHTTPRequestHandler):
+    server_version="NeutronalityMesh/1.0"
+    def reply(self,status:int,obj:Any,ctype:str="application/json; charset=utf-8")->None:
+        raw=obj if isinstance(obj,bytes) else json.dumps(obj,ensure_ascii=False).encode()
+        self.send_response(status);self.send_header("Content-Type",ctype);self.send_header("Content-Length",str(len(raw)));self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff");self.end_headers();self.wfile.write(raw)
+    def authorized(self)->bool:return secrets.compare_digest(self.headers.get("Authorization",""),"Bearer "+API_TOKEN)
+    def body(self)->dict[str,Any]:
+        length=int(self.headers.get("Content-Length","0"))
+        if length<1 or length>MAX_BODY:raise ValueError("body length outside allowed bounds")
+        obj=json.loads(self.rfile.read(length).decode("utf-8"))
+        if not isinstance(obj,dict):raise ValueError("JSON body must be an object")
+        return obj
+    def do_GET(self)->None:
+        if self.path in ("/","/torus.html"):self.reply(200,(ROOT/"torus.html").read_bytes(),"text/html; charset=utf-8");return
+        if self.path=="/api/health":self.reply(200,{"ok":True,"service":"NeutronalityMesh","version":"1.0","bind":f"{HOST}:{PORT}","auth":"required-for-data"});return
+        if not self.authorized():self.reply(401,{"error":"bearer token required"});return
+        if self.path=="/api/verify":self.reply(200,verify_ledger());return
+        if self.path.startswith("/api/events"):self.reply(200,{"events":read_events()});return
+        self.reply(404,{"error":"not found"})
+    def do_POST(self)->None:
+        if not self.authorized():self.reply(401,{"error":"bearer token required"});return
+        try:
+            obj=self.body()
+            if self.path=="/api/events":
+                event_type=str(obj.get("event_type",""));sender=str(obj.get("sender","local"))[:96];payload=obj.get("payload",{})
+                digest=hashlib.sha256(canonical(payload)).hexdigest()
+                wrapped={"eyte":{"raven":{"atpoint_sha256":digest,"payload":payload,"sealed_at":time.time()},"emitted_at":time.time()},"observed_at":time.time()}
+                self.reply(201,{"ok":True,"receipt":append_event(event_type,sender,wrapped)});return
+            if self.path=="/api/ingest":
+                raw=base64.b64decode(str(obj.get("base64","")),validate=True)
+                if len(raw)>MAX_BODY:raise ValueError("decoded ingest exceeds limit")
+                text=raw.decode("utf-8");receipt=append_event("ingest.document",str(obj.get("sender","local"))[:96],{"utf8":text,"sha256":hashlib.sha256(raw).hexdigest(),"bytes":len(raw)})
+                self.reply(201,{"ok":True,"receipt":receipt});return
+            if self.path=="/api/snapshot":
+                snapshot={"schema":"nexus.mesh.snapshot.v1","created":time.time(),"verification":verify_ledger(),"events":read_events(500)}
+                nonce,ciphertext=encrypt_payload(snapshot,b"nexus.mesh.snapshot.v1")
+                blob=canonical({"schema":"nexus.mesh.snapshot.enc.v1","nonce":nonce,"ciphertext":ciphertext})
+                name=f"snapshot-{int(time.time())}-{hashlib.sha256(blob).hexdigest()[:12]}.nxsnap";(ARCHIVE/name).write_bytes(blob)
+                self.reply(201,{"ok":True,"file":name,"sha256":hashlib.sha256(blob).hexdigest()});return
+            self.reply(404,{"error":"not found"})
+        except (ValueError,UnicodeError,json.JSONDecodeError) as exc:self.reply(400,{"error":str(exc)})
+        except Exception as exc:self.reply(500,{"error":type(exc).__name__})
+    def log_message(self,fmt:str,*args:Any)->None:print("[NEUTRONALITY]",fmt%args)
+def main()->None:
+    print(f"Neutronality Mesh listening only on http://{HOST}:{PORT}")
+    if TOKEN_CREATED:print("NEW LOCAL API TOKEN (save securely; shown once):\n"+API_TOKEN)
+    print("AES-GCM key: local data/mesh.key; shared enrolled nodes may supply NEXUS_MESH_KEY_HEX.")
+    print("No arbitrary remote command execution. Remote access requires an explicitly configured TLS tunnel.")
+    ThreadingHTTPServer((HOST,PORT),Handler).serve_forever()
+if __name__=="__main__":main()
