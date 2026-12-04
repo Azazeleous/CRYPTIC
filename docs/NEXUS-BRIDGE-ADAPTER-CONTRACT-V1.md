@@ -159,3 +159,13 @@ A loopback test does not prove multi-host interoperability. A successful ICE con
 
 - [Gaia Nexus Bridge Federation v1](https://github.com/machackabook/Gaia-The-Nexus-Generation/blob/main/docs/NEXUS-BRIDGE-FEDERATION-V1.md)
 - [Public repository map](https://github.com/machackabook/Gaia-The-Nexus-Generation/blob/main/docs/NEXUS-BRIDGE-REPOSITORY-MAP-V1.json)
+
+## Standards and browser references
+
+- [RFC 8445 — ICE](https://www.rfc-editor.org/rfc/rfc8445.html)
+- [RFC 8489 — STUN](https://www.rfc-editor.org/rfc/rfc8489.html)
+- [RFC 8656 — TURN](https://www.rfc-editor.org/rfc/rfc8656.html)
+- [RFC 8835 — WebRTC transports](https://www.rfc-editor.org/rfc/rfc8835.html)
+- [MDN — getDisplayMedia() security and permission model](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia)
+
+The standards references describe transport and browser behavior; they do not replace CRYPTIC enrollment, grants, peer binding, or production gates.
