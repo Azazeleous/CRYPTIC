@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from src.mining.tiered_pow import (
-    TieredPowNonceDatabase, build_header_80, execute_bottom_to_top_progression,
+    NetbTailAnchor, TieredPowNonceDatabase, build_header_80, execute_bottom_to_top_progression,
     little_endian_leading_zero_bits, stage3_tamper_recover_and_build_adl,
     MathematicallyVerifiedSorter,
 )
@@ -41,6 +41,16 @@ class TieredPowTests(unittest.TestCase):
             self.assertEqual(cp["retained_absolute_nonce"],start+23)
             self.assertEqual(cp["next_rollover_absolute"],start+24)
             self.assertEqual(db.allocate(1)[0],start+24)
+
+
+    def test_netb_tail_anchor_writes_backward_and_keeps_fixed_size(self):
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/"NETB.tail"
+            anchor=NetbTailAnchor(path)
+            first=anchor.append({"nonce":11,"digest":"ab"})
+            second=anchor.append({"nonce":12,"digest":"cd"})
+            self.assertEqual(path.stat().st_size,388608)
+            self.assertLess(second["write_offset"],first["write_offset"])
 
     def test_total_order_sorter_proves_invariants(self):
         result=MathematicallyVerifiedSorter.sort_and_prove([b"zz",b"a",b"ab",b"a"])
