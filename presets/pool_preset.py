@@ -161,8 +161,9 @@ def main():
     p.add_argument("--start",type=int,default=None); p.add_argument("--attempts",type=int,default=DEFAULT_ATTEMPTS)
     p.add_argument("--workers",type=int,default=min(4,os.cpu_count() or 1)); p.add_argument("--chunk-size",type=int,default=50_000)
     p.add_argument("--job-id",default="local"); p.add_argument("--connect",action="store_true")
-    p.add_argument("--list-payouts",action="store_true"); a=p.parse_args()
+    p.add_argument("--list-payouts",action="store_true"); p.add_argument("--screen-wallet"); a=p.parse_args()
     if a.list_payouts: print(json.dumps(list_payouts(),sort_keys=True,indent=2)); return 0
+    if a.screen_wallet: print(json.dumps({"wallet":a.screen_wallet,"screened":MiningNetSecComplianceEngine().screen_wallet(a.screen_wallet)})); return 0
     if a.connect: print(json.dumps(MiningPoolConnector().connect_and_subscribe(),sort_keys=True,indent=2)); return 0
     if a.header_hex is None or a.target is None: p.error("--header-hex and --target required unless --connect or --list-payouts")
     print(json.dumps(mine_window(a.header_hex,a.target,a.start,a.attempts,a.workers,a.chunk_size,a.job_id),sort_keys=True,indent=2)); return 0
