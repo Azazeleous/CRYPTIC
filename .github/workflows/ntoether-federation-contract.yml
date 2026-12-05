@@ -20,10 +20,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Checkout the matching Nexus Core Phase X branch
+      - name: Checkout the reviewed Nexus Core transport revision
         run: |
           git clone --depth 1 --branch phase-x/ntoether-fabric-20261204 \
             https://github.com/machackabook/Nexus_Core.git nexus-core
+          test "$(git -C nexus-core rev-parse HEAD)" = "5b1fd78f69fce9f9b89e36b3fbae713de80a7e8b"
       - name: Install Nexus Core transport dependencies
         working-directory: nexus-core/transport/ntoether
         run: npm install --no-audit --no-fund
