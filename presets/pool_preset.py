@@ -1,10 +1,10 @@
+"""Canonical CRYPTIC provider preset: identical executable structure per pool."""
 from __future__ import annotations
-import argparse
-import json
-import os
+import argparse, hashlib, json, os, ssl, socket, time
 from dataclasses import asdict
 from typing import Any
 from src.mining.sha256d import scan_nonce_range, verify_candidate
+from src.mining.tiered_pow import TieredPowNonceDatabase, execute_bottom_to_top_progression, stage3_tamper_recover_and_build_adl, list_payouts
 
 POOL_PRESET: dict[str, Any] = {
     "pool_id": "antpool",
@@ -13,13 +13,14 @@ POOL_PRESET: dict[str, Any] = {
     "coin": "BTC",
     "algorithm": "sha256d",
     "consensus": "Bitcoin proof-of-work",
-    "protocol": "stratum-v1-plaintext-listed-endpoint",
+    "protocol": "stratum-v1-tls-unverified",
     "host": "stratum.antpool.com",
     "port": 3333,
+    "tls_endpoint": null,
     "backup": {
-        "protocol": "stratum-v1-transport-unverified",
         "host": "stratum.antpool.com",
-        "port": 443
+        "port": 443,
+        "protocol": "unverified"
     },
     "payout_scheme": "PPS+/PPLNS",
     "security": {
@@ -31,86 +32,109 @@ POOL_PRESET: dict[str, Any] = {
     },
     "auth_env": "CRYPTIC_ANTPOOL_WORKER",
     "workflow": {
-        "job": "subscribe_authorize_receive_notify",
-        "work": "canonical_80_byte_header_and_target",
-        "compute": "sha256d_cpu_adaptive_chunks",
-        "verify": "independent_full_header_sha256d",
-        "submit": "provider_stratum_adapter",
-        "submission_adapter": "external_stratum_adapter_required",
-        "failover": "disabled_until_tls_endpoint_confirmed"
+        "job": "subscribe_authorize_notify",
+        "work": "canonical_80_byte_header_target",
+        "compute": "sha256d_adaptive_chunks",
+        "verify": "independent_sha256d_stage2_stage3_audit",
+        "submit": "blocked_until_tls_endpoint_verified",
+        "failover": "disabled_until_tls_endpoint_verified"
     }
 }
+MAX_ATTEMPTS=100_000_000
+DEFAULT_ATTEMPTS=1_000_000
+PRESET_SCHEMA="CRYPTIC-POOL-PRESET/2"
 
-MAX_ATTEMPTS = 100_000_000
-DEFAULT_ATTEMPTS = 1_000_000
+class MiningNetSecComplianceEngine:
+    def __init__(self,audit_path=None):
+        self.audit_path=audit_path or os.environ.get("CRYPTIC_NETSEC_AUDIT","netsec_pool_audit_log.jsonl")
+    def tls_context(self):
+        ctx=ssl.create_default_context(ssl.Purpose.SERVER_AUTH)
+        ctx.minimum_version=ssl.TLSVersion.TLSv1_2
+        ctx.verify_mode=ssl.CERT_REQUIRED
+        ctx.check_hostname=True
+        return ctx
+    def screen_wallet(self,wallet):
+        source=os.environ.get("CRYPTIC_SANCTIONS_DENYLIST")
+        if not source: raise RuntimeError("sanctions_denylist_not_configured_fail_closed")
+        with open(source,encoding="utf-8") as f:
+            denied={line.strip().lower() for line in f if line.strip() and not line.lstrip().startswith("#")}
+        if wallet.strip().lower() in denied: raise PermissionError("wallet_blocked_by_local_sanctions_denylist")
+        return True
+    def audit(self,event):
+        fd=os.open(self.audit_path,os.O_WRONLY|os.O_CREAT|os.O_APPEND,0o600)
+        try: os.write(fd,(json.dumps(event,sort_keys=True)+"\n").encode()); os.fsync(fd)
+        finally: os.close(fd)
 
-def validate_preset() -> None:
-    required = ("pool_id", "coin", "algorithm", "protocol", "host", "port", "security", "workflow")
-    if any(key not in POOL_PRESET for key in required):
-        raise ValueError("pool_preset_incomplete")
-    if POOL_PRESET["coin"] != "BTC" or POOL_PRESET["algorithm"] != "sha256d":
-        raise ValueError("consensus_profile_mismatch")
-    if POOL_PRESET["port"] < 1 or POOL_PRESET["port"] > 65535:
-        raise ValueError("pool_port_invalid")
-    if POOL_PRESET["security"]["require_authenticated_encryption"] and not POOL_PRESET["security"]["transport_security"]:
-        raise ValueError("pool_transport_not_secure")
-    if POOL_PRESET["pool_enabled"] and not POOL_PRESET["security"]["require_authenticated_encryption"]:
-        raise ValueError("insecure_pool_profile_refused")
+class MiningPoolConnector:
+    """TLS Stratum V1 subscribe probe; SV2 Noise requires a dedicated SV2 adapter."""
+    def __init__(self,preset=POOL_PRESET): self.preset=preset; self.security=MiningNetSecComplianceEngine()
+    def connect_and_subscribe(self,timeout=8.0):
+        if not self.preset["pool_enabled"]: raise RuntimeError("pool_disabled_until_secure_endpoint_verified")
+        ep=self.preset.get("tls_endpoint")
+        if not ep: raise RuntimeError("no_verified_tls_endpoint")
+        host,port=ep["host"],int(ep["port"]); started=time.time()
+        with socket.create_connection((host,port),timeout=timeout) as raw:
+            with self.security.tls_context().wrap_socket(raw,server_hostname=host) as conn:
+                conn.settimeout(timeout)
+                conn.sendall((json.dumps({"id":1,"method":"mining.subscribe","params":[]})+"\n").encode())
+                line=conn.makefile("r",encoding="utf-8").readline()
+                if not line: raise ConnectionError("empty_stratum_subscribe_response")
+                response=json.loads(line)
+                if response.get("id")!=1 or response.get("error"): raise RuntimeError("stratum_subscribe_rejected")
+                result={"pool_id":self.preset["pool_id"],"host":host,"port":port,
+                    "tls_version":conn.version(),"cipher":conn.cipher(),
+                    "certificate_verified":True,"subscribe_response":response,
+                    "elapsed_seconds":time.time()-started}
+                self.security.audit({"event":"pool_tls_subscribe","result":result})
+                return result
 
-def mine_window(header_hex: str, target: int, start_nonce: int = 0, attempts: int = DEFAULT_ATTEMPTS, workers: int = 1, chunk_size: int = 50_000) -> dict[str, Any]:
+def validate_preset():
+    required=("pool_id","coin","algorithm","protocol","host","port","security","workflow")
+    if any(k not in POOL_PRESET for k in required): raise ValueError("pool_preset_incomplete")
+    if POOL_PRESET["coin"]!="BTC" or POOL_PRESET["algorithm"]!="sha256d": raise ValueError("consensus_profile_mismatch")
+    if not 1<=int(POOL_PRESET["port"])<=65535: raise ValueError("pool_port_invalid")
+    if POOL_PRESET["security"]["require_authenticated_encryption"] is not True: raise ValueError("authenticated_encryption_required")
+    if POOL_PRESET["pool_enabled"] and not POOL_PRESET.get("tls_endpoint"): raise ValueError("enabled_pool_requires_verified_tls_endpoint")
+
+def mine_window(header_hex,target,start_nonce=0,attempts=DEFAULT_ATTEMPTS,workers=1,chunk_size=50_000,job_id="local"):
     validate_preset()
-    if not isinstance(header_hex, str) or len(header_hex) != 160:
-        raise ValueError("header_hex_must_encode_80_bytes")
-    if isinstance(attempts, bool) or not isinstance(attempts, int) or not 1 <= attempts <= MAX_ATTEMPTS:
-        raise ValueError("attempts_out_of_bounds")
-    if isinstance(start_nonce, bool) or not isinstance(start_nonce, int) or not 0 <= start_nonce <= (1 << 32):
-        raise ValueError("nonce_start_invalid")
-    if start_nonce + attempts > (1 << 32):
-        raise ValueError("nonce_range_overflow")
-    if isinstance(workers, bool) or not isinstance(workers, int) or workers < 1:
-        raise ValueError("workers_invalid")
-    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size < 1:
-        raise ValueError("chunk_size_invalid")
-    header = bytes.fromhex(header_hex)
-    result = scan_nonce_range(header, target, start_nonce, start_nonce + attempts, workers=min(workers, os.cpu_count() or 1), chunk_size=chunk_size, optimized=True, max_candidates=1)
-    candidate = result.candidates[0] if result.candidates else None
-    verified = candidate is None or verify_candidate(header, candidate, target)
-    if not verified:
-        raise RuntimeError("independent_candidate_verification_failed")
-    return {
-        "schema": "CRYPTIC-POOL-MINER-PRESET/1",
-        "pool_id": POOL_PRESET["pool_id"],
-        "coin": POOL_PRESET["coin"],
-        "algorithm": POOL_PRESET["algorithm"],
-        "consensus": POOL_PRESET["consensus"],
-        "pool_enabled": POOL_PRESET["pool_enabled"],
-        "pool_transport": POOL_PRESET["protocol"],
-        "attempts": result.attempts,
-        "elapsed_seconds": result.elapsed_seconds,
-        "hashes_per_second": result.hashes_per_second,
-        "workers": result.workers,
-        "nonce_range": [start_nonce, start_nonce + attempts],
-        "candidate": asdict(candidate) if candidate is not None else None,
-        "independent_verification": verified,
-        "submission_adapter": POOL_PRESET["workflow"]["submission_adapter"],
-        "receipt": {
-            "header_sha256": __import__("hashlib").sha256(header).hexdigest(),
-            "target_hex": hex(target),
-            "candidate_found": candidate is not None
-        }
-    }
+    if not isinstance(header_hex,str) or len(header_hex)!=160: raise ValueError("header_hex_must_encode_80_bytes")
+    if isinstance(attempts,bool) or not isinstance(attempts,int) or not 1<=attempts<=MAX_ATTEMPTS: raise ValueError("attempts_out_of_bounds")
+    if isinstance(start_nonce,bool) or not isinstance(start_nonce,int) or not 0<=start_nonce<(1<<32): raise ValueError("nonce_start_invalid")
+    if start_nonce+attempts>(1<<32): raise ValueError("nonce_range_overflow")
+    if isinstance(workers,bool) or not isinstance(workers,int) or workers<1: raise ValueError("workers_invalid")
+    if isinstance(chunk_size,bool) or not isinstance(chunk_size,int) or chunk_size<1: raise ValueError("chunk_size_invalid")
+    header=bytes.fromhex(header_hex)
+    db=TieredPowNonceDatabase()
+    absolute_start,_=db.allocate(attempts)
+    result=scan_nonce_range(header,target,start_nonce,start_nonce+attempts,
+        workers=min(workers,os.cpu_count() or 1),chunk_size=chunk_size,optimized=True,max_candidates=1)
+    candidate=result.candidates[0] if result.candidates else None
+    verified=candidate is None or verify_candidate(header,candidate,target)
+    if not verified: raise RuntimeError("independent_candidate_verification_failed")
+    tiers=audit=None
+    if candidate is not None:
+        absolute=absolute_start+(candidate.nonce-start_nonce)
+        tiers=execute_bottom_to_top_progression(header,candidate.nonce,target,job_id=job_id,database=db,absolute_nonce=absolute)
+        audit=stage3_tamper_recover_and_build_adl(header,candidate.nonce,bytes.fromhex(candidate.digest_hex))
+    return {"schema":PRESET_SCHEMA,"pool_id":POOL_PRESET["pool_id"],"coin":"BTC","algorithm":"sha256d",
+        "pool_enabled":POOL_PRESET["pool_enabled"],"pool_transport":POOL_PRESET["protocol"],
+        "attempts":result.attempts,"elapsed_seconds":result.elapsed_seconds,"hashes_per_second":result.hashes_per_second,
+        "workers":result.workers,"nonce_range":[start_nonce,start_nonce+attempts],
+        "candidate":asdict(candidate) if candidate is not None else None,"independent_verification":verified,
+        "tiered_pow":tiers,"stage3_tamper_audit":audit,
+        "receipt":{"header_sha256":hashlib.sha256(header).hexdigest(),"target_hex":hex(target),"candidate_found":candidate is not None}}
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--header-hex", required=True)
-    parser.add_argument("--target", required=True, type=lambda value: int(value, 0))
-    parser.add_argument("--start", type=int, default=0)
-    parser.add_argument("--attempts", type=int, default=DEFAULT_ATTEMPTS)
-    parser.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1))
-    parser.add_argument("--chunk-size", type=int, default=50_000)
-    args = parser.parse_args()
-    print(json.dumps(mine_window(args.header_hex, args.target, args.start, args.attempts, args.workers, args.chunk_size), sort_keys=True, indent=2))
-    return 0
+def main():
+    p=argparse.ArgumentParser(description="CRYPTIC "+POOL_PRESET["display_name"]+" SHA-256d miner")
+    p.add_argument("--header-hex"); p.add_argument("--target",type=lambda x:int(x,0))
+    p.add_argument("--start",type=int,default=0); p.add_argument("--attempts",type=int,default=DEFAULT_ATTEMPTS)
+    p.add_argument("--workers",type=int,default=min(4,os.cpu_count() or 1)); p.add_argument("--chunk-size",type=int,default=50_000)
+    p.add_argument("--job-id",default="local"); p.add_argument("--connect",action="store_true")
+    p.add_argument("--list-payouts",action="store_true"); a=p.parse_args()
+    if a.list_payouts: print(json.dumps(list_payouts(),sort_keys=True,indent=2)); return 0
+    if a.connect: print(json.dumps(MiningPoolConnector().connect_and_subscribe(),sort_keys=True,indent=2)); return 0
+    if a.header_hex is None or a.target is None: p.error("--header-hex and --target required unless --connect or --list-payouts")
+    print(json.dumps(mine_window(a.header_hex,a.target,a.start,a.attempts,a.workers,a.chunk_size,a.job_id),sort_keys=True,indent=2)); return 0
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+if __name__=="__main__": raise SystemExit(main())
