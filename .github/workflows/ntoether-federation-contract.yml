@@ -1,6 +1,13 @@
 name: NtoEther Federation Contract CI
 
 on:
+  push:
+    branches:
+      - "feat/**"
+    paths:
+      - "cloudflare/gaia-genesis-device-relay/**"
+      - "tests/ntoether-relay.test.mjs"
+      - ".github/workflows/ntoether-federation-contract.yml"
   pull_request:
     paths:
       - "cloudflare/gaia-genesis-device-relay/**"
