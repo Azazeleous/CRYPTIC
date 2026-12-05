@@ -9,7 +9,7 @@ from src.mining.tiered_pow import TieredPowNonceDatabase, execute_bottom_to_top_
 POOL_PRESET: dict[str, Any] = {
     "pool_id": "foundry",
     "display_name": "Foundry USA Pool",
-    "pool_enabled": true,
+    "pool_enabled": True,
     "coin": "BTC",
     "algorithm": "sha256d",
     "consensus": "Bitcoin proof-of-work",
@@ -28,11 +28,11 @@ POOL_PRESET: dict[str, Any] = {
     },
     "payout_scheme": "FPPS",
     "security": {
-        "require_authenticated_encryption": true,
+        "require_authenticated_encryption": True,
         "transport_security": "TLS",
         "minimum_tls": "TLSv1.2",
-        "certificate_verification": true,
-        "plaintext_stratum_v1": false
+        "certificate_verification": True,
+        "plaintext_stratum_v1": False
     },
     "auth_env": "CRYPTIC_FOUNDRY_WORKER",
     "workflow": {
