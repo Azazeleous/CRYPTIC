@@ -30,6 +30,37 @@ def build_header_80(header: bytes, nonce: int) -> bytes:
         raise ValueError("nonce_out_of_uint32_range")
     out = bytearray(header); struct.pack_into("<I", out, 76, nonce); return bytes(out)
 
+class NetbTailAnchor:
+    """Backward-growing 388,608-byte NETB tail region; point env var at mounted sparsebundle region."""
+    SIZE=388608
+    MARKER_OFFSET=388588
+    MARKER_SIZE=20
+    def __init__(self,path):
+        self.path=Path(path)
+    def append(self,record):
+        import zlib
+        self.path.parent.mkdir(parents=True,exist_ok=True)
+        if not self.path.exists():
+            with open(self.path,"wb") as f: f.truncate(self.SIZE)
+        with open(self.path,"r+b") as f:
+            f.seek(0,2)
+            if f.tell()!=self.SIZE: raise ValueError("NETB_tail_anchor_must_be_exactly_388608_bytes")
+            f.seek(self.MARKER_OFFSET); marker=f.read(self.MARKER_SIZE)
+            if marker==bytes(self.MARKER_SIZE):
+                cursor=self.MARKER_OFFSET
+            else:
+                magic,version,cursor,crc=struct.unpack("<4sIQI",marker)
+                if magic!=b"NETB" or version!=1 or zlib.crc32(marker[:16])&0xffffffff!=crc:
+                    raise RuntimeError("NETB_anchor_marker_corrupt")
+            payload=json.dumps(record,sort_keys=True,separators=(",",":")).encode()
+            start=cursor-4-len(payload)
+            if start<0: raise OverflowError("NETB_tail_anchor_full")
+            f.seek(start); f.write(struct.pack("<I",len(payload))); f.write(payload)
+            head=struct.pack("<4sIQ",b"NETB",1,start)
+            f.seek(self.MARKER_OFFSET); f.write(head+struct.pack("<I",zlib.crc32(head)&0xffffffff))
+            f.flush(); os.fsync(f.fileno())
+        return {"enabled":True,"path":str(self.path),"write_offset":start,"next_cursor":start,"bytes":len(payload)}
+
 class TieredPowNonceDatabase:
     """Absolute cursor is monotonic; uint32 nonce is its modulo-2**32 projection."""
     def __init__(self, path=DB_DEFAULT):
@@ -70,6 +101,14 @@ class TieredPowNonceDatabase:
                  json.dumps(receipt,sort_keys=True),adl,time.time_ns()))
             db.execute("UPDATE nonce_cursor SET retained_absolute=?,resume_cursor=?,updated_ns=? WHERE id=1",
                        (absolute_nonce,absolute_nonce+1,time.time_ns()))
+        netb_path=os.environ.get("CRYPTIC_NETB_TAIL_ANCHOR")
+        if netb_path:
+            NetbTailAnchor(netb_path).append({"job_id":job_id,"absolute_nonce":absolute_nonce,
+                "nonce_u32":nonce,"header80_hex":header80.hex(),"digest_le_hex":digest.hex(),
+                "leading_zero_bits":little_endian_leading_zero_bits(digest),"adl_command":adl,
+                "created_ns":time.time_ns()})
+        elif os.environ.get("CRYPTIC_NETB_REQUIRED")=="1":
+            raise RuntimeError("NETB_sparsebundle_tail_anchor_not_configured")
     def checkpoint(self):
         with self.connect() as db:
             row=db.execute("SELECT absolute_cursor,resume_cursor,retained_absolute FROM nonce_cursor WHERE id=1").fetchone()
