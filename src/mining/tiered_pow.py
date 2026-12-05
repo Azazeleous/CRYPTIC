@@ -40,7 +40,7 @@ class TieredPowNonceDatabase:
             cols={r[1] for r in db.execute("PRAGMA table_info(nonce_cursor)")}
             if "resume_cursor" not in cols: db.execute("ALTER TABLE nonce_cursor ADD COLUMN resume_cursor INTEGER")
             if "retained_absolute" not in cols: db.execute("ALTER TABLE nonce_cursor ADD COLUMN retained_absolute INTEGER")
-            db.execute("INSERT OR IGNORE INTO nonce_cursor VALUES(1,0,?)", (time.time_ns(),))
+            db.execute("INSERT OR IGNORE INTO nonce_cursor(id,absolute_cursor,updated_ns) VALUES(1,0,?)", (time.time_ns(),))
             db.execute("""CREATE TABLE IF NOT EXISTS nonce_selections(
                 id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL,
                 absolute_nonce INTEGER NOT NULL, nonce_u32 INTEGER NOT NULL,
@@ -108,6 +108,7 @@ def execute_bottom_to_top_progression(header80, nonce, target, seed=b"CRYPTIC-HC
 def stage3_tamper_recover_and_build_adl(header80, nonce, expected_digest):
     completed=build_header_80(header80,nonce); actual=double_sha256(completed)
     if len(expected_digest)!=32: raise ValueError("expected_digest_must_be_32_bytes")
+    if actual != expected_digest: raise RuntimeError("candidate_digest_mismatch_during_tamper_audit")
     scratch=bytearray(completed); scratch[76]^=1
     detected=double_sha256(bytes(scratch))!=expected_digest
     if not detected: raise RuntimeError("tamper_audit_failed")
