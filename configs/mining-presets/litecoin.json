@@ -1,0 +1,18 @@
+{
+  "schema": "CRYPTIC-COIN-MINING-PRESET/1",
+  "coin": "litecoin",
+  "preset_id": "litecoin-scrypt",
+  "algorithm": "scrypt-1024-1-1",
+  "kernel": "native",
+  "header_bytes": 80,
+  "nonce_offset": 76,
+  "nonce_byteorder": "little",
+  "pool_protocols": [
+    "stratum-v1",
+    "stratum-v2",
+    "getblocktemplate-rpc"
+  ],
+  "pool_provider_catalog": "configs/mining-pools/providers.json",
+  "runtime_enabled": false,
+  "consensus_adapter_required": false
+}
