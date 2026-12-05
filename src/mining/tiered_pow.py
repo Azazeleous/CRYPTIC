@@ -36,7 +36,10 @@ class TieredPowNonceDatabase:
         self.path = Path(path); self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
             db.execute("PRAGMA journal_mode=WAL"); db.execute("PRAGMA synchronous=FULL")
-            db.execute("CREATE TABLE IF NOT EXISTS nonce_cursor(id INTEGER PRIMARY KEY CHECK(id=1), absolute_cursor INTEGER NOT NULL, updated_ns INTEGER NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS nonce_cursor(id INTEGER PRIMARY KEY CHECK(id=1), absolute_cursor INTEGER NOT NULL, updated_ns INTEGER NOT NULL, resume_cursor INTEGER, retained_absolute INTEGER)")
+            cols={r[1] for r in db.execute("PRAGMA table_info(nonce_cursor)")}
+            if "resume_cursor" not in cols: db.execute("ALTER TABLE nonce_cursor ADD COLUMN resume_cursor INTEGER")
+            if "retained_absolute" not in cols: db.execute("ALTER TABLE nonce_cursor ADD COLUMN retained_absolute INTEGER")
             db.execute("INSERT OR IGNORE INTO nonce_cursor VALUES(1,0,?)", (time.time_ns(),))
             db.execute("""CREATE TABLE IF NOT EXISTS nonce_selections(
                 id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL,
@@ -52,8 +55,9 @@ class TieredPowNonceDatabase:
         if isinstance(count,bool) or not isinstance(count,int) or count < 1: raise ValueError("count_must_be_positive")
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            start = db.execute("SELECT absolute_cursor FROM nonce_cursor WHERE id=1").fetchone()[0]
-            db.execute("UPDATE nonce_cursor SET absolute_cursor=?,updated_ns=? WHERE id=1", (start+count,time.time_ns()))
+            row = db.execute("SELECT absolute_cursor,resume_cursor FROM nonce_cursor WHERE id=1").fetchone()
+            start = row[1] if row[1] is not None else row[0]
+            db.execute("UPDATE nonce_cursor SET absolute_cursor=?,resume_cursor=NULL,updated_ns=? WHERE id=1", (max(row[0],start+count),time.time_ns()))
             db.commit()
         return start, start+count
     def save_selection(self, job_id, absolute_nonce, header80, digest, receipt):
@@ -64,6 +68,14 @@ class TieredPowNonceDatabase:
                 leading_zero_bits,tier_receipt,adl_command,created_ns) VALUES(?,?,?,?,?,?,?,?,?)""",
                 (job_id,absolute_nonce,nonce,header80,digest,little_endian_leading_zero_bits(digest),
                  json.dumps(receipt,sort_keys=True),adl,time.time_ns()))
+            db.execute("UPDATE nonce_cursor SET retained_absolute=?,resume_cursor=?,updated_ns=? WHERE id=1",
+                       (absolute_nonce,absolute_nonce+1,time.time_ns()))
+    def checkpoint(self):
+        with self.connect() as db:
+            row=db.execute("SELECT absolute_cursor,resume_cursor,retained_absolute FROM nonce_cursor WHERE id=1").fetchone()
+        next_value=row[1] if row[1] is not None else row[0]
+        return {"allocation_high_watermark":row[0],"retained_absolute_nonce":row[2],
+                "next_rollover_absolute":next_value,"next_rollover_nonce_u32":next_value % UINT32}
     def list_payouts(self):
         with self.connect() as db:
             rows=db.execute("""SELECT id,wallet,amount,asset,status,terminal_tier_nonce,commitment_hash,created_ns
