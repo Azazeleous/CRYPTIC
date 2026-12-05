@@ -31,7 +31,7 @@ jobs:
         run: |
           git clone --depth 1 --branch phase-x/ntoether-fabric-20261204 \
             https://github.com/machackabook/Nexus_Core.git nexus-core
-          test "$(git -C nexus-core rev-parse HEAD)" = "5b1fd78f69fce9f9b89e36b3fbae713de80a7e8b"
+          test "$(git -C nexus-core rev-parse HEAD)" = "32aba40ab2f7c56d24c95237f70f1c58c3d0fe70"
       - name: Install Nexus Core transport dependencies
         working-directory: nexus-core/transport/ntoether
         run: npm install --no-audit --no-fund
