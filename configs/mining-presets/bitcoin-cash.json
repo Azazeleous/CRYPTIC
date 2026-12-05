@@ -1,0 +1,17 @@
+{
+  "schema": "CRYPTIC-COIN-MINING-PRESET/1",
+  "coin": "bitcoin-cash",
+  "preset_id": "bitcoin-cash-sha256d",
+  "algorithm": "sha256d",
+  "kernel": "native",
+  "header_bytes": 80,
+  "nonce_offset": 76,
+  "nonce_byteorder": "little",
+  "pool_protocols": [
+    "stratum-v1",
+    "getblocktemplate-rpc"
+  ],
+  "pool_provider_catalog": "configs/mining-pools/providers.json",
+  "runtime_enabled": false,
+  "consensus_adapter_required": true
+}
