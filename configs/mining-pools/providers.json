@@ -1,0 +1,78 @@
+{
+  "schema": "CRYPTIC-POOL-PROVIDER-CATALOG/1",
+  "protocolAdapters": {
+    "stratum-v1": {
+      "runtime": "src/mining/presets/providers.py#StratumV1Client",
+      "transport": "TLS",
+      "implemented": true
+    },
+    "stratum-v2": {
+      "runtime": null,
+      "transport": "TLS",
+      "implemented": false
+    },
+    "getblocktemplate-rpc": {
+      "runtime": null,
+      "transport": "HTTPS-or-loopback-RPC",
+      "implemented": false
+    }
+  },
+  "providers": {
+    "f2pool": {
+      "protocol": "stratum-v1",
+      "host_env": "CRYPTIC_F2POOL_HOST",
+      "port_env": "CRYPTIC_F2POOL_PORT",
+      "username_env": "CRYPTIC_F2POOL_USER",
+      "password_env": "CRYPTIC_F2POOL_PASSWORD"
+    },
+    "viabtc": {
+      "protocol": "stratum-v1",
+      "host_env": "CRYPTIC_VIABTC_HOST",
+      "port_env": "CRYPTIC_VIABTC_PORT",
+      "username_env": "CRYPTIC_VIABTC_USER",
+      "password_env": "CRYPTIC_VIABTC_PASSWORD"
+    },
+    "antpool": {
+      "protocol": "stratum-v1",
+      "host_env": "CRYPTIC_ANTPOOL_HOST",
+      "port_env": "CRYPTIC_ANTPOOL_PORT",
+      "username_env": "CRYPTIC_ANTPOOL_USER",
+      "password_env": "CRYPTIC_ANTPOOL_PASSWORD"
+    },
+    "2miners": {
+      "protocol": "stratum-v1",
+      "host_env": "CRYPTIC_2MINERS_HOST",
+      "port_env": "CRYPTIC_2MINERS_PORT",
+      "username_env": "CRYPTIC_2MINERS_USER",
+      "password_env": "CRYPTIC_2MINERS_PASSWORD"
+    },
+    "luxor": {
+      "protocol": "stratum-v1",
+      "host_env": "CRYPTIC_LUXOR_HOST",
+      "port_env": "CRYPTIC_LUXOR_PORT",
+      "username_env": "CRYPTIC_LUXOR_USER",
+      "password_env": "CRYPTIC_LUXOR_PASSWORD"
+    },
+    "nicehash": {
+      "protocol": "stratum-v1",
+      "host_env": "CRYPTIC_NICEHASH_HOST",
+      "port_env": "CRYPTIC_NICEHASH_PORT",
+      "username_env": "CRYPTIC_NICEHASH_USER",
+      "password_env": "CRYPTIC_NICEHASH_PASSWORD"
+    },
+    "prohashing": {
+      "protocol": "stratum-v1",
+      "host_env": "CRYPTIC_PROHASHING_HOST",
+      "port_env": "CRYPTIC_PROHASHING_PORT",
+      "username_env": "CRYPTIC_PROHASHING_USER",
+      "password_env": "CRYPTIC_PROHASHING_PASSWORD"
+    }
+  },
+  "endpointPolicy": {
+    "hostMustBeOperatorConfigured": true,
+    "tlsRequired": true,
+    "plaintextDisabled": true,
+    "credentialsPersisted": false,
+    "coinCompatibilityMustBeCheckedAtRuntime": true
+  }
+}
