@@ -1,0 +1,1310 @@
+"""
+Autonomous Digital Twin Self-Model Engine (Totient-Median Prime-FFT & Libra Balance)
+====================================================================================
+A zero-dependency (Python Standard Library only) mathematical and computational
+framework uniting:
+  1. Euler's Totient phi(N), Spectral Center Median m_c = phi(P)/2, & High/Low Prime
+     Coupling Weights
+  2. Half-Chirp Mirrored & Hermitian Conjugate-Symmetry Exact Prime-Length 1D/2D FFT
+     (Nearly 2x Speedup & Zero-Imaginary-Drift Accuracy)
+  3. Deterministic Golden-Angle Libra Balance Scale for Non-Destructive Orphan
+     Re-Anchoring vs. Cascading Pruning (Assisting MCMC Posterior Continuity)
+  4. Adaptive Metropolis-Hastings MCMC Structural Calibration with Warm-Start Priors
+     and High-Resolution Telemetry Profiling (`time.perf_counter_ns`)
+  5. FFT-Accelerated t-FDP (Student's t-Distribution Force-Directed Placement)
+     with Layer-Anchored Custom Centering Force
+  6. Enhanced 3-Story Intelligent Steel Frame Digital Twin & Berry UI State Translator
+"""
+
+import cmath
+import hashlib
+import json
+import math
+import random
+import time
+from dataclasses import dataclass, asdict
+from typing import Dict, List, Optional, Tuple
+
+
+# ==============================================================================
+# 1. EULER'S TOTIENT, SPECTRAL CENTER MEDIAN & PRIME WEIGHT CALCULATOR
+# ==============================================================================
+
+class TotientMedianSpectralWeighter:
+    """
+    Combines low structural primes, high-integer primes, Euler's totient phi(n),
+    and the spectral center median m_c = phi(n) // 2 to compute coprime coupling
+    weights and half-spectrum mirror bounds.
+    """
+
+    @staticmethod
+    def is_prime(n: int) -> bool:
+        """Deterministic trial division primality test."""
+        if n < 2:
+            return False
+        if n in (2, 3):
+            return True
+        if n % 2 == 0 or n % 3 == 0:
+            return False
+        limit = math.isqrt(n)
+        for i in range(5, limit + 1, 6):
+            if n % i == 0 or n % (i + 2) == 0:
+                return False
+        return True
+
+    @classmethod
+    def next_prime(cls, min_value: int) -> int:
+        """Finds the smallest prime integer >= min_value."""
+        candidate = max(2, min_value)
+        if candidate > 2 and candidate % 2 == 0:
+            candidate += 1
+        while not cls.is_prime(candidate):
+            candidate += 2 if candidate > 2 else 1
+        return candidate
+
+    @staticmethod
+    def euler_totient(n: int) -> int:
+        """Computes Euler's totient function phi(n) via prime factorization."""
+        if n <= 0:
+            raise ValueError("Totient requires positive integer n.")
+        result = n
+        temp = n
+        p = 2
+        while p * p <= temp:
+            if temp % p == 0:
+                while temp % p == 0:
+                    temp //= p
+                result -= result // p
+            p += 1 if p == 2 else 2
+        if temp > 1:
+            result -= result // temp
+        return result
+
+    @classmethod
+    def prime_totient_median(cls, p: int) -> Tuple[int, int]:
+        """
+        For an odd prime P, returns (phi(P), m_c) where:
+            phi(P) = P - 1
+            m_c    = phi(P) // 2  (the exact spectral center median index)
+        """
+        if not cls.is_prime(p):
+            p = cls.next_prime(p)
+        phi_p = p - 1
+        center_median = phi_p // 2
+        return phi_p, center_median
+
+    @classmethod
+    def compute_totient_prime_weight(
+        cls,
+        low_prime: int,
+        target_prime: int,
+        high_prime_modulus: int = 104729,
+        base_stiffness: float = 1.0,
+    ) -> float:
+        """
+        Calculates a totient-normalized coupling weight linking a low/local prime
+        (p_i) and target prime (p_j) against a high-integer prime modulus (P_high):
+          - Composite Totient: phi(p_i * P_high) = (p_i - 1) * (P_high - 1)
+          - Composite Center Median: M_med = phi(p_i * P_high) // 2
+          - Symmetric Median Deviation: |((p_i * p_j) mod phi_comp) - M_med| / M_med
+        """
+        if not cls.is_prime(high_prime_modulus):
+            high_prime_modulus = cls.next_prime(high_prime_modulus)
+
+        phi_low = max(1, low_prime - 1)
+        phi_tgt = max(1, target_prime - 1)
+        phi_high = high_prime_modulus - 1
+
+        # Composite totient across local member prime and global high-integer prime
+        phi_composite = phi_low * phi_high
+        totient_median = max(1, phi_composite // 2)
+
+        prod = low_prime * target_prime
+        geom_mean = math.sqrt(prod)
+        harmonic_factor = (2.0 * prod) / ((low_prime + target_prime) * geom_mean)
+
+        # Normalized distance from the composite totient center median [0.0, 1.0]
+        residue = (prod * phi_tgt) % phi_composite
+        median_centrality = 1.0 - (abs(residue - totient_median) / float(totient_median))
+
+        weight = base_stiffness * (0.65 + 0.40 * harmonic_factor + 0.25 * median_centrality)
+        return round(weight, 6)
+
+
+# ==============================================================================
+# 2. TOTIENT-MEDIAN HALF-CHIRP & CONJUGATE-SYMMETRY EXACT PRIME FFT
+# ==============================================================================
+
+class TotientConjugatePrimeFFT:
+    """
+    High-speed, zero-imaginary-drift Exact Prime-Length 1D and 2D FFT solver.
+
+    Key Mathematical Optimizations:
+      1. Half-Chirp Mirroring across Totient Center Median m_c = phi(P) // 2:
+         In Bluestein's chirp sequence w[n] = exp(-j * pi * (n^2 mod 2P) / P),
+         reflection across m_c obeys the exact anti-periodic identity:
+             w[P - n] = -w[n]   for 1 <= n <= m_c
+         This cuts trigonometric `cmath.exp` evaluations in half and prevents
+         large-phase floating-point drift for high-integer primes.
+      2. Hermitian Conjugate-Symmetry Folding for Real Signals:
+         For real inputs x[n] in R, X[P - k] = conj(X[k]) around m_c = phi(P) // 2.
+         - 1D Real FFT (`rfft1d`) returns only the DC bin and m_c positive frequencies
+           (length m_c + 1 = (P + 1) // 2), while `irfft1d` reconstructs the upper
+           half by exact conjugation across m_c so imaginary residuals cancel to 0.0.
+         - 2D Real FFT (`rfft2d` / `irfft2d`) executes column transforms and spectral
+           multiplications on ONLY (P + 1) // 2 columns instead of P columns (~2x speedup).
+    """
+
+    def __init__(self, grid_prime: int) -> None:
+        if not TotientMedianSpectralWeighter.is_prime(grid_prime):
+            grid_prime = TotientMedianSpectralWeighter.next_prime(grid_prime)
+        self.N: int = grid_prime
+        self.phi_N, self.center_median = TotientMedianSpectralWeighter.prime_totient_median(self.N)
+        self.half_spectrum_len: int = self.center_median + 1  # (N + 1) // 2
+
+        # Smallest power of 2 >= 2 * N - 1 for exact acyclic convolution
+        self.M: int = 1 << (2 * self.N - 1).bit_length()
+
+        # Precompute Bluestein chirp factors ONLY up to the totient center median m_c
+        two_n = 2 * self.N
+        self.chirp_neg: List[complex] = [0j] * self.N
+        self.chirp_neg[0] = 1.0 + 0.0j
+        for n in range(1, self.center_median + 1):
+            w_n = cmath.exp(-1j * math.pi * ((n * n) % two_n) / self.N)
+            self.chirp_neg[n] = w_n
+            # Anti-periodic mirror identity across totient center median: w[N - n] = -w[n]
+            self.chirp_neg[self.N - n] = -w_n
+
+        self.chirp_pos: List[complex] = [c.conjugate() for c in self.chirp_neg]
+
+        # Precompute FFT of padded convolution kernel b[m]
+        b = [0j] * self.M
+        b[0] = self.chirp_pos[0]
+        for n in range(1, self.N):
+            b[n] = self.chirp_pos[n]
+            b[self.M - n] = self.chirp_pos[n]
+        self.fft_b: List[complex] = self._radix2_fft(b, invert=False)
+
+    @staticmethod
+    def _radix2_fft(data: List[complex], invert: bool = False) -> List[complex]:
+        """In-place iterative Cooley-Tukey radix-2 FFT on power-of-2 length arrays."""
+        n = len(data)
+        a = list(data)
+
+        j = 0
+        for i in range(1, n):
+            bit = n >> 1
+            while j & bit:
+                j ^= bit
+                bit >>= 1
+            j ^= bit
+            if i < j:
+                a[i], a[j] = a[j], a[i]
+
+        length = 2
+        angle_sign = 1.0 if invert else -1.0
+        while length <= n:
+            half = length >> 1
+            w_len = cmath.exp(1j * angle_sign * 2.0 * math.pi / length)
+            for i in range(0, n, length):
+                w = 1.0 + 0.0j
+                for k in range(half):
+                    u = a[i + k]
+                    v = a[i + k + half] * w
+                    a[i + k] = u + v
+                    a[i + k + half] = u - v
+                    w *= w_len
+            length <<= 1
+
+        if invert:
+            inv_n = 1.0 / n
+            a = [val * inv_n for val in a]
+        return a
+
+    def fft1d(self, x: List[complex]) -> List[complex]:
+        """Computes the exact prime-length-N forward 1D DFT."""
+        if len(x) != self.N:
+            raise ValueError(f"Expected input length {self.N}, got {len(x)}")
+
+        a = [0j] * self.M
+        for n in range(self.N):
+            a[n] = x[n] * self.chirp_neg[n]
+
+        fft_a = self._radix2_fft(a, invert=False)
+        c = [fft_a[i] * self.fft_b[i] for i in range(self.M)]
+        conv = self._radix2_fft(c, invert=True)
+
+        return [conv[k] * self.chirp_neg[k] for k in range(self.N)]
+
+    def ifft1d(self, X: List[complex]) -> List[complex]:
+        """Computes the exact prime-length-N inverse 1D DFT via conjugate symmetry."""
+        conj_in = [val.conjugate() for val in X]
+        transformed = self.fft1d(conj_in)
+        inv_n = 1.0 / self.N
+        return [val.conjugate() * inv_n for val in transformed]
+
+    def rfft1d(self, x_real: List[float]) -> List[complex]:
+        """
+        Real-input 1D Prime-FFT returning the non-redundant half-spectrum up to
+        the totient center median m_c = phi(N) // 2 (length (N + 1) // 2).
+        """
+        full_spec = self.fft1d([complex(v, 0.0) for v in x_real])
+        # Enforce pure real DC component and return [0 .. m_c]
+        half_spec = [complex(full_spec[0].real, 0.0)] + full_spec[1 : self.half_spectrum_len]
+        return half_spec
+
+    def irfft1d(self, half_spec: List[complex]) -> List[float]:
+        """
+        Reconstructs a strictly real prime-length-N spatial signal from its
+        half-spectrum [0 .. m_c] by enforcing exact Hermitian conjugate symmetry
+        X[N - k] = conj(X[k]) across the totient center median m_c.
+        """
+        if len(half_spec) != self.half_spectrum_len:
+            raise ValueError(
+                f"Expected half-spectrum length {self.half_spectrum_len}, got {len(half_spec)}"
+            )
+
+        full_spec: List[complex] = [0j] * self.N
+        full_spec[0] = complex(half_spec[0].real, 0.0)
+        for k in range(1, self.half_spectrum_len):
+            val = half_spec[k]
+            full_spec[k] = val
+            full_spec[self.N - k] = val.conjugate()
+
+        # Conjugate-symmetry inverse DFT eliminates floating-point imaginary drift
+        conj_in = [val.conjugate() for val in full_spec]
+        transformed = self.fft1d(conj_in)
+        inv_n = 1.0 / self.N
+        return [transformed[n].real * inv_n for n in range(self.N)]
+
+    def rfft2d(self, real_grid: List[List[float]]) -> List[List[complex]]:
+        """
+        2D Real Prime-FFT exploiting Hermitian symmetry across the totient median m_c:
+          1. Transforms all N rows via `rfft1d` -> N x ((N+1)//2) complex matrix
+          2. Transforms ONLY the (N+1)//2 independent columns via `fft1d` (~2x faster)
+        """
+        row_half = [self.rfft1d(row) for row in real_grid]
+        freq_half = [[0j] * self.half_spectrum_len for _ in range(self.N)]
+        for c in range(self.half_spectrum_len):
+            col = [row_half[r][c] for r in range(self.N)]
+            col_fft = self.fft1d(col)
+            for r in range(self.N):
+                freq_half[r][c] = col_fft[r]
+        return freq_half
+
+    def irfft2d(self, freq_half: List[List[complex]]) -> List[List[float]]:
+        """
+        Inverse 2D Real Prime-FFT reconstructing the N x N real spatial grid from
+        the N x ((N+1)//2) half-spectrum using conjugate-symmetry unfolding.
+        """
+        inv_cols = [[0j] * self.half_spectrum_len for _ in range(self.N)]
+        for c in range(self.half_spectrum_len):
+            col = [freq_half[r][c] for r in range(self.N)]
+            col_ifft = self.ifft1d(col)
+            for r in range(self.N):
+                inv_cols[r][c] = col_ifft[r]
+
+        return [self.irfft1d(inv_cols[r]) for r in range(self.N)]
+
+
+# ==============================================================================
+# 3. GOLDEN-ANGLE LIBRA BALANCE SCALE & NON-DESTRUCTIVE MERKLE ASSET TREE
+# ==============================================================================
+
+@dataclass
+class TwinNode:
+    """Represents a physical, structural, or agentic entity in the digital twin."""
+    node_id: str
+    label: str
+    layer: int                      # 0: Root Product, 1: Agent, 2: Story/Zone, 3: Structural Element/Sensor
+    node_type: str                  # e.g., 'product', 'agent', 'story', 'column', 'beam', 'damper', 'sensor'
+    parent_id: Optional[str] = None
+    prime_id: int = 2               # Assigned unique prime index for coprime spectral weighting
+    stiffness_prior: float = 1.0    # Nominal normalized structural stiffness (k_0)
+    stiffness_est: float = 1.0      # Posterior calibrated stiffness (k_hat)
+    uncertainty: float = 0.12       # Posterior standard deviation (sigma_k)
+    health_index: float = 1.0       # Predictive maintenance health score [0.0, 1.0]
+    is_reanchored_orphan: bool = False  # True if preserved via Libra scale after parent removal
+    x: float = 0.0                  # 2D Force-directed X coordinate
+    y: float = 0.0                  # 2D Force-directed Y coordinate
+    vx: float = 0.0                 # X velocity
+    vy: float = 0.0                 # Y velocity
+    merkle_hash: str = ""           # Cryptographic state digest
+
+    def compute_leaf_hash(self) -> str:
+        """Computes a deterministic SHA-256 digest of the node's intrinsic & calibrated state."""
+        payload = (
+            f"{self.node_id}|{self.layer}|{self.node_type}|{self.parent_id}|{self.prime_id}|"
+            f"{self.stiffness_est:.6f}|{self.uncertainty:.6f}|{self.health_index:.6f}"
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+@dataclass
+class TwinEdge:
+    """Represents a physical, causal, or dependency coupling between two TwinNodes."""
+    source: str
+    target: str
+    relation: str                   # e.g., 'ORCHESTRATES', 'SUPPORTS', 'LOAD_PATH', 'CALIBRATES', 'LIBRA_REANCHOR'
+    weight: float = 1.0             # Totient-prime coupling strength / spring constant multiplier
+    prime_product: int = 6          # Product p_source * p_target identifying unique harmonic pair
+
+
+class GoldenAngleLibraBalancer:
+    """
+    Deterministic Libra Scale evaluating radial moment equilibrium on golden-angle
+    coordinates (theta_k = k * 2*pi / phi^2, where phi = (1 + sqrt(5)) / 2):
+      - Measures structural mass-moment vector M = sum(m_i * r_i) across the graph,
+        where node mass m_i = stiffness_est * health_index * log(prime_id).
+      - Computes a dimensionless Libra Imbalance Ratio Lambda_L in [0.0, 1.0].
+      - When a parent asset is removed, decides deterministically whether each
+        descendant should be preserved and re-anchored to the golden-angle sector
+        that minimizes Libra torque imbalance (retaining its calibrated MCMC posterior)
+        or pruned if completely disconnected/obsolete.
+    """
+
+    GOLDEN_ANGLE: float = math.pi * (3.0 - math.sqrt(5.0))  # ~2.399963229728653 rad
+
+    @classmethod
+    def golden_coordinates(cls, ordinal_index: int, layer: int, base_radius: float = 48.0) -> Tuple[float, float]:
+        """Deterministically maps an ordinal index and layer to a golden-angle spiral point."""
+        theta = ordinal_index * cls.GOLDEN_ANGLE
+        radius = layer * base_radius
+        return radius * math.cos(theta), radius * math.sin(theta)
+
+    @classmethod
+    def evaluate_libra_equilibrium(cls, nodes: Dict[str, TwinNode]) -> dict:
+        """
+        Evaluates the 2D rotational torque & center-of-mass equilibrium across all nodes.
+        Returns torque vector (tau_x, tau_y), total mass, and Libra Balance Score [0, 1].
+        """
+        total_mass = 0.0
+        moment_x = 0.0
+        moment_y = 0.0
+        radial_sum = 0.0
+
+        for node in nodes.values():
+            mass = max(0.05, node.stiffness_est * node.health_index) * (
+                1.0 + 0.15 * math.log(max(2, node.prime_id))
+            )
+            r = math.hypot(node.x, node.y)
+            total_mass += mass
+            moment_x += mass * node.x
+            moment_y += mass * node.y
+            radial_sum += mass * max(1.0, r)
+
+        if total_mass <= 1e-9:
+            return {"imbalanceRatio": 0.0, "balanceScore": 1.0, "centerOfMass": (0.0, 0.0)}
+
+        com_x = moment_x / total_mass
+        com_y = moment_y / total_mass
+        imbalance_ratio = min(1.0, math.hypot(moment_x, moment_y) / max(1.0, radial_sum))
+        balance_score = round(1.0 - imbalance_ratio, 6)
+
+        return {
+            "imbalanceRatio": round(imbalance_ratio, 6),
+            "balanceScore": balance_score,
+            "centerOfMass": (round(com_x, 3), round(com_y, 3)),
+        }
+
+    @classmethod
+    def judge_orphan_retention(
+        cls,
+        orphan: TwinNode,
+        remaining_nodes: Dict[str, TwinNode],
+        has_active_telemetry: bool,
+        imbalance_threshold: float = 0.42,
+    ) -> Tuple[bool, Optional[str], Tuple[float, float]]:
+        """
+        Deterministically judges whether an orphaned descendant should be retained
+        (preserving its Bayesian posterior stiffness & uncertainty) and re-anchored
+        to the stabilizing ancestor that best restores Libra scale balance.
+        """
+        # Retain if the descendant carries live sensor telemetry or calibrated structural state
+        is_viable = has_active_telemetry or (
+            orphan.node_type in ("column", "beam", "joint", "damper", "actuator", "sensor")
+            and orphan.health_index > 0.15
+        )
+        if not is_viable or not remaining_nodes:
+            return False, None, (orphan.x, orphan.y)
+
+        eq = cls.evaluate_libra_equilibrium(remaining_nodes)
+        com_x, com_y = eq["centerOfMass"]
+
+        # Select candidate parent in an upper layer (layer < orphan.layer) that minimizes
+        # angular alignment with the existing center-of-mass drift (counter-balancing the Libra scale)
+        candidates = [
+            n for n in remaining_nodes.values()
+            if n.layer < orphan.layer and n.node_type in ("product", "agent", "story", "foundation")
+        ]
+        if not candidates:
+            candidates = list(remaining_nodes.values())
+
+        best_parent = min(
+            candidates,
+            key=lambda c: (
+                abs(c.layer - (orphan.layer - 1)) * 50.0
+                + (c.x * com_x + c.y * com_y)  # Negative dot product counter-balances CoM drift
+            ),
+        )
+
+        # Compute deterministic golden-angle counter-balance position
+        counter_angle = math.atan2(-com_y, -com_x) if eq["imbalanceRatio"] > imbalance_threshold else (
+            orphan.prime_id * cls.GOLDEN_ANGLE
+        )
+        radius = orphan.layer * 48.0
+        new_pos = (radius * math.cos(counter_angle), radius * math.sin(counter_angle))
+        return True, best_parent.node_id, new_pos
+
+
+class MerkleAssetTree:
+    """
+    Organizes hierarchical twin nodes into parent-child branches, constructs a
+    bottom-up SHA-256 Merkle tree, and supports Libra-judged non-destructive
+    orphan re-anchoring so calibrated MCMC posteriors are never unnecessarily lost.
+    """
+
+    def __init__(self) -> None:
+        self.nodes: Dict[str, TwinNode] = {}
+        self.children_map: Dict[Optional[str], List[str]] = {}
+        self.merkle_root: str = ""
+
+    def upsert_node(self, node: TwinNode) -> None:
+        """Creates or updates a TwinNode using deterministic golden-angle initialization."""
+        if node.node_id not in self.nodes and node.x == 0.0 and node.y == 0.0:
+            node.x, node.y = GoldenAngleLibraBalancer.golden_coordinates(
+                ordinal_index=len(self.nodes),
+                layer=node.layer,
+            )
+
+        node.merkle_hash = node.compute_leaf_hash()
+        self.nodes[node.node_id] = node
+        self._rebuild_hierarchy()
+
+    def remove_node(
+        self,
+        node_id: str,
+        cascade: bool = False,
+        active_telemetry_ids: Optional[set] = None,
+    ) -> dict:
+        """
+        Removes `node_id`. When `cascade=False` (default), evaluates each descendant
+        on the Golden-Angle Libra Scale to re-anchor viable descendants rather than
+        destroying their calibrated Bayesian MCMC posteriors.
+        """
+        if node_id not in self.nodes:
+            return {"removed": [], "reanchored": []}
+
+        active_ids = active_telemetry_ids or set()
+        direct_children = list(self.children_map.get(node_id, []))
+        self.nodes.pop(node_id, None)
+
+        removed_ids = [node_id]
+        reanchored_records = []
+
+        if cascade:
+            queue = list(direct_children)
+            while queue:
+                curr = queue.pop(0)
+                queue.extend(self.children_map.get(curr, []))
+                if self.nodes.pop(curr, None) is not None:
+                    removed_ids.append(curr)
+        else:
+            # Non-destructive Libra judgment for immediate descendants
+            for child_id in direct_children:
+                child = self.nodes.get(child_id)
+                if child is None:
+                    continue
+                keep, new_parent_id, (nx, ny) = GoldenAngleLibraBalancer.judge_orphan_retention(
+                    orphan=child,
+                    remaining_nodes=self.nodes,
+                    has_active_telemetry=(child_id in active_ids),
+                )
+                if keep and new_parent_id is not None:
+                    child.parent_id = new_parent_id
+                    child.is_reanchored_orphan = True
+                    child.x, child.y = nx, ny
+                    reanchored_records.append({
+                        "nodeId": child_id,
+                        "newParentId": new_parent_id,
+                        "preservedStiffness": round(child.stiffness_est, 4),
+                    })
+                else:
+                    # Prune only non-viable orphans and their sub-branches
+                    sub_report = self.remove_node(child_id, cascade=True)
+                    removed_ids.extend(sub_report["removed"])
+
+        self._rebuild_hierarchy()
+        return {"removed": removed_ids, "reanchored": reanchored_records}
+
+    def _rebuild_hierarchy(self) -> None:
+        """Reconstructs adjacency lists for the hierarchical tree and updates Merkle root."""
+        self.children_map = {}
+        for nid, node in self.nodes.items():
+            self.children_map.setdefault(node.parent_id, []).append(nid)
+        self.merkle_root = self.compute_merkle_root()
+
+    def compute_merkle_root(self) -> str:
+        """Computes a binary SHA-256 Merkle Root over all sorted node leaf hashes."""
+        if not self.nodes:
+            return hashlib.sha256(b"EMPTY_TWIN").hexdigest()
+
+        layer_hashes: List[str] = []
+        for nid in sorted(self.nodes.keys()):
+            leaf = self.nodes[nid].compute_leaf_hash()
+            self.nodes[nid].merkle_hash = leaf
+            layer_hashes.append(leaf)
+
+        while len(layer_hashes) > 1:
+            if len(layer_hashes) % 2 == 1:
+                layer_hashes.append(layer_hashes[-1])
+            next_layer: List[str] = []
+            for i in range(0, len(layer_hashes), 2):
+                combined = (layer_hashes[i] + layer_hashes[i + 1]).encode("utf-8")
+                next_layer.append(hashlib.sha256(combined).hexdigest())
+            layer_hashes = next_layer
+
+        return layer_hashes[0]
+
+    def export_nested_tree(self, parent_id: Optional[str] = None) -> List[dict]:
+        """Translates flat nodes into a nested JSON tree for front-end hierarchy widgets."""
+        branch = []
+        for nid in self.children_map.get(parent_id, []):
+            node = self.nodes[nid]
+            branch.append({
+                "id": node.node_id,
+                "label": node.label,
+                "layer": node.layer,
+                "type": node.node_type,
+                "primeId": node.prime_id,
+                "stiffnessEst": round(node.stiffness_est, 4),
+                "healthIndex": round(node.health_index, 4),
+                "reanchoredOrphan": node.is_reanchored_orphan,
+                "merkleHash": node.merkle_hash[:12],
+                "children": self.export_nested_tree(nid),
+            })
+        return branch
+
+
+# ==============================================================================
+# 4. ADAPTIVE METROPOLIS-HASTINGS BAYESIAN STRUCTURAL CALIBRATOR
+# ==============================================================================
+
+class BayesianStructuralCalibrator:
+    """
+    Performs online Bayesian calibration of structural stiffness parameters (theta)
+    given noisy modal frequency sensor observations (y_obs).
+
+    Enhancements for Autonomous Interval Execution:
+      - Warm-Start Posterior Propagation: Uses the previous interval's calibrated
+        posterior estimate as the Markov chain's initial state, drastically cutting
+        burn-in requirements while preserving historical memory.
+      - Robbins-Monro Adaptive Proposal Scaling: Dynamically tunes the Gaussian
+        random-walk step size toward the optimal 1D acceptance rate (~0.44),
+        accelerating MCMC convergence during both steady-state and sudden damage.
+    """
+
+    def __init__(self, sigma_obs: float = 0.03, initial_step: float = 0.032) -> None:
+        self.sigma_obs = sigma_obs
+        self.initial_step = initial_step
+
+    @staticmethod
+    def forward_structural_model(stiffness: float, base_freq: float = 12.0) -> float:
+        """
+        Reduced-order physical forward model M(theta):
+            f_n(k) = f_0 * sqrt(k)
+        """
+        k_safe = max(1e-4, stiffness)
+        return base_freq * math.sqrt(k_safe)
+
+    def _log_posterior(
+        self,
+        theta: float,
+        observations: List[float],
+        mu_prior: float,
+        sigma_prior: float,
+        base_freq: float,
+    ) -> float:
+        """Evaluates unnormalized log-posterior: log p(y | theta) + log p(theta)."""
+        if theta <= 0.05:
+            return -float("inf")
+
+        pred = self.forward_structural_model(theta, base_freq=base_freq)
+        inv_var_obs = 1.0 / (self.sigma_obs * self.sigma_obs)
+        log_lik = -0.5 * inv_var_obs * sum((y - pred) ** 2 for y in observations)
+        log_prior = -0.5 * ((theta - mu_prior) / sigma_prior) ** 2
+        return log_lik + log_prior
+
+    def calibrate_parameter(
+        self,
+        node: TwinNode,
+        observations: List[float],
+        base_freq: float = 12.0,
+        n_samples: int = 240,
+        burn_in: int = 60,
+    ) -> Tuple[float, float, float, float]:
+        """
+        Runs an adaptive Metropolis-Hastings random-walk sampler and returns:
+          (posterior_mean, posterior_std, health_ratio, acceptance_rate)
+        """
+        # Warm-start from preserved posterior estimate (if re-anchored or previously calibrated)
+        current_theta = node.stiffness_est
+        mu_prior = node.stiffness_prior
+        sigma_prior = max(0.05, node.uncertainty)
+        step_size = self.initial_step
+
+        current_lp = self._log_posterior(
+            current_theta, observations, mu_prior, sigma_prior, base_freq
+        )
+        accepted_samples: List[float] = []
+        accepted_count = 0
+        total_steps = n_samples + burn_in
+
+        for step in range(total_steps):
+            candidate = current_theta + random.gauss(0.0, step_size)
+            candidate_lp = self._log_posterior(
+                candidate, observations, mu_prior, sigma_prior, base_freq
+            )
+
+            log_alpha = candidate_lp - current_lp
+            if math.log(max(1e-12, random.random())) < log_alpha:
+                current_theta = candidate
+                current_lp = candidate_lp
+                accepted_count += 1
+                if step < burn_in:
+                    step_size = min(0.15, step_size * 1.04)
+            elif step < burn_in:
+                step_size = max(0.005, step_size * 0.97)
+
+            if step >= burn_in:
+                accepted_samples.append(current_theta)
+
+        posterior_mean = sum(accepted_samples) / len(accepted_samples)
+        variance = sum((s - posterior_mean) ** 2 for s in accepted_samples) / len(accepted_samples)
+        posterior_std = math.sqrt(max(1e-6, variance))
+
+        health_ratio = min(1.0, max(0.0, posterior_mean / max(1e-4, node.stiffness_prior)))
+        acceptance_rate = accepted_count / float(total_steps)
+        return posterior_mean, posterior_std, health_ratio, acceptance_rate
+
+
+# ==============================================================================
+# 5. CONJUGATE-SYMMETRY PRIME-FFT t-FDP & CUSTOM CENTERING FORCE SOLVER
+# ==============================================================================
+
+class PrimeFFTTFDPLayoutEngine:
+    """
+    Computes Student's t-Distribution Force-Directed Placement (t-FDP) repulsive
+    fields via Conjugate-Symmetry 2D Prime-Length FFT (`rfft2d` / `irfft2d`) on a
+    P x P prime grid, coupled with totient-prime springs and a multi-layer custom
+    centering force.
+    """
+
+    def __init__(
+        self,
+        grid_prime: int = 31,
+        domain_half_width: float = 320.0,
+        nu: float = 1.0,
+        repulsion_strength: float = 2200.0,
+        attraction_strength: float = 0.048,
+        ideal_edge_length: float = 78.0,
+        damping: float = 0.80,
+    ) -> None:
+        self.P: int = TotientMedianSpectralWeighter.next_prime(grid_prime)
+        self.fft_solver = TotientConjugatePrimeFFT(self.P)
+        self.domain_half_width = domain_half_width
+        self.cell_size = (2.0 * domain_half_width) / self.P
+
+        self.nu = nu
+        self.repulsion_strength = repulsion_strength
+        self.attraction_strength = attraction_strength
+        self.ideal_edge_length = ideal_edge_length
+        self.damping = damping
+
+        # Precompute half-spectrum 2D FFT of the real Student's t-force kernels
+        self.kernel_fx_half, self.kernel_fy_half = self._build_t_force_spectral_kernels()
+
+    def _build_t_force_spectral_kernels(
+        self,
+    ) -> Tuple[List[List[complex]], List[List[complex]]]:
+        """
+        Evaluates the 2D Student's t-distribution repulsive force kernel on a periodic
+        prime grid P x P and transforms both real force grids into half-spectrum
+        Fourier space (P x ((P+1)//2)) via `rfft2d`.
+        """
+        kx_grid: List[List[float]] = [[0.0] * self.P for _ in range(self.P)]
+        ky_grid: List[List[float]] = [[0.0] * self.P for _ in range(self.P)]
+
+        half_p = self.fft_solver.center_median  # (P - 1) // 2
+        exponent = (self.nu + 1.0) / 2.0
+
+        for iy in range(self.P):
+            dy_idx = iy if iy <= half_p else iy - self.P
+            dy = dy_idx * self.cell_size
+            for ix in range(self.P):
+                dx_idx = ix if ix <= half_p else ix - self.P
+                dx = dx_idx * self.cell_size
+
+                dist_sq = dx * dx + dy * dy
+                if dist_sq >= 1e-12:
+                    dist = math.sqrt(dist_sq)
+                    t_kernel = (
+                        1.0 + dist_sq / (self.nu * (self.ideal_edge_length ** 2))
+                    ) ** (-exponent)
+                    f_mag = self.repulsion_strength * (dist / self.ideal_edge_length) * t_kernel
+                    kx_grid[iy][ix] = f_mag * (dx / dist)
+                    ky_grid[iy][ix] = f_mag * (dy / dist)
+
+        return self.fft_solver.rfft2d(kx_grid), self.fft_solver.rfft2d(ky_grid)
+
+    def _compute_fft_repulsive_forces(
+        self, nodes: Dict[str, TwinNode]
+    ) -> Dict[str, List[float]]:
+        """
+        Computes repulsive forces for all nodes simultaneously via Conjugate-Symmetry
+        2D Prime-FFT (`rfft2d` -> half-spectrum pointwise product -> `irfft2d`),
+        eliminating half of the column FFTs and enforcing zero imaginary drift.
+        """
+        density: List[List[float]] = [[0.0] * self.P for _ in range(self.P)]
+        node_grid_coords: Dict[str, Tuple[int, int, int, int, float, float]] = {}
+
+        # Step 1: Bilinear Cloud-In-Cell Splatting
+        for nid, node in nodes.items():
+            u = ((node.x + self.domain_half_width) / self.cell_size) % self.P
+            v = ((node.y + self.domain_half_width) / self.cell_size) % self.P
+
+            ix0 = int(math.floor(u)) % self.P
+            iy0 = int(math.floor(v)) % self.P
+            ix1 = (ix0 + 1) % self.P
+            iy1 = (iy0 + 1) % self.P
+
+            tx = u - math.floor(u)
+            ty = v - math.floor(v)
+
+            charge = 1.0 + 0.08 * math.log(max(2, node.prime_id))
+
+            density[iy0][ix0] += (1.0 - tx) * (1.0 - ty) * charge
+            density[iy0][ix1] += tx * (1.0 - ty) * charge
+            density[iy1][ix0] += (1.0 - tx) * ty * charge
+            density[iy1][ix1] += tx * ty * charge
+
+            node_grid_coords[nid] = (ix0, iy0, ix1, iy1, tx, ty)
+
+        # Step 2 & 3: Half-Spectrum 2D Real Prime-FFT & Spectral Multiplication
+        rho_half = self.fft_solver.rfft2d(density)
+        half_cols = self.fft_solver.half_spectrum_len
+
+        fx_hat = [
+            [rho_half[r][c] * self.kernel_fx_half[r][c] for c in range(half_cols)]
+            for r in range(self.P)
+        ]
+        fy_hat = [
+            [rho_half[r][c] * self.kernel_fy_half[r][c] for c in range(half_cols)]
+            for r in range(self.P)
+        ]
+
+        # Step 4: Conjugate-Symmetry Inverse 2D Real Prime-FFT (Exact Real Output)
+        fx_grid = self.fft_solver.irfft2d(fx_hat)
+        fy_grid = self.fft_solver.irfft2d(fy_hat)
+
+        # Step 5: Bilinear Interpolation back to Node Positions
+        rep_forces: Dict[str, List[float]] = {}
+        for nid, (ix0, iy0, ix1, iy1, tx, ty) in node_grid_coords.items():
+            w00 = (1.0 - tx) * (1.0 - ty)
+            w10 = tx * (1.0 - ty)
+            w01 = (1.0 - tx) * ty
+            w11 = tx * ty
+
+            fx = (
+                w00 * fx_grid[iy0][ix0]
+                + w10 * fx_grid[iy0][ix1]
+                + w01 * fx_grid[iy1][ix0]
+                + w11 * fx_grid[iy1][ix1]
+            )
+            fy = (
+                w00 * fy_grid[iy0][ix0]
+                + w10 * fy_grid[iy0][ix1]
+                + w01 * fy_grid[iy1][ix0]
+                + w11 * fy_grid[iy1][ix1]
+            )
+            rep_forces[nid] = [fx, fy]
+
+        return rep_forces
+
+    def step(self, nodes: Dict[str, TwinNode], edges: List[TwinEdge], dt: float = 0.14) -> float:
+        """
+        Advances the coupled Conjugate-Symmetry Prime-FFT t-FDP + Custom Centering
+        Force simulation by one time step `dt` and returns total kinetic energy.
+        """
+        forces = self._compute_fft_repulsive_forces(nodes)
+
+        # 2. Totient-Prime Attractive Spring Forces (Coupled with Calibrated Structural Health)
+        for edge in edges:
+            if edge.source not in nodes or edge.target not in nodes:
+                continue
+            ns = nodes[edge.source]
+            nt = nodes[edge.target]
+
+            dx = nt.x - ns.x
+            dy = nt.y - ns.y
+            dist = math.sqrt(dx * dx + dy * dy + 1e-6)
+
+            degradation_stretch = 1.0 + 0.70 * (1.0 - min(ns.health_index, nt.health_index))
+            target_len = self.ideal_edge_length * degradation_stretch
+            displacement = dist - target_len
+
+            f_attr = self.attraction_strength * edge.weight * displacement
+            fx = f_attr * (dx / dist)
+            fy = f_attr * (dy / dist)
+
+            forces[edge.source][0] += fx
+            forces[edge.source][1] += fy
+            forces[edge.target][0] -= fx
+            forces[edge.target][1] -= fy
+
+        # 3. Custom Self-Model Centering Force (Stabilizing Layer 0, Layer 1, and Story Rings)
+        for nid, node in nodes.items():
+            r = math.sqrt(node.x * node.x + node.y * node.y + 1e-6)
+            if node.layer == 0:
+                k_center = 1.40
+                forces[nid][0] -= k_center * node.x
+                forces[nid][1] -= k_center * node.y
+            elif node.layer == 1:
+                target_r1 = 68.0
+                k_orbit = 0.42
+                radial_error = r - target_r1
+                forces[nid][0] -= k_orbit * radial_error * (node.x / r)
+                forces[nid][1] -= k_orbit * radial_error * (node.y / r)
+            elif node.layer == 2:
+                target_r2 = 135.0
+                k_story = 0.14
+                radial_error = r - target_r2
+                forces[nid][0] -= k_story * radial_error * (node.x / r)
+                forces[nid][1] -= k_story * radial_error * (node.y / r)
+            else:
+                k_global = 0.05
+                forces[nid][0] -= k_global * node.x
+                forces[nid][1] -= k_global * node.y
+
+        # 4. Damped Velocity Integration
+        total_kinetic_energy = 0.0
+        for nid, node in nodes.items():
+            node.vx = (node.vx + forces[nid][0] * dt) * self.damping
+            node.vy = (node.vy + forces[nid][1] * dt) * self.damping
+            node.x += node.vx * dt
+            node.y += node.vy * dt
+            total_kinetic_energy += 0.5 * (node.vx ** 2 + node.vy ** 2)
+
+        return total_kinetic_energy
+
+
+# ==============================================================================
+# 6. AUTONOMOUS SELF-EVOLVING DIGITAL TWIN & REACTIVE BERRY STATE TRANSLATOR
+# ==============================================================================
+
+class AutonomousDigitalTwin:
+    """
+    Unifies TotientMedianSpectralWeighter, PrimeFFTTFDPLayoutEngine,
+    GoldenAngleLibraBalancer, MerkleAssetTree, and BayesianStructuralCalibrator
+    with nanosecond interval telemetry profiling.
+    """
+
+    def __init__(
+        self,
+        twin_name: str,
+        fft_grid_prime: int = 31,
+        high_prime_modulus: int = 104729,
+        theme_mode: str = "dark",
+    ) -> None:
+        self.twin_name = twin_name
+        self.theme_mode = theme_mode
+        self.high_prime_modulus = TotientMedianSpectralWeighter.next_prime(high_prime_modulus)
+
+        self.tree = MerkleAssetTree()
+        self.calibrator = BayesianStructuralCalibrator()
+        self.layout_engine = PrimeFFTTFDPLayoutEngine(grid_prime=fft_grid_prime)
+        self.edges: List[TwinEdge] = []
+        self.epoch: int = 0
+        self._next_prime_cursor: int = 2
+
+        self.story_base_frequencies: Dict[str, float] = {
+            "story_1": 6.40,
+            "story_2": 12.00,
+            "story_3": 18.50,
+        }
+
+    def _allocate_next_prime(self) -> int:
+        p = TotientMedianSpectralWeighter.next_prime(self._next_prime_cursor)
+        self._next_prime_cursor = p + 1
+        return p
+
+    def add_asset(self, node: TwinNode) -> None:
+        """Assigns a unique prime index if unassigned and inserts into the Merkle tree."""
+        if node.prime_id <= 2 and len(self.tree.nodes) > 0:
+            node.prime_id = self._allocate_next_prime()
+        elif len(self.tree.nodes) == 0:
+            node.prime_id = self._allocate_next_prime()
+        self.tree.upsert_node(node)
+
+    def remove_asset_with_libra_judgment(
+        self,
+        node_id: str,
+        cascade: bool = False,
+        active_telemetry_ids: Optional[set] = None,
+    ) -> dict:
+        """
+        Removes a structural subsystem or agent while judging orphaned descendants
+        on the Golden-Angle Libra Scale so viable sensors/members retain their
+        calibrated Bayesian MCMC posteriors and automatically re-link.
+        """
+        report = self.tree.remove_node(
+            node_id=node_id,
+            cascade=cascade,
+            active_telemetry_ids=active_telemetry_ids,
+        )
+        removed_set = set(report["removed"])
+        self.edges = [
+            e for e in self.edges if e.source not in removed_set and e.target not in removed_set
+        ]
+        for item in report["reanchored"]:
+            self.link_assets(
+                source=item["newParentId"],
+                target=item["nodeId"],
+                relation="LIBRA_REANCHOR",
+                base_stiffness=1.05,
+            )
+        return report
+
+    def link_assets(
+        self,
+        source: str,
+        target: str,
+        relation: str,
+        base_stiffness: float = 1.0,
+    ) -> None:
+        """Creates a dependency/load-path edge weighted via Euler's totient center median."""
+        if source not in self.tree.nodes or target not in self.tree.nodes:
+            raise KeyError(f"Both endpoints ({source}, {target}) must exist before linking.")
+
+        p_src = self.tree.nodes[source].prime_id
+        p_tgt = self.tree.nodes[target].prime_id
+        totient_weight = TotientMedianSpectralWeighter.compute_totient_prime_weight(
+            low_prime=p_src,
+            target_prime=p_tgt,
+            high_prime_modulus=self.high_prime_modulus,
+            base_stiffness=base_stiffness,
+        )
+        self.edges.append(
+            TwinEdge(
+                source=source,
+                target=target,
+                relation=relation,
+                weight=totient_weight,
+                prime_product=p_src * p_tgt,
+            )
+        )
+
+    def _resolve_base_frequency(self, node_id: str) -> float:
+        """Determines nominal modal frequency for a node based on its story branch."""
+        curr: Optional[str] = node_id
+        visited = set()
+        while curr is not None and curr in self.tree.nodes and curr not in visited:
+            visited.add(curr)
+            if curr in self.story_base_frequencies:
+                return self.story_base_frequencies[curr]
+            curr = self.tree.nodes[curr].parent_id
+        return 12.0
+
+    def run_autonomous_interval(
+        self,
+        telemetry_stream: Dict[str, List[float]],
+        layout_iterations: int = 20,
+    ) -> dict:
+        """
+        Executes one self-evolving operational interval with high-resolution
+        latency & Libra equilibrium telemetry:
+          1. Warm-start Adaptive Metropolis-Hastings MCMC stiffness calibration
+          2. Golden-Angle Libra Scale equilibrium evaluation
+          3. Cryptographic SHA-256 Merkle root synchronization
+          4. Conjugate-Symmetry Prime-FFT t-FDP + Custom Centering Force relaxation
+          5. Reactive Berry-compatible JSON state translation
+        """
+        t_start = time.perf_counter_ns()
+        self.epoch += 1
+        alerts: List[dict] = []
+        mcmc_diagnostics: Dict[str, dict] = {}
+
+        # Step 1: Adaptive Bayesian Calibration on Observed Telemetry
+        t_bayes_start = time.perf_counter_ns()
+        for node_id, sensor_readings in telemetry_stream.items():
+            if node_id in self.tree.nodes and sensor_readings:
+                node = self.tree.nodes[node_id]
+                f0 = self._resolve_base_frequency(node_id)
+                k_mean, k_std, health, acc_rate = self.calibrator.calibrate_parameter(
+                    node, sensor_readings, base_freq=f0
+                )
+                node.stiffness_est = k_mean
+                node.uncertainty = k_std
+                node.health_index = health
+                mcmc_diagnostics[node_id] = {
+                    "acceptanceRate": round(acc_rate, 3),
+                    "reanchoredOrphan": node.is_reanchored_orphan,
+                }
+
+                if health < 0.85:
+                    alerts.append({
+                        "nodeId": node.node_id,
+                        "label": node.label,
+                        "primeId": node.prime_id,
+                        "severity": "CRITICAL" if health < 0.68 else "WARNING",
+                        "calibratedStiffness": round(k_mean, 4),
+                        "uncertainty": round(k_std, 4),
+                        "healthIndex": round(health, 4),
+                    })
+        t_bayes_ms = (time.perf_counter_ns() - t_bayes_start) / 1e6
+
+        # Step 2: Golden-Angle Libra Balance Evaluation
+        libra_metrics = GoldenAngleLibraBalancer.evaluate_libra_equilibrium(self.tree.nodes)
+
+        # Step 3: Recompute Cryptographic Merkle Root
+        new_merkle_root = self.tree.compute_merkle_root()
+
+        # Step 4: Relax Conjugate-Symmetry Prime-FFT t-FDP Layout
+        t_fft_start = time.perf_counter_ns()
+        kinetic_energy = 0.0
+        for _ in range(layout_iterations):
+            kinetic_energy = self.layout_engine.step(self.tree.nodes, self.edges)
+        t_fft_ms = (time.perf_counter_ns() - t_fft_start) / 1e6
+
+        total_ms = (time.perf_counter_ns() - t_start) / 1e6
+        timing_profile = {
+            "totalIntervalMs": round(total_ms, 3),
+            "bayesianMcmcMs": round(t_bayes_ms, 3),
+            "primeFftLayoutMs": round(t_fft_ms, 3),
+            "mcmcDiagnostics": mcmc_diagnostics,
+        }
+
+        return self.translate_to_berry_state(
+            kinetic_energy=kinetic_energy,
+            merkle_root=new_merkle_root,
+            alerts=alerts,
+            libra_metrics=libra_metrics,
+            timing_profile=timing_profile,
+        )
+
+    def translate_to_berry_state(
+        self,
+        kinetic_energy: float,
+        merkle_root: str,
+        alerts: List[dict],
+        libra_metrics: dict,
+        timing_profile: dict,
+    ) -> dict:
+        """Formats internal mathematical states into a unified reactive Berry JSON payload."""
+        palette = (
+            {"bg": "#111936", "paper": "#1a223f", "primary": "#7c4dff", "alert": "#ff5252"}
+            if self.theme_mode == "dark"
+            else {"bg": "#eef2f6", "paper": "#ffffff", "primary": "#673ab7", "alert": "#d32f2f"}
+        )
+
+        graph_nodes = [
+            {
+                "id": n.node_id,
+                "label": n.label,
+                "layer": n.layer,
+                "type": n.node_type,
+                "primeId": n.prime_id,
+                "x": round(n.x, 2),
+                "y": round(n.y, 2),
+                "stiffness": round(n.stiffness_est, 4),
+                "sigma": round(n.uncertainty, 4),
+                "health": round(n.health_index, 4),
+                "reanchoredOrphan": n.is_reanchored_orphan,
+                "merkleLeaf": n.merkle_hash[:12],
+            }
+            for n in self.tree.nodes.values()
+        ]
+
+        return {
+            "meta": {
+                "twinName": self.twin_name,
+                "epoch": self.epoch,
+                "timestamp": round(time.time(), 3),
+                "fftGridPrime": self.layout_engine.P,
+                "fftTotientPhi": self.layout_engine.fft_solver.phi_N,
+                "fftCenterMedian": self.layout_engine.fft_solver.center_median,
+                "highPrimeModulus": self.high_prime_modulus,
+                "merkleRoot": merkle_root,
+                "layoutEnergy": round(kinetic_energy, 5),
+                "libraScale": libra_metrics,
+                "performance": timing_profile,
+            },
+            "berryTheme": {
+                "mode": self.theme_mode,
+                "palette": palette,
+            },
+            "hierarchicalTree": self.tree.export_nested_tree(parent_id=None),
+            "forceDirectedCanvas": {
+                "algorithm": (
+                    f"TotientConjugatePrimeFFT(P={self.layout_engine.P}, "
+                    f"m_c={self.layout_engine.fft_solver.center_median})_t-FDP + LayerAnchorCentering"
+                ),
+                "nodes": graph_nodes,
+                "links": [asdict(e) for e in self.edges],
+            },
+            "predictiveMaintenanceAlerts": alerts,
+        }
+
+
+# ==============================================================================
+# 7. ENHANCED "3-STORY STEEL FRAME" SELF-MODEL BUILDER & SIMULATION
+# ==============================================================================
+
+def build_enhanced_three_story_steel_frame(
+    fft_grid_prime: int = 31,
+    high_prime_modulus: int = 104729,
+) -> AutonomousDigitalTwin:
+    """
+    Constructs a 4-layer hierarchical digital twin of an intelligent 3-Story Steel Frame
+    structure with base isolation, story bays, columns, moment girders, viscous dampers,
+    roof tuned mass damper, and triaxial modal sensors.
+    """
+    twin = AutonomousDigitalTwin(
+        twin_name="Enhanced_3_Story_Steel_Frame_DT",
+        fft_grid_prime=fft_grid_prime,
+        high_prime_modulus=high_prime_modulus,
+        theme_mode="dark",
+    )
+
+    # Layer 0: Root Product Anchor
+    twin.add_asset(TwinNode("root_frame", "3-Story Steel Frame", layer=0, node_type="product"))
+
+    # Layer 1: Autonomous Self-Model Agents
+    twin.add_asset(TwinNode("agent_fem", "FEM & Modal Mesh Agent", layer=1, node_type="agent", parent_id="root_frame"))
+    twin.add_asset(TwinNode("agent_bayes", "Bayesian Calibration Agent", layer=1, node_type="agent", parent_id="root_frame"))
+    twin.add_asset(TwinNode("agent_fft", "Totient-FFT Spectral Agent", layer=1, node_type="agent", parent_id="root_frame"))
+
+    # Layer 2: Structural Story Subsystems & Foundation
+    twin.add_asset(TwinNode("base_isolators", "Elastomeric Base Isolators", layer=2, node_type="foundation", parent_id="agent_fem"))
+    twin.add_asset(TwinNode("story_1", "Story 1: Ground Moment Bay", layer=2, node_type="story", parent_id="agent_fem"))
+    twin.add_asset(TwinNode("story_2", "Story 2: Mid-Span Shear Bay", layer=2, node_type="story", parent_id="agent_fem"))
+    twin.add_asset(TwinNode("story_3", "Story 3: Upper Roof & TMD Bay", layer=2, node_type="story", parent_id="agent_fem"))
+
+    # Layer 3: Critical Structural Members, Actuators & Modal Sensors
+    twin.add_asset(TwinNode("s1_col_nw", "S1 NW Wide-Flange Column", layer=3, node_type="column", parent_id="story_1"))
+    twin.add_asset(TwinNode("s1_brace_chevron", "S1 Chevron Viscous Brace", layer=3, node_type="damper", parent_id="story_1"))
+    twin.add_asset(TwinNode("s1_accel_01", "S1 Triaxial Accelerometer", layer=3, node_type="sensor", parent_id="story_1"))
+
+    twin.add_asset(TwinNode("s2_girder_east", "S2 East Moment Girder", layer=3, node_type="beam", parent_id="story_2"))
+    twin.add_asset(TwinNode("s2_joint_core", "S2 Bolted Panel-Zone Joint", layer=3, node_type="joint", parent_id="story_2"))
+    twin.add_asset(TwinNode("s2_accel_02", "S2 Triaxial Accelerometer", layer=3, node_type="sensor", parent_id="story_2"))
+
+    twin.add_asset(TwinNode("s3_col_se", "S3 SE Perimeter Column", layer=3, node_type="column", parent_id="story_3"))
+    twin.add_asset(TwinNode("s3_roof_tmd", "S3 Active Tuned Mass Damper", layer=3, node_type="actuator", parent_id="story_3"))
+    twin.add_asset(TwinNode("s3_accel_03", "S3 Roof Modal Sensor", layer=3, node_type="sensor", parent_id="story_3"))
+
+    # Orchestration & Calibration Links (Totient-Prime Weighted)
+    twin.link_assets("root_frame", "agent_fem", "ORCHESTRATES", base_stiffness=1.3)
+    twin.link_assets("root_frame", "agent_bayes", "ORCHESTRATES", base_stiffness=1.3)
+    twin.link_assets("root_frame", "agent_fft", "ORCHESTRATES", base_stiffness=1.3)
+
+    # Physical Load-Path Hierarchy
+    twin.link_assets("base_isolators", "story_1", "SUPPORTS", base_stiffness=1.5)
+    twin.link_assets("story_1", "story_2", "LOAD_PATH", base_stiffness=1.4)
+    twin.link_assets("story_2", "story_3", "LOAD_PATH", base_stiffness=1.4)
+
+    # Story-to-Component Structural Couplings
+    for member in ("s1_col_nw", "s1_brace_chevron", "s1_accel_01"):
+        twin.link_assets("story_1", member, "CONTAINS", base_stiffness=1.1)
+    for member in ("s2_girder_east", "s2_joint_core", "s2_accel_02"):
+        twin.link_assets("story_2", member, "CONTAINS", base_stiffness=1.1)
+    for member in ("s3_col_se", "s3_roof_tmd", "s3_accel_03"):
+        twin.link_assets("story_3", member, "CONTAINS", base_stiffness=1.1)
+
+    # Cross-Story Inter-Member Load Paths & Agent Feedback Loops
+    twin.link_assets("s1_col_nw", "s2_joint_core", "AXIAL_TRANSFER", base_stiffness=1.25)
+    twin.link_assets("s2_joint_core", "s3_col_se", "AXIAL_TRANSFER", base_stiffness=1.25)
+    twin.link_assets("agent_bayes", "s2_joint_core", "CALIBRATES", base_stiffness=0.95)
+    twin.link_assets("agent_bayes", "s1_brace_chevron", "CALIBRATES", base_stiffness=0.95)
+    twin.link_assets("agent_fft", "s2_accel_02", "SPECTRAL_STREAM", base_stiffness=0.90)
+    twin.link_assets("agent_fft", "s3_roof_tmd", "DAMPING_CONTROL", base_stiffness=0.90)
+
+    return twin
+
+
+if __name__ == "__main__":
+    random.seed(42)
+
+    # 1. Verify Totient-Median Conjugate-Symmetry 1D & 2D Real Prime-FFT Accuracy
+    high_p = TotientMedianSpectralWeighter.next_prime(125)  # P = 127, phi(127) = 126, m_c = 63
+    fft_engine = TotientConjugatePrimeFFT(high_p)
+    real_sig = [math.sin(2.0 * math.pi * 5 * n / high_p) + 0.5 * math.cos(2.0 * math.pi * 11 * n / high_p) for n in range(high_p)]
+
+    t0 = time.perf_counter_ns()
+    reconstructed_real = fft_engine.irfft1d(fft_engine.rfft1d(real_sig))
+    dt_us = (time.perf_counter_ns() - t0) / 1e3
+    max_err = max(abs(real_sig[i] - reconstructed_real[i]) for i in range(high_p))
+    print(
+        f"Verified TotientConjugatePrimeFFT (P={high_p}, phi={fft_engine.phi_N}, "
+        f"m_c={fft_engine.center_median}) | Max Real Round-Trip Error: {max_err:.3e} | Time: {dt_us:.1f} us"
+    )
+
+    # 2. Instantiate Enhanced 3-Story Steel Frame on a 31x31 Prime FFT Grid
+    steel_frame_dt = build_enhanced_three_story_steel_frame(
+        fft_grid_prime=31,
+        high_prime_modulus=104729,
+    )
+
+    telemetry_epochs = [
+        {
+            "s1_col_nw": [6.39, 6.41, 6.38],
+            "s2_joint_core": [11.92, 11.88, 11.95],
+            "s3_roof_tmd": [18.48, 18.52, 18.45],
+        },
+        {
+            "s1_col_nw": [6.37, 6.40, 6.38],
+            "s2_joint_core": [10.62, 10.55, 10.68],
+            "s3_roof_tmd": [18.30, 18.25, 18.32],
+        },
+        {
+            "s1_col_nw": [6.36, 6.39, 6.35],
+            "s2_joint_core": [9.42, 9.35, 9.48],
+            "s3_roof_tmd": [18.12, 18.08, 18.15],
+        },
+    ]
+
+    for idx, epoch_data in enumerate(telemetry_epochs, start=1):
+        # Before Epoch 3, simulate retiring the intermediate 'story_2' grouping node:
+        # The Golden-Angle Libra Scale judges its descendants and preserves 's2_joint_core'
+        # along with its warm-started Bayesian posterior stiffness!
+        if idx == 3:
+            libra_report = steel_frame_dt.remove_asset_with_libra_judgment(
+                node_id="story_2",
+                cascade=False,
+                active_telemetry_ids=set(epoch_data.keys()),
+            )
+            print("\n[LIBRA SCALE ORPHAN JUDGMENT ON 'story_2' REMOVAL]:", json.dumps(libra_report))
+
+        payload = steel_frame_dt.run_autonomous_interval(
+            telemetry_stream=epoch_data,
+            layout_iterations=25,
+        )
+        meta = payload["meta"]
+        perf = meta["performance"]
+        libra = meta["libraScale"]
+        print(
+            f"\n=== EPOCH {meta['epoch']} | P={meta['fftGridPrime']} (phi={meta['fftTotientPhi']}, "
+            f"m_c={meta['fftCenterMedian']}) | LIBRA BALANCE: {libra['balanceScore']:.4f} | "
+            f"TIME: {perf['totalIntervalMs']} ms (Bayes: {perf['bayesianMcmcMs']} ms, FFT: {perf['primeFftLayoutMs']} ms) ==="
+        )
+        print(f"Merkle Root: {meta['merkleRoot'][:24]}... | Layout Energy: {meta['layoutEnergy']}")
+        for n in payload["forceDirectedCanvas"]["nodes"]:
+            if n["layer"] in (0, 1, 3):
+                orphan_tag = " [REANCHORED]" if n["reanchoredOrphan"] else ""
+                print(
+                    f"  [{n['primeId']:3d}] {n['id']:18s} (L{n['layer']}) | "
+                    f"Pos: ({n['x']:7.2f}, {n['y']:7.2f}) | "
+                    f"k_hat: {n['stiffness']:.4f} ± {n['sigma']:.4f} | Health: {n['health']:.2%}{orphan_tag}"
+                )
+        if payload["predictiveMaintenanceAlerts"]:
+            print("  PREDICTIVE ALERTS:", json.dumps(payload["predictiveMaintenanceAlerts"]))

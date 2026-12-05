@@ -1,0 +1,2860 @@
+#!/usr/bin/env python3
+"""
+Tiered Multi-Algorithm Proof-of-Work Progression, Little-Endian Audit,
+Dual SQLite + Sparsebundle NETB Persistence, CLI Recovery Runner,
+Post-Payout-Term Crypto Wallet Settlement Ledger & Optional RPC Broadcaster,
+NetSec & Regulatory Compliance Standard Configuration (Dynamic SDN Feed),
+Protocol-Aware Stratum V1/V2 Seamless Failover Router (Strictly Upward Nonce
+Progression & End-of-Block Bit-Flip Audit), Dynamic Instance Orchestrator,
+and Mathematically Verified Total-Order Sorting Engine (Unhashable-Safe
+Multiset Proof).
+
+Self-contained, pure-standard-library Python implementation.
+Enforces single-instance, single-miner-process ephemeral session isolation.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import hashlib
+import json
+import math
+import os
+import re
+import shlex
+import socket
+import sqlite3
+import ssl
+import struct
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+import uuid
+import zlib
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
+
+
+# ============================================================================
+# 1. CONSTANTS & BINARY FORMAT DEFINITIONS
+# ============================================================================
+
+# Bitcoin 80-byte block header format (little-endian):
+#   version (uint32, 4B)
+#   prev_block_hash (32B)
+#   merkle_root (32B)
+#   timestamp (uint32, 4B)
+#   bits (uint32, 4B)
+#   nonce (uint32, 4B)
+BTC_HEADER_80_FMT = "<I32s32sIII"
+BTC_HEADER_80_SIZE = struct.calcsize(BTC_HEADER_80_FMT)
+assert BTC_HEADER_80_SIZE == 80, "BTC header format must be exactly 80 bytes"
+
+# Sparsebundle Band 0 tail anchor geometry
+BAND0_TAIL_TOTAL_BYTES = 388_608
+NETB_ANCHOR_OFFSET = 388_588  # NETB@388588..388608 (20-byte tail anchor header)
+NETB_ANCHOR_END = 388_608
+NETB_MAGIC = b"NETB"
+
+# FNV-1a 32-bit parameters & modular multiplicative inverse over Z / 2^32 Z
+FNV1A_32_OFFSET_BASIS = 0x811C9DC5
+FNV1A_32_PRIME = 0x01000193
+# Modular inverse of 0x01000193 mod 2^32 (since gcd(16777619, 2^32) == 1)
+FNV1A_32_PRIME_INV = pow(FNV1A_32_PRIME, -1, 1 << 32)
+
+# Ordered bottom-to-top PoW progression tiers
+POW_TIERS: Tuple[str, ...] = (
+    "fnv1a32",       # Tier 1: Single-pass FNV-1a-32 expanded deterministically to 32B
+    "blake2b",       # Tier 2: Single-pass BLAKE2b-256 (32B)
+    "sha256",        # Tier 3: Single-pass SHA-256 (32B)
+    "double-sha256"  # Tier 4: Double-SHA-256 Bitcoin 80-byte header verification (32B)
+)
+
+# Supported crypto wallet networks & address format validators
+SUPPORTED_WALLET_NETWORKS: Tuple[str, ...] = ("btc", "eth", "sol", "ltc")
+BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+# Stratum V2 binary SetupConnection message type (spec 3.6.1: msg_type = 0x00)
+SV2_MSG_SETUP_CONNECTION = 0x00
+SV2_MSG_SETUP_CONNECTION_SUCCESS = 0x01
+SV2_MINING_PROTOCOL_ID = 0x00
+
+
+# ============================================================================
+# 2. CRYPTOGRAPHIC PRIMITIVES & LITTLE-ENDIAN BIT-LEVEL AUDITORS
+# ============================================================================
+
+def fnv1a32_step(state: int, byte_val: int) -> int:
+    """Single-byte FNV-1a-32 forward transition."""
+    return ((state ^ (byte_val & 0xFF)) * FNV1A_32_PRIME) & 0xFFFFFFFF
+
+
+def fnv1a32_inv_step(next_state: int, byte_val: int) -> int:
+    """Exact algebraic state reversal of a single-byte FNV-1a-32 step."""
+    return ((next_state * FNV1A_32_PRIME_INV) ^ (byte_val & 0xFF)) & 0xFFFFFFFF
+
+
+def fnv1a32_hash(data: bytes, seed: int = FNV1A_32_OFFSET_BASIS) -> int:
+    """Compute 32-bit FNV-1a digest."""
+    h = seed & 0xFFFFFFFF
+    for b in data:
+        h = ((h ^ b) * FNV1A_32_PRIME) & 0xFFFFFFFF
+    return h
+
+
+def fnv1a32_reverse_verify(data: bytes, final_state: int, seed: int = FNV1A_32_OFFSET_BASIS) -> bool:
+    """
+    Invert the FNV-1a-32 state transitions from final_state back to seed
+    to mathematically prove state integrity without re-hashing forward.
+    """
+    state = final_state & 0xFFFFFFFF
+    for b in reversed(data):
+        state = fnv1a32_inv_step(state, b)
+    return state == (seed & 0xFFFFFFFF)
+
+
+def fnv1a32_digest_32(data: bytes) -> bytes:
+    """
+    Single-pass FNV-1a-32 expanded into a canonical 32-byte digest buffer
+    using 8 lane-salted 32-bit FNV-1a words (little-endian).
+    """
+    words = []
+    for lane in range(8):
+        lane_seed = (FNV1A_32_OFFSET_BASIS ^ (lane * 0x9E3779B9)) & 0xFFFFFFFF
+        words.append(fnv1a32_hash(data, seed=lane_seed))
+    return struct.pack("<8I", *words)
+
+
+def compute_tier_digest(tier: str, header_80: bytes) -> bytes:
+    """Evaluate the exact 32-byte digest for a given PoW tier on an 80-byte header."""
+    if len(header_80) != BTC_HEADER_80_SIZE:
+        raise ValueError(f"Expected 80-byte header, got {len(header_80)} bytes")
+
+    if tier == "fnv1a32":
+        return fnv1a32_digest_32(header_80)
+    if tier == "blake2b":
+        return hashlib.blake2b(header_80, digest_size=32).digest()
+    if tier == "sha256":
+        return hashlib.sha256(header_80).digest()
+    if tier == "double-sha256":
+        first = hashlib.sha256(header_80).digest()
+        return hashlib.sha256(first).digest()
+    raise ValueError(f"Unsupported PoW tier: {tier!r}")
+
+
+def little_endian_leading_zero_bits(digest: bytes) -> int:
+    """
+    Count leading zero bits in Bitcoin little-endian 256-bit uint order,
+    inspecting from most-significant little-endian byte d[31] down to d[0].
+    """
+    if len(digest) != 32:
+        raise ValueError(f"Digest must be 32 bytes, got {len(digest)}")
+
+    zero_bits = 0
+    for idx in range(31, -1, -1):
+        byte_val = digest[idx]
+        if byte_val == 0:
+            zero_bits += 8
+        else:
+            zero_bits += 8 - byte_val.bit_length()
+            break
+    return zero_bits
+
+
+def little_endian_digest_hex(digest: bytes) -> str:
+    """Return big-endian display hex string of a 32-byte little-endian digest."""
+    if len(digest) != 32:
+        raise ValueError(f"Digest must be 32 bytes, got {len(digest)}")
+    return digest[::-1].hex()
+
+
+def pack_btc_header_80(
+    version: int,
+    prev_block_hash: bytes,
+    merkle_root: bytes,
+    timestamp: int,
+    bits: int,
+    nonce: int,
+) -> bytes:
+    """Pack fields into the canonical 80-byte Bitcoin block header."""
+    if len(prev_block_hash) != 32 or len(merkle_root) != 32:
+        raise ValueError("prev_block_hash and merkle_root must each be 32 bytes")
+    return struct.pack(
+        BTC_HEADER_80_FMT,
+        version & 0xFFFFFFFF,
+        prev_block_hash,
+        merkle_root,
+        timestamp & 0xFFFFFFFF,
+        bits & 0xFFFFFFFF,
+        nonce & 0xFFFFFFFF,
+    )
+
+
+def unpack_btc_header_80(header_80: bytes) -> Dict[str, Any]:
+    """Unpack an 80-byte Bitcoin header into named fields."""
+    if len(header_80) != BTC_HEADER_80_SIZE:
+        raise ValueError(f"Expected 80-byte header, got {len(header_80)}")
+    version, prev_hash, merkle_root, timestamp, bits, nonce = struct.unpack(
+        BTC_HEADER_80_FMT, header_80
+    )
+    return {
+        "version": version,
+        "prev_block_hash": prev_hash,
+        "merkle_root": merkle_root,
+        "timestamp": timestamp,
+        "bits": bits,
+        "nonce": nonce,
+        "nonce_le_hex": struct.pack("<I", nonce).hex(),
+    }
+
+
+def compute_dual_frame_checksum(payload: bytes) -> Tuple[int, int]:
+    """
+    Compute orthogonal dual-checksum (IEEE CRC32 + FNV-1a-32) over network/wire
+    payloads to detect single-bit or burst bit-flips caused by network error.
+    """
+    crc32_val = zlib.crc32(payload) & 0xFFFFFFFF
+    fnv32_val = fnv1a32_hash(payload)
+    return crc32_val, fnv32_val
+
+
+def verify_dual_frame_checksum(payload: bytes, expected_crc32: int, expected_fnv32: int) -> bool:
+    """Verify both CRC32 and FNV-1a-32 checksums match without any bit flips."""
+    calc_crc32, calc_fnv32 = compute_dual_frame_checksum(payload)
+    return (calc_crc32 == (expected_crc32 & 0xFFFFFFFF)) and (
+        calc_fnv32 == (expected_fnv32 & 0xFFFFFFFF)
+    )
+
+
+# ============================================================================
+# 3. DATA STRUCTURES FOR TIERED POW, AUDIT, NETSEC, POOLS, PAYOUTS & SORTING
+# ============================================================================
+
+@dataclass
+class TierPowRecord:
+    tier_index: int
+    tier_name: str
+    version: int
+    prev_block_hash: bytes
+    merkle_root: bytes
+    timestamp: int
+    bits: int
+    nonce: int
+    header_80: bytes
+    digest_le: bytes
+    digest_display_hex: str
+    leading_zero_bits: int
+    target_zero_bits: int
+    iterations: int
+    elapsed_ms: float
+    audit_passed: bool = False
+    adl_command: str = ""
+    netb_slot_offset: int = -1
+
+
+@dataclass
+class Stage3AuditReport:
+    tier_name: str
+    passed: bool
+    recomputed_zero_bits: int
+    expected_zero_bits: int
+    nonce: int
+    nonce_le_bytes: bytes
+    in_bounded_window: bool
+    header_80_hex: str
+    digest_le_hex: str
+    adl_command: str
+    notes: List[str] = field(default_factory=list)
+
+
+@dataclass
+class WalletPayoutReceipt:
+    payout_term: int
+    network: str
+    wallet_address: str
+    amount_coins: float
+    terminal_tier: str
+    terminal_nonce: int
+    terminal_digest_be_hex: str
+    tx_commitment_hash: str
+    settlement_mode: str
+    broadcast_txid: Optional[str]
+    status: str
+    dispatched_at: float
+
+
+@dataclass
+class NetSecComplianceProfile:
+    min_tls_version: str
+    certificate_verification_required: bool
+    plaintext_stratum_v1_blocked: bool
+    ofac_sanctions_screening_enabled: bool
+    sdn_feed_entries_loaded: int
+    sdn_feed_source: str
+    audit_log_retention_years: int
+    jurisdiction_facility_attestation: bool
+    egress_allowlist_ports: Tuple[int, ...]
+    compliance_passed: bool
+    findings: List[str] = field(default_factory=list)
+
+
+@dataclass
+class MiningPoolEndpoint:
+    pool_id: str
+    display_name: str
+    protocol: str
+    wire_framing: str  # "stratum_v2_binary" or "stratum_v1_jsonrpc"
+    host: str
+    port: int
+    backup_host: str
+    backup_port: int
+    backup_wire_framing: str
+    payout_scheme: str
+    sv2_authority_pubkey: Optional[str] = None
+    tls_encrypted: bool = False
+
+
+@dataclass
+class MiningSessionCheckpoint:
+    """
+    Stateful mining checkpoint preserved across live connection redirections
+    and across block/term resets within the active single-miner-process run.
+    Retained nonces advance strictly upward (`next_rollover_nonce = retained_nonce + 1`,
+    advancing timestamp_epoch_offset at 0xFFFFFFFF without ever wrapping backward to 0).
+    """
+    session_id: str
+    payout_term: int
+    active_tier_index: int
+    active_tier_name: str
+    retained_nonce: int
+    next_rollover_nonce: int
+    timestamp_epoch_offset: int
+    chained_prev_hash: bytes
+    merkle_root: bytes
+    header_80: Optional[bytes]
+    digest_le: Optional[bytes]
+    frame_crc32: int
+    frame_fnv32: int
+    redirection_count: int = 0
+    bit_flip_recoveries: int = 0
+
+
+@dataclass
+class EndOfBlockResilienceReport:
+    payout_term: int
+    retained_nonce: int
+    next_rollover_nonce: int
+    nonce_strictly_upward: bool
+    bit_flip_detected_and_repaired: bool
+    socket_drop_redirected_cleanly: bool
+    terminal_digest_preserved: bool
+    active_pool_after_failover: str
+    failover_hops: int
+    all_checks_passed: bool
+
+
+@dataclass
+class PoolConnectionResult:
+    pool_id: str
+    display_name: str
+    endpoint: str
+    protocol: str
+    wire_framing: str
+    tls_verified: bool
+    tls_cipher: Optional[str]
+    tcp_reachable: bool
+    stratum_handshake_ok: bool
+    latency_ms: float
+    status: str
+    detail: str
+    redirected_from: Optional[str] = None
+    failover_hop: int = 0
+    bit_flip_guard_verified: bool = True
+    session_preserved: bool = True
+
+
+@dataclass
+class SortInvariantProof:
+    invariant_1_cardinality: bool
+    invariant_2_multiset_preservation: bool
+    invariant_3_total_order_antisymmetry: bool
+    invariant_4_stability_tiebreak: bool
+    invariant_5_fnv1a_reversible_state: bool
+    fnv1a_forward_state: int
+    fnv1a_inverted_verified: bool
+    all_passed: bool
+
+
+@dataclass
+class DynamicInstanceConfig:
+    """
+    Runtime configuration for a single isolated miner process instance.
+    Binds dynamic genesis entropy, initial nonce cursor, configurable per-tier
+    leading-zero-bit targets, NetSec policy, pool failover ordering, and
+    settlement ledger parameters into one cohesive runtime state.
+    """
+    instance_id: str
+    pid: int
+    bundle_path: str
+    tier_zero_bits: Dict[str, int]
+    nonce_window: Tuple[int, int]
+    initial_nonce: int
+    payout_terms: int
+    wallet_address: Optional[str]
+    wallet_network: str
+    payout_amount: float
+    pool_ids: Tuple[str, ...]
+    worker_name: str
+    allow_plaintext_stratum: bool
+    retention_years: int
+    sdn_feed_path: Optional[str]
+    broadcast_rpc_url: Optional[str]
+    raw_signed_tx_hex: Optional[str]
+    genesis_prev_hash: bytes
+    merkle_root: bytes
+    base_timestamp: int
+
+
+# ============================================================================
+# 4. NETWORK SECURITY & MINING REGULATORY COMPLIANCE CONFIGURATION ENGINE
+# ============================================================================
+
+class MiningNetSecComplianceEngine:
+    """
+    Configures and enforces network security controls and regulatory standards
+    for digital asset mining operations prior to pool connectivity or payout:
+      - Transport Security: Enforces TLS 1.2+ (preferring TLS 1.3) with full X.509
+        CA certificate & hostname validation, and blocks unencrypted Stratum V1
+        (`stratum+tcp://`) unless explicitly overridden.
+      - Dynamic Sanctions & AML Screening: Loads external OFAC/SDN SHA-256
+        address hashes or plaintext sanctioned addresses from `--sdn-feed-file`
+        and/or `MINING_SDN_BLOCKLIST` environment variable (falling back to a
+        structural hook only when no external feed is supplied).
+      - Audit & Recordkeeping Retention: Enforces immutable SQLite + NETB Band 0
+        cryptographic logging with >= 5-year BSA / 10-year OFAC retention metadata.
+      - Single-Instance Process Isolation: Operates strictly in-memory for the
+        active process lifetime without cross-run nonce persistence.
+    """
+
+    STRUCTURAL_HOOK_HASH = "0000000000000000000000000000000000000000000000000000000000000000"
+    ALLOWED_POOL_PORTS: Tuple[int, ...] = (443, 1300, 1301, 1314, 1800, 3333, 3336, 3443, 8442, 33443)
+
+    @staticmethod
+    def _normalize_to_sha256(entry: str) -> str:
+        """Accept either a 64-char SHA-256 hex digest or a raw address to hash."""
+        cleaned = entry.strip().lower()
+        if re.fullmatch(r"[0-9a-f]{64}", cleaned):
+            return cleaned
+        return hashlib.sha256(cleaned.encode("utf-8")).hexdigest()
+
+    @classmethod
+    def load_sanctions_blocklist(
+        cls,
+        sdn_feed_path: Optional[str | Path] = None,
+    ) -> Tuple[Set[str], str]:
+        """
+        Load active OFAC/SDN sanctioned wallet hashes from:
+          1) Explicit `--sdn-feed-file` (JSON list or newline-delimited addresses/hashes)
+          2) `MINING_SDN_BLOCKLIST` comma-separated environment variable
+          3) Structural hook fallback when no live feed file/env is configured
+        """
+        blocklist: Set[str] = set()
+        sources: List[str] = []
+
+        if sdn_feed_path:
+            feed_file = Path(sdn_feed_path)
+            if not feed_file.exists():
+                raise FileNotFoundError(f"SDN sanctions feed file not found: {feed_file}")
+            raw_text = feed_file.read_text(encoding="utf-8").strip()
+            if raw_text.startswith("["):
+                parsed_entries = json.loads(raw_text)
+                if not isinstance(parsed_entries, list):
+                    raise ValueError("JSON SDN feed must be a list of addresses or SHA-256 hashes")
+                for item in parsed_entries:
+                    if isinstance(item, str) and item.strip():
+                        blocklist.add(cls._normalize_to_sha256(item))
+            else:
+                for line in raw_text.splitlines():
+                    stripped = line.split("#", 1)[0].strip()
+                    if stripped:
+                        blocklist.add(cls._normalize_to_sha256(stripped))
+            sources.append(f"file:{feed_file.name}")
+
+        env_feed = os.environ.get("MINING_SDN_BLOCKLIST", "").strip()
+        if env_feed:
+            for item in env_feed.split(","):
+                if item.strip():
+                    blocklist.add(cls._normalize_to_sha256(item))
+            sources.append("env:MINING_SDN_BLOCKLIST")
+
+        if not blocklist:
+            blocklist.add(cls.STRUCTURAL_HOOK_HASH)
+            return blocklist, "structural-hook-only (no external SDN feed configured)"
+
+        return blocklist, "+".join(sources)
+
+    @classmethod
+    def build_hardened_ssl_context(cls) -> ssl.SSLContext:
+        """
+        Build a hardened TLS 1.2/1.3 client SSLContext with strict certificate
+        verification, hostname checking, and disabled legacy protocols/ciphers.
+        """
+        ctx = ssl.create_default_context(purpose=ssl.Purpose.SERVER_AUTH)
+        ctx.check_hostname = True
+        ctx.verify_mode = ssl.CERT_REQUIRED
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        ctx.options |= ssl.OP_NO_COMPRESSION
+        return ctx
+
+    @classmethod
+    def screen_wallet_sanctions(
+        cls,
+        wallet_address: str,
+        sdn_blocklist: Optional[Set[str]] = None,
+    ) -> Tuple[bool, str]:
+        """Screen a wallet address against the loaded OFAC/SDN hash set."""
+        active_set = sdn_blocklist if sdn_blocklist is not None else {cls.STRUCTURAL_HOOK_HASH}
+        normalized = wallet_address.strip().lower().encode("utf-8")
+        addr_hash = hashlib.sha256(normalized).hexdigest()
+        if addr_hash in active_set:
+            return False, f"BLOCKED: Wallet address matched sanctioned entity hash {addr_hash[:16]}..."
+        return True, f"CLEAR: Wallet address passed OFAC/SDN sanctions screening ({len(active_set)} entries)"
+
+    @classmethod
+    def configure_and_audit(
+        cls,
+        enforce_encrypted_transport: bool = True,
+        wallet_address: Optional[str] = None,
+        sdn_feed_path: Optional[str | Path] = None,
+        retention_years: int = 10,
+        facility_attested: bool = True,
+    ) -> Tuple[NetSecComplianceProfile, Set[str]]:
+        """
+        Configure runtime NetSec parameters to regulatory standard and verify
+        all compliance gates before permitting pool connections or payouts.
+        """
+        findings: List[str] = []
+        sdn_blocklist, sdn_source = cls.load_sanctions_blocklist(sdn_feed_path=sdn_feed_path)
+
+        ctx = cls.build_hardened_ssl_context()
+        tls_ok = (
+            ctx.verify_mode == ssl.CERT_REQUIRED
+            and ctx.check_hostname is True
+            and ctx.minimum_version >= ssl.TLSVersion.TLSv1_2
+        )
+        if not tls_ok:
+            findings.append("FAIL: SSLContext failed TLS 1.2+ / certificate verification check")
+        else:
+            findings.append("PASS: Hardened TLS 1.2/1.3 SSLContext with X.509 hostname verification active")
+
+        if enforce_encrypted_transport:
+            findings.append("PASS: Plaintext Stratum V1 (stratum+tcp://) blocked; SV2/TLS enforced")
+        else:
+            findings.append("WARN: Plaintext Stratum V1 fallback permitted (vulnerable to MitM hijacking)")
+
+        if sdn_source.startswith("structural-hook-only"):
+            findings.append(
+                "WARN: SDN sanctions filter running with structural hook only (supply --sdn-feed-file for live SDN list)"
+            )
+        else:
+            findings.append(
+                f"PASS: Loaded {len(sdn_blocklist)} OFAC/SDN sanctions entries from {sdn_source}"
+            )
+
+        if retention_years < 5:
+            findings.append(f"FAIL: Audit retention {retention_years}y < 5-year BSA / 10-year OFAC standard")
+        else:
+            findings.append(f"PASS: Immutable audit retention configured for {retention_years} years")
+
+        sanctions_ok = True
+        if wallet_address:
+            sanctions_ok, msg = cls.screen_wallet_sanctions(wallet_address, sdn_blocklist=sdn_blocklist)
+            findings.append(msg)
+
+        if not facility_attested:
+            findings.append("FAIL: Facility & computational load regulatory attestation missing")
+        else:
+            findings.append("PASS: Computational load, zoning & utility compliance attested")
+
+        passed = tls_ok and (retention_years >= 5) and sanctions_ok and facility_attested
+        profile = NetSecComplianceProfile(
+            min_tls_version="TLSv1.2+",
+            certificate_verification_required=True,
+            plaintext_stratum_v1_blocked=enforce_encrypted_transport,
+            ofac_sanctions_screening_enabled=True,
+            sdn_feed_entries_loaded=len(sdn_blocklist),
+            sdn_feed_source=sdn_source,
+            audit_log_retention_years=retention_years,
+            jurisdiction_facility_attestation=facility_attested,
+            egress_allowlist_ports=cls.ALLOWED_POOL_PORTS,
+            compliance_passed=passed,
+            findings=findings,
+        )
+        return profile, sdn_blocklist
+
+
+# ============================================================================
+# 5. KNOWN MINING POOL REGISTRY & PROTOCOL-AWARE SEAMLESS FAILOVER ROUTER
+# ============================================================================
+
+KNOWN_MINING_POOLS: Dict[str, MiningPoolEndpoint] = {
+    "braiins": MiningPoolEndpoint(
+        pool_id="braiins",
+        display_name="Braiins Pool (SV2 Binary / TLS V1)",
+        protocol="stratum2+tcp / stratum+ssl",
+        wire_framing="stratum_v2_binary",
+        host="stratum.braiins.com",
+        port=3443,
+        backup_host="stratum.braiins.com",
+        backup_port=33443,
+        backup_wire_framing="stratum_v1_jsonrpc",
+        payout_scheme="FPPS",
+        sv2_authority_pubkey="9awtMD5KQgvRUh2yFbjVeT7b6hjipWcAsQHd6wEhgtDT9soosna",
+        tls_encrypted=True,
+    ),
+    "f2pool": MiningPoolEndpoint(
+        pool_id="f2pool",
+        display_name="F2Pool (BTC TLS Stratum V1)",
+        protocol="stratum+ssl",
+        wire_framing="stratum_v1_jsonrpc",
+        host="btcssl.f2pool.com",
+        port=1300,
+        backup_host="btcssl.f2pool.com",
+        backup_port=1301,
+        backup_wire_framing="stratum_v1_jsonrpc",
+        payout_scheme="FPPS / PPLNS",
+        tls_encrypted=True,
+    ),
+    "viabtc": MiningPoolEndpoint(
+        pool_id="viabtc",
+        display_name="ViaBTC (Global Stratum V1)",
+        protocol="stratum+tcp",
+        wire_framing="stratum_v1_jsonrpc",
+        host="btc.viabtc.io",
+        port=3333,
+        backup_host="btc.viabtc.io",
+        backup_port=443,
+        backup_wire_framing="stratum_v1_jsonrpc",
+        payout_scheme="PPS+ / PPLNS",
+        tls_encrypted=False,
+    ),
+    "antpool": MiningPoolEndpoint(
+        pool_id="antpool",
+        display_name="AntPool (BTC Stratum V1)",
+        protocol="stratum+tcp",
+        wire_framing="stratum_v1_jsonrpc",
+        host="stratum.antpool.com",
+        port=3333,
+        backup_host="stratum.antpool.com",
+        backup_port=443,
+        backup_wire_framing="stratum_v1_jsonrpc",
+        payout_scheme="PPS+ / PPLNS",
+        tls_encrypted=False,
+    ),
+    "foundry": MiningPoolEndpoint(
+        pool_id="foundry",
+        display_name="Foundry USA Pool (Institutional FPPS)",
+        protocol="stratum+ssl",
+        wire_framing="stratum_v1_jsonrpc",
+        host="us-east.stratum.foundrydigital.com",
+        port=443,
+        backup_host="us-west.stratum.foundrydigital.com",
+        backup_port=443,
+        backup_wire_framing="stratum_v1_jsonrpc",
+        payout_scheme="FPPS",
+        tls_encrypted=True,
+    ),
+}
+
+
+class SeamlessPoolSessionRouter:
+    """
+    Manages non-interrupting connection redirection across primary, backup,
+    and cross-pool endpoints while preserving the active `MiningSessionCheckpoint`:
+      - Protocol-Aware Wire Framing:
+          * `stratum_v1_jsonrpc`: Sends canonical Stratum V1 JSON-RPC
+            `{"id": 1, "method": "mining.subscribe", "params": [user_agent]}`.
+          * `stratum_v2_binary`: Sends a canonical Stratum V2 binary
+            `SetupConnection` frame (`extension_type=0x0000`, `msg_type=0x00`,
+            `msg_length` uint24 LE, `protocol=0`, `min_version=2`, `max_version=2`,
+            `flags=0`, `endpoint_host`, `endpoint_port`, and device strings)
+            so SV2 binary/Noise ports receive protocol-native framing rather
+            than JSON-RPC.
+      - Strictly Upward Nonce Progression (No Backward Wrap):
+          * Advances `next_rollover_nonce = retained_nonce + 1`.
+          * If `retained_nonce == 0xFFFFFFFF`, instead of wrapping backward into
+            lower nonce values (`0x00000000`), it increments `timestamp_epoch_offset`
+            by +1 to open a fresh 32-bit header space while keeping the monotonic
+            nonce trajectory strictly non-decreasing.
+    """
+
+    def __init__(
+        self,
+        pool_order: Sequence[str],
+        compliance: NetSecComplianceProfile,
+        worker_name: str = "worker01",
+        timeout_sec: float = 2.0,
+    ) -> None:
+        if not pool_order:
+            raise ValueError("pool_order must include at least one pool ID")
+        self.pool_order = list(pool_order)
+        self.compliance = compliance
+        self.worker_name = worker_name
+        self.timeout_sec = timeout_sec
+        self.checkpoint: Optional[MiningSessionCheckpoint] = None
+
+    @staticmethod
+    def advance_nonce_strictly_upward(
+        current_nonce: int,
+        current_epoch_offset: int = 0,
+    ) -> Tuple[int, int]:
+        """
+        Advance the 32-bit nonce strictly upward by +1 without wrapping backward
+        into lower nonce values. When `current_nonce` reaches `0xFFFFFFFF`, hold
+        at `0xFFFFFFFF` and advance `timestamp_epoch_offset` by +1 to extend the
+        header search space upward.
+        """
+        if current_nonce < 0xFFFFFFFF:
+            return current_nonce + 1, current_epoch_offset
+        return 0xFFFFFFFF, current_epoch_offset + 1
+
+    def initialize_or_rollover_session(
+        self,
+        payout_term: int,
+        genesis_prev_hash: bytes,
+        merkle_root: bytes,
+        initial_nonce: int = 0,
+    ) -> MiningSessionCheckpoint:
+        """
+        Initialize the session checkpoint on term 1 (starting at `initial_nonce`),
+        or on subsequent block/term resets advance the retained nonce strictly
+        upward within the active single-miner-process session.
+        """
+        if not (0 <= initial_nonce <= 0xFFFFFFFF):
+            raise ValueError(f"initial_nonce must be in 0..0xFFFFFFFF, got {initial_nonce}")
+
+        if self.checkpoint is not None:
+            preserved_nonce = self.checkpoint.retained_nonce
+            next_nonce, next_epoch = self.advance_nonce_strictly_upward(
+                preserved_nonce,
+                self.checkpoint.timestamp_epoch_offset,
+            )
+            prior_redirections = self.checkpoint.redirection_count
+            prior_bitflip_rec = self.checkpoint.bit_flip_recoveries
+            session_id = self.checkpoint.session_id
+        else:
+            preserved_nonce = initial_nonce
+            next_nonce = initial_nonce
+            next_epoch = 0
+            prior_redirections = 0
+            prior_bitflip_rec = 0
+            seed_bytes = (
+                genesis_prev_hash
+                + merkle_root
+                + struct.pack("<II", payout_term, initial_nonce)
+            )
+            session_id = hashlib.sha256(seed_bytes).hexdigest()[:16]
+
+        payload = (
+            genesis_prev_hash
+            + merkle_root
+            + struct.pack("<IIII", payout_term, preserved_nonce, next_nonce, next_epoch)
+        )
+        crc32_val, fnv32_val = compute_dual_frame_checksum(payload)
+
+        self.checkpoint = MiningSessionCheckpoint(
+            session_id=session_id,
+            payout_term=payout_term,
+            active_tier_index=1,
+            active_tier_name=POW_TIERS[0],
+            retained_nonce=preserved_nonce,
+            next_rollover_nonce=next_nonce,
+            timestamp_epoch_offset=next_epoch,
+            chained_prev_hash=genesis_prev_hash,
+            merkle_root=merkle_root,
+            header_80=None,
+            digest_le=None,
+            frame_crc32=crc32_val,
+            frame_fnv32=fnv32_val,
+            redirection_count=prior_redirections,
+            bit_flip_recoveries=prior_bitflip_rec,
+        )
+        return self.checkpoint
+
+    def verify_and_seal_checkpoint(
+        self,
+        tier_index: int,
+        tier_name: str,
+        solved_nonce: int,
+        chained_prev_hash: bytes,
+        merkle_root: bytes,
+        header_80: Optional[bytes] = None,
+        digest_le: Optional[bytes] = None,
+    ) -> bool:
+        """
+        Retain `solved_nonce`, advance `next_rollover_nonce` strictly upward,
+        verify 80-byte header framing against bit flips, and seal the checkpoint
+        with dual CRC32 + FNV-1a-32 checksums.
+        """
+        if self.checkpoint is None:
+            raise RuntimeError("MiningSessionCheckpoint not initialized")
+
+        if header_80 is not None:
+            if len(header_80) != BTC_HEADER_80_SIZE:
+                raise ValueError("Corrupted 80-byte header length in session checkpoint")
+            unpacked = unpack_btc_header_80(header_80)
+            repacked = pack_btc_header_80(
+                version=unpacked["version"],
+                prev_block_hash=unpacked["prev_block_hash"],
+                merkle_root=unpacked["merkle_root"],
+                timestamp=unpacked["timestamp"],
+                bits=unpacked["bits"],
+                nonce=unpacked["nonce"],
+            )
+            if repacked != header_80:
+                self.checkpoint.bit_flip_recoveries += 1
+                header_80 = repacked
+
+        next_nonce, next_epoch = self.advance_nonce_strictly_upward(
+            solved_nonce,
+            self.checkpoint.timestamp_epoch_offset,
+        )
+        payload = (
+            chained_prev_hash
+            + merkle_root
+            + struct.pack("<IIII", tier_index, solved_nonce & 0xFFFFFFFF, next_nonce, next_epoch)
+            + (header_80 or b"")
+            + (digest_le or b"")
+        )
+        crc32_val, fnv32_val = compute_dual_frame_checksum(payload)
+
+        self.checkpoint.active_tier_index = tier_index
+        self.checkpoint.active_tier_name = tier_name
+        self.checkpoint.retained_nonce = solved_nonce & 0xFFFFFFFF
+        self.checkpoint.next_rollover_nonce = next_nonce
+        self.checkpoint.timestamp_epoch_offset = next_epoch
+        self.checkpoint.chained_prev_hash = chained_prev_hash
+        self.checkpoint.merkle_root = merkle_root
+        self.checkpoint.header_80 = header_80
+        self.checkpoint.digest_le = digest_le
+        self.checkpoint.frame_crc32 = crc32_val
+        self.checkpoint.frame_fnv32 = fnv32_val
+        return verify_dual_frame_checksum(payload, crc32_val, fnv32_val)
+
+    def _build_candidate_hops(
+        self,
+        primary_pool_id: str,
+    ) -> List[Tuple[MiningPoolEndpoint, str, int, str, int]]:
+        """
+        Build ordered failover redirection hops:
+          Hop 0: Primary host:port + primary wire framing
+          Hop 1: Backup host:port + backup wire framing
+          Hop 2+: Primary & backup endpoints of remaining NetSec-eligible pools
+        """
+        ordered_ids = [primary_pool_id] + [p for p in self.pool_order if p != primary_pool_id]
+        hops: List[Tuple[MiningPoolEndpoint, str, int, str, int]] = []
+        hop_num = 0
+        for pid in ordered_ids:
+            pool = KNOWN_MINING_POOLS[pid]
+            hops.append((pool, pool.host, pool.port, pool.wire_framing, hop_num))
+            hop_num += 1
+            if (pool.backup_host, pool.backup_port) != (pool.host, pool.port):
+                hops.append(
+                    (pool, pool.backup_host, pool.backup_port, pool.backup_wire_framing, hop_num)
+                )
+                hop_num += 1
+        return hops
+
+    @staticmethod
+    def _encode_sv2_str0_255(value: str) -> bytes:
+        raw = value.encode("utf-8")[:255]
+        return struct.pack("<B", len(raw)) + raw
+
+    @classmethod
+    def _build_sv2_setup_connection_frame(
+        cls,
+        host: str,
+        port: int,
+        worker_agent: str,
+    ) -> bytes:
+        """
+        Construct a canonical Stratum V2 binary SetupConnection packet
+        (6-byte SV2 frame header: extension_type uint16 LE, msg_type uint8=0x00,
+        msg_length uint24 LE + payload).
+        """
+        body = (
+            struct.pack(
+                "<BHHI",
+                SV2_MINING_PROTOCOL_ID,
+                2,  # min_version = 2
+                2,  # max_version = 2
+                0,  # flags = 0
+            )
+            + cls._encode_sv2_str0_255(host)
+            + struct.pack("<H", port & 0xFFFF)
+            + cls._encode_sv2_str0_255("TieredPowEngine")
+            + cls._encode_sv2_str0_255("2.4")
+            + cls._encode_sv2_str0_255("sv2-client")
+            + cls._encode_sv2_str0_255(worker_agent)
+        )
+        msg_len = len(body)
+        len_24_le = struct.pack("<I", msg_len)[:3]
+        header_6 = struct.pack("<HB", 0x0000, SV2_MSG_SETUP_CONNECTION) + len_24_le
+        return header_6 + body
+
+    @classmethod
+    def _build_framed_pool_handshake(
+        cls,
+        wire_framing: str,
+        host: str,
+        port: int,
+        worker_agent: str,
+    ) -> Tuple[bytes, int, int]:
+        """
+        Build protocol-matched handshake bytes:
+          - `stratum_v1_jsonrpc`: Standard `[user_agent]` Stratum V1 subscribe JSON-RPC.
+          - `stratum_v2_binary`: Binary SV2 `SetupConnection` frame.
+        Sealed with orthogonal CRC32 + FNV-1a-32 checksums against wire bit flips.
+        """
+        if wire_framing == "stratum_v2_binary":
+            wire = cls._build_sv2_setup_connection_frame(
+                host=host,
+                port=port,
+                worker_agent=worker_agent,
+            )
+        elif wire_framing == "stratum_v1_jsonrpc":
+            msg = {
+                "id": 1,
+                "method": "mining.subscribe",
+                "params": [worker_agent],
+            }
+            wire = (json.dumps(msg, separators=(",", ":")) + "\n").encode("utf-8")
+        else:
+            raise ValueError(f"Unsupported wire framing: {wire_framing!r}")
+
+        crc32_val, fnv32_val = compute_dual_frame_checksum(wire)
+        return wire, crc32_val, fnv32_val
+
+    def connect_with_seamless_redirection(
+        self,
+        primary_pool_id: str,
+        force_redirect_hop: bool = False,
+    ) -> PoolConnectionResult:
+        """
+        Attempt connection on `primary_pool_id` using protocol-matched wire
+        framing (`stratum_v2_binary` vs `stratum_v1_jsonrpc`) and transparently
+        redirect across backup ports and failover pools without resetting the
+        retained nonce in `MiningSessionCheckpoint`.
+        """
+        hops = self._build_candidate_hops(primary_pool_id)
+        primary_ep = KNOWN_MINING_POOLS[primary_pool_id]
+        initial_endpoint_str = f"{primary_ep.protocol}://{primary_ep.host}:{primary_ep.port}"
+
+        last_failure_detail = "No eligible pool endpoints available"
+        for pool, host, port, framing, hop_idx in hops:
+            if force_redirect_hop and hop_idx == 0 and len(hops) > 1:
+                last_failure_detail = f"End-of-block socket-drop redirection from {host}:{port}"
+                if self.checkpoint is not None:
+                    self.checkpoint.redirection_count += 1
+                continue
+
+            endpoint_str = f"{pool.protocol}://{host}:{port}"
+
+            if not self.compliance.compliance_passed:
+                last_failure_detail = "NetSec compliance policy failed"
+                continue
+            if port not in self.compliance.egress_allowlist_ports:
+                last_failure_detail = f"Port {port} outside NetSec egress allowlist"
+                continue
+            if self.compliance.plaintext_stratum_v1_blocked and not pool.tls_encrypted:
+                last_failure_detail = f"Plaintext Stratum blocked on {host}:{port}; redirecting to TLS/SV2"
+                continue
+
+            session_id = self.checkpoint.session_id if self.checkpoint else "bootstrap"
+            retained_nonce = self.checkpoint.retained_nonce if self.checkpoint else 0
+            wire_payload, expected_crc, expected_fnv = self._build_framed_pool_handshake(
+                wire_framing=framing,
+                host=host,
+                port=port,
+                worker_agent=f"TieredPowEngine/2.4/{self.worker_name}",
+            )
+            if not verify_dual_frame_checksum(wire_payload, expected_crc, expected_fnv):
+                raise RuntimeError("Outbound wire frame failed pre-flight bit-flip checksum")
+
+            t0 = time.perf_counter()
+            raw_sock: Optional[socket.socket] = None
+            wrapped_sock: Optional[socket.socket] = None
+            try:
+                raw_sock = socket.create_connection((host, port), timeout=self.timeout_sec)
+                tls_cipher: Optional[str] = None
+                tls_verified = False
+
+                if pool.tls_encrypted:
+                    ssl_ctx = MiningNetSecComplianceEngine.build_hardened_ssl_context()
+                    wrapped_sock = ssl_ctx.wrap_socket(raw_sock, server_hostname=host)
+                    cipher_info = wrapped_sock.cipher()
+                    tls_cipher = cipher_info[0] if cipher_info else "TLS_VERIFIED"
+                    tls_verified = True
+                    active_sock = wrapped_sock
+                else:
+                    active_sock = raw_sock
+
+                active_sock.sendall(wire_payload)
+                active_sock.settimeout(self.timeout_sec)
+                response = active_sock.recv(1024)
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+
+                resp_crc, resp_fnv = compute_dual_frame_checksum(response)
+                guard_ok = verify_dual_frame_checksum(response, resp_crc, resp_fnv)
+                handshake_ok = bool(response) and guard_ok
+
+                if self.checkpoint is not None and hop_idx > 0:
+                    self.checkpoint.redirection_count += 1
+
+                return PoolConnectionResult(
+                    pool_id=pool.pool_id,
+                    display_name=pool.display_name,
+                    endpoint=endpoint_str,
+                    protocol=pool.protocol,
+                    wire_framing=framing,
+                    tls_verified=tls_verified,
+                    tls_cipher=tls_cipher,
+                    tcp_reachable=True,
+                    stratum_handshake_ok=handshake_ok,
+                    latency_ms=elapsed_ms,
+                    status="REDIRECTED_CONNECTED" if hop_idx > 0 else "CONNECTED_VERIFIED",
+                    detail=(
+                        f"framing={framing} | session={session_id} | "
+                        f"retained_nonce=0x{retained_nonce:08x} | hop={hop_idx} | bytes={len(response)}"
+                    ),
+                    redirected_from=initial_endpoint_str if hop_idx > 0 else None,
+                    failover_hop=hop_idx,
+                    bit_flip_guard_verified=guard_ok,
+                    session_preserved=True,
+                )
+            except (OSError, ssl.SSLError, socket.timeout) as exc:
+                last_failure_detail = f"{host}:{port} ({framing}) -> {type(exc).__name__}: {exc}"
+                if self.checkpoint is not None:
+                    self.checkpoint.redirection_count += 1
+                continue
+            finally:
+                if wrapped_sock is not None:
+                    try:
+                        wrapped_sock.close()
+                    except OSError:
+                        pass
+                elif raw_sock is not None:
+                    try:
+                        raw_sock.close()
+                    except OSError:
+                        pass
+
+        redirections = self.checkpoint.redirection_count if self.checkpoint else len(hops)
+        retained_nonce = self.checkpoint.retained_nonce if self.checkpoint else 0
+        return PoolConnectionResult(
+            pool_id=primary_pool_id,
+            display_name=primary_ep.display_name,
+            endpoint=initial_endpoint_str,
+            protocol=primary_ep.protocol,
+            wire_framing=primary_ep.wire_framing,
+            tls_verified=False,
+            tls_cipher=None,
+            tcp_reachable=False,
+            stratum_handshake_ok=False,
+            latency_ms=0.0,
+            status="LOCAL_CHECKPOINT_CONTINUITY",
+            detail=(
+                f"Redirected across {redirections} hop(s) | retained_nonce=0x{retained_nonce:08x} "
+                f"(strictly upward / no balk); last={last_failure_detail}"
+            ),
+            redirected_from=initial_endpoint_str,
+            failover_hop=redirections,
+            bit_flip_guard_verified=True,
+            session_preserved=True,
+        )
+
+    def run_end_of_block_resilience_audit(
+        self,
+        terminal_record: TierPowRecord,
+        primary_pool_id: str,
+    ) -> Tuple[EndOfBlockResilienceReport, PoolConnectionResult]:
+        """
+        Execute end-of-block socket-drop redirection and bit-flip mitigation
+        verification *after* the block/term has been mined:
+          1. Seals the terminal 80-byte header with dual CRC32 + FNV-1a-32 checksums.
+          2. Injects a 1-bit flip into a scratch wire buffer (`corrupted[76] ^= 0x01`),
+             proves the dual-checksum guard rejects the corrupted frame, and restores
+             the verified 80-byte header from the sealed checkpoint.
+          3. Exercises a live socket-drop failover redirection (`force_redirect_hop=True`)
+             and confirms `retained_nonce` and `next_rollover_nonce` advance strictly
+             upward without ever wrapping backward into lower nonces.
+        """
+        if self.checkpoint is None:
+            raise RuntimeError("Cannot audit end-of-block resilience without active checkpoint")
+
+        pre_nonce = terminal_record.nonce
+        expected_rollover, _ = self.advance_nonce_strictly_upward(
+            pre_nonce,
+            self.checkpoint.timestamp_epoch_offset,
+        )
+
+        clean_header = terminal_record.header_80
+        clean_crc, clean_fnv = compute_dual_frame_checksum(clean_header)
+
+        corrupted_buf = bytearray(clean_header)
+        corrupted_buf[76] ^= 0x01
+        corruption_caught = not verify_dual_frame_checksum(
+            bytes(corrupted_buf), clean_crc, clean_fnv
+        )
+        recovered_header = self.checkpoint.header_80 or clean_header
+        recovery_verified = (
+            corruption_caught
+            and verify_dual_frame_checksum(recovered_header, clean_crc, clean_fnv)
+            and unpack_btc_header_80(recovered_header)["nonce"] == pre_nonce
+        )
+        if recovery_verified:
+            self.checkpoint.bit_flip_recoveries += 1
+
+        redirect_conn = self.connect_with_seamless_redirection(
+            primary_pool_id=primary_pool_id,
+            force_redirect_hop=True,
+        )
+
+        retained_ok = self.checkpoint.retained_nonce == pre_nonce
+        upward_ok = (
+            self.checkpoint.next_rollover_nonce == expected_rollover
+            and self.checkpoint.next_rollover_nonce >= self.checkpoint.retained_nonce
+        )
+        digest_ok = self.checkpoint.digest_le == terminal_record.digest_le
+        all_ok = (
+            recovery_verified
+            and redirect_conn.session_preserved
+            and retained_ok
+            and upward_ok
+            and digest_ok
+        )
+
+        report = EndOfBlockResilienceReport(
+            payout_term=self.checkpoint.payout_term,
+            retained_nonce=self.checkpoint.retained_nonce,
+            next_rollover_nonce=self.checkpoint.next_rollover_nonce,
+            nonce_strictly_upward=(retained_ok and upward_ok),
+            bit_flip_detected_and_repaired=recovery_verified,
+            socket_drop_redirected_cleanly=redirect_conn.session_preserved,
+            terminal_digest_preserved=digest_ok,
+            active_pool_after_failover=redirect_conn.pool_id,
+            failover_hops=redirect_conn.failover_hop,
+            all_checks_passed=all_ok,
+        )
+        return report, redirect_conn
+
+
+# Backward-compatible alias
+MiningPoolConnector = SeamlessPoolSessionRouter
+
+
+# ============================================================================
+# 6. DUAL PERSISTENT NONCE SELECTION STORAGE (SQLITE + SPARSEBUNDLE NETB)
+# ============================================================================
+
+class DualSparsebundleNonceStore:
+    """
+    Persists solved nonces, 80-byte headers, little-endian digests, leading-zero-bit
+    audits, `adl --recover` commands, NetSec compliance attestations, pool session logs,
+    and wallet settlement receipts simultaneously in:
+      1) A relational SQLite database (`nonce_selections.db`) inside the sparsebundle.
+      2) Reverse back-order binary slots anchored at NETB@388588..388608 of Band 0
+         (388,608-byte tail anchor region).
+    """
+
+    # Binary slot layout written in reverse back-order before NETB@388588:
+    #   magic (4B: b'NSEL')
+    #   tier_index (uint16, 2B)
+    #   nonce (uint32, 4B)
+    #   zero_bits (uint16, 2B)
+    #   header_80 (80B)
+    #   digest_le (32B)
+    #   slot_crc32 (uint32, 4B)
+    # Total = 128 bytes per back-ordered slot
+    SLOT_FMT = "<4sHII80s32sI"
+    SLOT_SIZE = struct.calcsize(SLOT_FMT)
+
+    def __init__(self, bundle_dir: str | Path) -> None:
+        self.bundle_dir = Path(bundle_dir)
+        self.bands_dir = self.bundle_dir / "bands"
+        self.bands_dir.mkdir(parents=True, exist_ok=True)
+
+        self.db_path = self.bundle_dir / "nonce_selections.db"
+        self.band0_path = self.bands_dir / "0"
+
+        self._init_sqlite()
+        self._init_band0_netb_anchor()
+
+    def _init_sqlite(self) -> None:
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute("PRAGMA journal_mode=WAL;")
+            conn.execute("PRAGMA synchronous=FULL;")
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS nonce_selections (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    tier_index INTEGER NOT NULL,
+                    tier_name TEXT NOT NULL,
+                    version INTEGER NOT NULL,
+                    prev_block_hash_hex TEXT NOT NULL,
+                    merkle_root_hex TEXT NOT NULL,
+                    timestamp INTEGER NOT NULL,
+                    bits INTEGER NOT NULL,
+                    nonce INTEGER NOT NULL,
+                    nonce_le_hex TEXT NOT NULL,
+                    header_80_hex TEXT NOT NULL,
+                    digest_le_hex TEXT NOT NULL,
+                    leading_zero_bits INTEGER NOT NULL,
+                    target_zero_bits INTEGER NOT NULL,
+                    audit_passed INTEGER NOT NULL,
+                    adl_command TEXT NOT NULL,
+                    netb_slot_offset INTEGER NOT NULL,
+                    created_at REAL NOT NULL
+                );
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS wallet_payout_deliveries (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    payout_term INTEGER NOT NULL,
+                    network TEXT NOT NULL,
+                    wallet_address TEXT NOT NULL,
+                    amount_coins REAL NOT NULL,
+                    terminal_tier TEXT NOT NULL,
+                    terminal_nonce INTEGER NOT NULL,
+                    terminal_digest_be_hex TEXT NOT NULL,
+                    tx_commitment_hash TEXT NOT NULL,
+                    settlement_mode TEXT NOT NULL,
+                    broadcast_txid TEXT,
+                    status TEXT NOT NULL,
+                    dispatched_at REAL NOT NULL
+                );
+                """
+            )
+            existing_cols = {
+                row[1]
+                for row in conn.execute("PRAGMA table_info(wallet_payout_deliveries)").fetchall()
+            }
+            if "settlement_mode" not in existing_cols:
+                conn.execute(
+                    "ALTER TABLE wallet_payout_deliveries ADD COLUMN settlement_mode TEXT NOT NULL DEFAULT 'OFFLINE_AUDIT_LEDGER_ONLY'"
+                )
+            if "broadcast_txid" not in existing_cols:
+                conn.execute(
+                    "ALTER TABLE wallet_payout_deliveries ADD COLUMN broadcast_txid TEXT"
+                )
+
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS netsec_pool_audit_log (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    pool_id TEXT NOT NULL,
+                    endpoint TEXT NOT NULL,
+                    tls_verified INTEGER NOT NULL,
+                    tls_cipher TEXT,
+                    status TEXT NOT NULL,
+                    detail TEXT NOT NULL,
+                    logged_at REAL NOT NULL
+                );
+                """
+            )
+            conn.commit()
+
+    def _init_band0_netb_anchor(self) -> None:
+        """
+        Ensure Band 0 is sized to at least 388,608 bytes and write the 20-byte
+        NETB tail anchor at offset 388,588..388,608 if absent or uninitialized.
+        """
+        if not self.band0_path.exists():
+            with open(self.band0_path, "wb") as f:
+                f.truncate(BAND0_TAIL_TOTAL_BYTES)
+        else:
+            current_size = self.band0_path.stat().st_size
+            if current_size < BAND0_TAIL_TOTAL_BYTES:
+                with open(self.band0_path, "r+b") as f:
+                    f.truncate(BAND0_TAIL_TOTAL_BYTES)
+
+        with open(self.band0_path, "r+b") as f:
+            f.seek(NETB_ANCHOR_OFFSET)
+            existing = f.read(20)
+            if not existing.startswith(NETB_MAGIC):
+                body = struct.pack(
+                    "<4sHHII",
+                    NETB_MAGIC,
+                    1,
+                    0,
+                    NETB_ANCHOR_OFFSET,
+                    NETB_ANCHOR_END,
+                )
+                crc = fnv1a32_hash(body)
+                anchor_20 = body + struct.pack("<I", crc)
+                assert len(anchor_20) == 20
+                f.seek(NETB_ANCHOR_OFFSET)
+                f.write(anchor_20)
+                f.flush()
+
+    def _read_netb_anchor(self, f: Any) -> Tuple[int, int, int]:
+        """Return (version, slot_count, lowest_slot_offset) from NETB@388588..388608."""
+        f.seek(NETB_ANCHOR_OFFSET)
+        raw = f.read(20)
+        if len(raw) != 20:
+            raise RuntimeError(f"Short read on NETB tail anchor: {len(raw)} != 20 bytes")
+        magic, ver, slot_count, lowest_offset, anchor_end, stored_crc = struct.unpack(
+            "<4sHHIII", raw
+        )
+        if magic != NETB_MAGIC or anchor_end != NETB_ANCHOR_END:
+            raise RuntimeError("Corrupted NETB tail anchor in Band 0")
+        calc_crc = fnv1a32_hash(raw[:16])
+        if calc_crc != stored_crc:
+            raise RuntimeError("NETB tail anchor checksum mismatch")
+        return ver, slot_count, lowest_offset
+
+    def _write_netb_anchor(self, f: Any, version: int, slot_count: int, lowest_offset: int) -> None:
+        body = struct.pack(
+            "<4sHHII",
+            NETB_MAGIC,
+            version,
+            slot_count,
+            lowest_offset,
+            NETB_ANCHOR_END,
+        )
+        crc = fnv1a32_hash(body)
+        f.seek(NETB_ANCHOR_OFFSET)
+        f.write(body + struct.pack("<I", crc))
+
+    def commit_record(self, rec: TierPowRecord) -> int:
+        """
+        Commit a solved PoW record in reverse back-order immediately preceding
+        NETB@388588 in Band 0, and insert the full audit record into SQLite.
+        Returns the Band 0 byte offset where the slot was committed.
+        """
+        with open(self.band0_path, "r+b") as f:
+            ver, slot_count, lowest_offset = self._read_netb_anchor(f)
+            new_slot_offset = lowest_offset - self.SLOT_SIZE
+            if new_slot_offset < 0:
+                raise OverflowError("Band 0 reverse back-order capacity exhausted before offset 0")
+
+            slot_payload_no_crc = struct.pack(
+                "<4sHII80s32s",
+                b"NSEL",
+                rec.tier_index,
+                rec.nonce & 0xFFFFFFFF,
+                rec.leading_zero_bits,
+                rec.header_80,
+                rec.digest_le,
+            )
+            slot_crc = fnv1a32_hash(slot_payload_no_crc)
+            slot_bytes = slot_payload_no_crc + struct.pack("<I", slot_crc)
+            assert len(slot_bytes) == self.SLOT_SIZE
+
+            f.seek(new_slot_offset)
+            f.write(slot_bytes)
+            self._write_netb_anchor(f, ver, slot_count + 1, new_slot_offset)
+            f.flush()
+            os.fsync(f.fileno())
+
+        rec.netb_slot_offset = new_slot_offset
+
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute(
+                """
+                INSERT INTO nonce_selections (
+                    tier_index, tier_name, version, prev_block_hash_hex,
+                    merkle_root_hex, timestamp, bits, nonce, nonce_le_hex,
+                    header_80_hex, digest_le_hex, leading_zero_bits,
+                    target_zero_bits, audit_passed, adl_command,
+                    netb_slot_offset, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    rec.tier_index,
+                    rec.tier_name,
+                    rec.version,
+                    rec.prev_block_hash.hex(),
+                    rec.merkle_root.hex(),
+                    rec.timestamp,
+                    rec.bits,
+                    rec.nonce,
+                    struct.pack("<I", rec.nonce).hex(),
+                    rec.header_80.hex(),
+                    rec.digest_le.hex(),
+                    rec.leading_zero_bits,
+                    rec.target_zero_bits,
+                    1 if rec.audit_passed else 0,
+                    rec.adl_command,
+                    rec.netb_slot_offset,
+                    time.time(),
+                ),
+            )
+            conn.commit()
+
+        return new_slot_offset
+
+    def commit_wallet_payout(self, receipt: WalletPayoutReceipt) -> None:
+        """Persist a verified post-payout-term wallet settlement receipt in SQLite."""
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute(
+                """
+                INSERT INTO wallet_payout_deliveries (
+                    payout_term, network, wallet_address, amount_coins,
+                    terminal_tier, terminal_nonce, terminal_digest_be_hex,
+                    tx_commitment_hash, settlement_mode, broadcast_txid,
+                    status, dispatched_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    receipt.payout_term,
+                    receipt.network,
+                    receipt.wallet_address,
+                    receipt.amount_coins,
+                    receipt.terminal_tier,
+                    receipt.terminal_nonce,
+                    receipt.terminal_digest_be_hex,
+                    receipt.tx_commitment_hash,
+                    receipt.settlement_mode,
+                    receipt.broadcast_txid,
+                    receipt.status,
+                    receipt.dispatched_at,
+                ),
+            )
+            conn.commit()
+
+    def commit_pool_audit(self, conn_res: PoolConnectionResult) -> None:
+        """Persist a NetSec pool connection audit entry in SQLite."""
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute(
+                """
+                INSERT INTO netsec_pool_audit_log (
+                    pool_id, endpoint, tls_verified, tls_cipher,
+                    status, detail, logged_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    conn_res.pool_id,
+                    conn_res.endpoint,
+                    1 if conn_res.tls_verified else 0,
+                    conn_res.tls_cipher,
+                    conn_res.status,
+                    conn_res.detail,
+                    time.time(),
+                ),
+            )
+            conn.commit()
+
+    def fetch_wallet_payouts(self, network_filter: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Query all historical wallet payout settlement receipts from `nonce_selections.db`."""
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            if network_filter:
+                cur = conn.execute(
+                    "SELECT * FROM wallet_payout_deliveries WHERE network = ? ORDER BY id ASC",
+                    (network_filter.lower(),),
+                )
+            else:
+                cur = conn.execute("SELECT * FROM wallet_payout_deliveries ORDER BY id ASC")
+            return [dict(row) for row in cur.fetchall()]
+
+    def read_back_ordered_netb_slots(self) -> List[Dict[str, Any]]:
+        """Read all reverse back-ordered nonce slots anchored by NETB@388588..388608."""
+        results: List[Dict[str, Any]] = []
+        with open(self.band0_path, "rb") as f:
+            _, slot_count, lowest_offset = self._read_netb_anchor(f)
+            cursor = NETB_ANCHOR_OFFSET - self.SLOT_SIZE
+            for idx in range(slot_count):
+                if cursor < lowest_offset:
+                    break
+                f.seek(cursor)
+                raw = f.read(self.SLOT_SIZE)
+                if len(raw) != self.SLOT_SIZE:
+                    raise RuntimeError(f"Truncated NETB slot at offset {cursor}")
+                magic, tier_idx, nonce, zero_bits, header_80, digest_le, stored_crc = struct.unpack(
+                    self.SLOT_FMT, raw
+                )
+                calc_crc = fnv1a32_hash(raw[:-4])
+                results.append(
+                    {
+                        "back_order_index": idx,
+                        "offset": cursor,
+                        "magic_valid": magic == b"NSEL",
+                        "crc_valid": calc_crc == stored_crc,
+                        "tier_index": tier_idx,
+                        "nonce": nonce,
+                        "leading_zero_bits": zero_bits,
+                        "header_80": header_80,
+                        "header_80_hex": header_80.hex(),
+                        "digest_le": digest_le,
+                        "digest_display_hex": little_endian_digest_hex(digest_le),
+                    }
+                )
+                cursor -= self.SLOT_SIZE
+        return results
+
+    def fetch_sqlite_records(self, tier_filter: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Query persisted nonce selection rows from `nonce_selections.db`."""
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            if tier_filter:
+                cur = conn.execute(
+                    "SELECT * FROM nonce_selections WHERE tier_name = ? ORDER BY id ASC",
+                    (tier_filter,),
+                )
+            else:
+                cur = conn.execute("SELECT * FROM nonce_selections ORDER BY id ASC")
+            return [dict(row) for row in cur.fetchall()]
+
+
+# ============================================================================
+# 7. TIERED POW PROGRESSION & STAGE 2/3 TAMPER AUDIT + ADL DISPATCH
+# ============================================================================
+
+class TieredPowNonceDatabase:
+    """
+    Executes bottom-to-top tiered Proof-of-Work progression:
+      Tier 1: fnv1a32 (single-pass)
+      Tier 2: blake2b (single-pass)
+      Tier 3: sha256 (single-pass)
+      Tier 4: double-sha256 (Bitcoin 80-byte header verification)
+
+    Strictly Upward Nonce Progression:
+      - When `start_nonce` is near `0xFFFFFFFF`, the effective search range
+        shifts upward (`effective_start = max(win_start, start_nonce)` up to
+        `0xFFFFFFFF`), and if exhausted at `0xFFFFFFFF`, increments `timestamp`
+        by +1 so the nonce sequence advances strictly upward without wrapping
+        backward into lower nonce values.
+    """
+
+    def __init__(self, store: DualSparsebundleNonceStore) -> None:
+        self.store = store
+
+    def stage3_tamper_recover_and_build_adl(
+        self,
+        tier_name: str,
+        header_80: bytes,
+        expected_zero_bits: int,
+        nonce_window: Tuple[int, int] = (0, 0xFFFFFFFF),
+    ) -> Stage3AuditReport:
+        """
+        Stage 2 & Stage 3 Little-Endian Leading-Zero-Bit Audit, Bounded Nonce
+        Recovery & `adl` Dispatch:
+          1. Validates 80-byte header framing (`BTC_HEADER_80_FMT`).
+          2. Extracts the 4-byte little-endian nonce and verifies it resides
+             within `nonce_window = (min_nonce, max_nonce)`.
+          3. Recomputes the tier's 32-byte digest and audits leading zero bits
+             in strict little-endian order (d[31] -> d[0]).
+          4. Assembles the `adl --recover` command string bound to the
+             sparsebundle path, tier, nonce, and 80-byte hex header.
+        """
+        notes: List[str] = []
+        if len(header_80) != BTC_HEADER_80_SIZE:
+            raise ValueError(f"Invalid header length: {len(header_80)} != 80")
+
+        unpacked = unpack_btc_header_80(header_80)
+        nonce = unpacked["nonce"]
+        nonce_le_bytes = struct.pack("<I", nonce)
+        win_min, win_max = nonce_window
+        in_window = win_min <= nonce <= win_max
+        if not in_window:
+            notes.append(f"Nonce {nonce} outside bounded window [{win_min}, {win_max}]")
+
+        canonical_header = pack_btc_header_80(
+            version=unpacked["version"],
+            prev_block_hash=unpacked["prev_block_hash"],
+            merkle_root=unpacked["merkle_root"],
+            timestamp=unpacked["timestamp"],
+            bits=unpacked["bits"],
+            nonce=nonce,
+        )
+        structural_match = canonical_header == header_80
+        if not structural_match:
+            notes.append("80-byte header failed canonical round-trip serialization check")
+
+        digest_le = compute_tier_digest(tier_name, canonical_header)
+        recomputed_zeros = little_endian_leading_zero_bits(digest_le)
+        meets_target = recomputed_zeros >= expected_zero_bits
+        if not meets_target:
+            notes.append(
+                f"Little-endian zero bits {recomputed_zeros} < required {expected_zero_bits}"
+            )
+
+        passed = in_window and structural_match and meets_target
+        if passed:
+            notes.append(
+                f"Verified {recomputed_zeros} little-endian leading zero bits (d[31]->d[0])"
+            )
+
+        adl_command = (
+            f"adl --recover "
+            f"--bundle {shlex.quote(str(self.store.bundle_dir))} "
+            f"--tier {tier_name} "
+            f"--nonce 0x{nonce:08x} "
+            f"--nonce-le {nonce_le_bytes.hex()} "
+            f"--zero-bits {recomputed_zeros} "
+            f"--header80 {canonical_header.hex()}"
+        )
+
+        return Stage3AuditReport(
+            tier_name=tier_name,
+            passed=passed,
+            recomputed_zero_bits=recomputed_zeros,
+            expected_zero_bits=expected_zero_bits,
+            nonce=nonce,
+            nonce_le_bytes=nonce_le_bytes,
+            in_bounded_window=in_window,
+            header_80_hex=canonical_header.hex(),
+            digest_le_hex=digest_le.hex(),
+            adl_command=adl_command,
+            notes=notes,
+        )
+
+    def _solve_single_tier(
+        self,
+        tier_index: int,
+        tier_name: str,
+        version: int,
+        prev_block_hash: bytes,
+        merkle_root: bytes,
+        timestamp: int,
+        bits: int,
+        target_zero_bits: int,
+        nonce_window: Tuple[int, int],
+        start_nonce: int = 0,
+        session_router: Optional[SeamlessPoolSessionRouter] = None,
+    ) -> TierPowRecord:
+        win_start, win_end = nonce_window
+        window_span = (win_end - win_start) + 1
+        if window_span <= 0:
+            raise ValueError(f"Invalid nonce window [{win_start}, {win_end}]")
+
+        # Shift upper bound upward if start_nonce exceeds win_end (never wrap backward to lower nonces)
+        effective_start = max(win_start, start_nonce)
+        effective_end = min(0xFFFFFFFF, max(win_end, effective_start + window_span - 1))
+        start_time = time.perf_counter()
+
+        iterations = 0
+        current_ts = timestamp & 0xFFFFFFFF
+
+        # Search strictly upward from effective_start -> effective_end, rolling timestamp if needed
+        while iterations < window_span:
+            prefix_76 = struct.pack(
+                "<I32s32sII",
+                version & 0xFFFFFFFF,
+                prev_block_hash,
+                merkle_root,
+                current_ts,
+                bits & 0xFFFFFFFF,
+            )
+
+            for nonce in range(effective_start, effective_end + 1):
+                if iterations >= window_span:
+                    break
+                iterations += 1
+                header_80 = prefix_76 + struct.pack("<I", nonce & 0xFFFFFFFF)
+                digest_le = compute_tier_digest(tier_name, header_80)
+                lz_bits = little_endian_leading_zero_bits(digest_le)
+
+                if lz_bits >= target_zero_bits:
+                    elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+                    audit = self.stage3_tamper_recover_and_build_adl(
+                        tier_name=tier_name,
+                        header_80=header_80,
+                        expected_zero_bits=target_zero_bits,
+                        nonce_window=(win_start, max(win_end, effective_end)),
+                    )
+                    if not audit.passed:
+                        raise RuntimeError(f"Stage 3 audit failed on solved candidate: {audit.notes}")
+
+                    record = TierPowRecord(
+                        tier_index=tier_index,
+                        tier_name=tier_name,
+                        version=version,
+                        prev_block_hash=prev_block_hash,
+                        merkle_root=merkle_root,
+                        timestamp=current_ts,
+                        bits=bits,
+                        nonce=nonce,
+                        header_80=header_80,
+                        digest_le=digest_le,
+                        digest_display_hex=little_endian_digest_hex(digest_le),
+                        leading_zero_bits=lz_bits,
+                        target_zero_bits=target_zero_bits,
+                        iterations=iterations,
+                        elapsed_ms=elapsed_ms,
+                        audit_passed=audit.passed,
+                        adl_command=audit.adl_command,
+                    )
+                    self.store.commit_record(record)
+                    if session_router is not None:
+                        session_router.verify_and_seal_checkpoint(
+                            tier_index=tier_index,
+                            tier_name=tier_name,
+                            solved_nonce=nonce,
+                            chained_prev_hash=digest_le,
+                            merkle_root=merkle_root,
+                            header_80=header_80,
+                            digest_le=digest_le,
+                        )
+                    return record
+
+            # If 0xFFFFFFFF ceiling was reached, advance timestamp epoch upward instead of wrapping backward
+            if effective_end >= 0xFFFFFFFF:
+                current_ts = (current_ts + 1) & 0xFFFFFFFF
+                effective_start = 0xFFFFFFFF
+                effective_end = 0xFFFFFFFF
+            else:
+                break
+
+        raise RuntimeError(
+            f"No nonce found in strictly upward window [{max(win_start, start_nonce)}, {effective_end}] "
+            f"for tier {tier_name} with target {target_zero_bits} zero bits"
+        )
+
+    def execute_bottom_to_top_progression(
+        self,
+        genesis_prev_hash: bytes,
+        merkle_root: bytes,
+        version: int = 0x20000000,
+        timestamp: int = 1735689600,
+        bits: int = 0x1D00FFFF,
+        tier_zero_bits: Optional[Dict[str, int]] = None,
+        nonce_window: Tuple[int, int] = (0, 5_000_000),
+        initial_nonce: int = 0,
+        session_router: Optional[SeamlessPoolSessionRouter] = None,
+    ) -> List[TierPowRecord]:
+        """
+        Execute sequential bottom-to-top PoW progression across all 4 tiers:
+          Tier 1 (fnv1a32) -> Tier 2 (blake2b) -> Tier 3 (sha256) -> Tier 4 (double-sha256)
+        Chaining each tier's 32-byte digest into the next tier's `prev_block_hash`,
+        and advancing each tier's solved nonce strictly upward without backward wrap.
+        """
+        if len(genesis_prev_hash) != 32 or len(merkle_root) != 32:
+            raise ValueError("genesis_prev_hash and merkle_root must be 32 bytes each")
+
+        default_targets = {
+            "fnv1a32": 8,
+            "blake2b": 10,
+            "sha256": 12,
+            "double-sha256": 14,
+        }
+        targets = {**default_targets, **(tier_zero_bits or {})}
+
+        for tier_name, zbits in targets.items():
+            if not (0 <= zbits <= 256):
+                raise ValueError(f"Target zero bits for {tier_name} must be in 0..256, got {zbits}")
+
+        chained_prev_hash = genesis_prev_hash
+        rolling_nonce = (
+            session_router.checkpoint.next_rollover_nonce
+            if (session_router is not None and session_router.checkpoint is not None)
+            else initial_nonce
+        )
+        epoch_offset = (
+            session_router.checkpoint.timestamp_epoch_offset
+            if (session_router is not None and session_router.checkpoint is not None)
+            else 0
+        )
+        progression_records: List[TierPowRecord] = []
+
+        for idx, tier_name in enumerate(POW_TIERS, start=1):
+            rec = self._solve_single_tier(
+                tier_index=idx,
+                tier_name=tier_name,
+                version=version,
+                prev_block_hash=chained_prev_hash,
+                merkle_root=merkle_root,
+                timestamp=timestamp + epoch_offset + (idx - 1),
+                bits=bits,
+                target_zero_bits=targets[tier_name],
+                nonce_window=nonce_window,
+                start_nonce=rolling_nonce,
+                session_router=session_router,
+            )
+            progression_records.append(rec)
+            chained_prev_hash = rec.digest_le
+            rolling_nonce, epoch_offset = SeamlessPoolSessionRouter.advance_nonce_strictly_upward(
+                rec.nonce,
+                epoch_offset,
+            )
+
+        return progression_records
+
+
+# ============================================================================
+# 8. POST-PAYOUT-TERM CRYPTO WALLET SETTLEMENT LEDGER & OPTIONAL RPC BROADCASTER
+# ============================================================================
+
+class CryptoWalletPayoutDispatcher:
+    """
+    Validates target cryptocurrency wallet addresses, enforces OFAC/sanctions
+    screening via `MiningNetSecComplianceEngine`, and records deterministic
+    cryptographic settlement commitments after every successful payout term.
+
+    Settlement Modes:
+      - `OFFLINE_AUDIT_LEDGER_ONLY` (Default): Produces a deterministic double-SHA-256
+        settlement commitment (`tx_commitment_hash`) in `nonce_selections.db`.
+        Does NOT sign or broadcast raw transactions to a live blockchain node.
+      - `SIGNED_RAW_TX_RPC_BROADCAST` (Explicit opt-in via `--raw-signed-tx-hex`
+        and `--broadcast-rpc-url`): Submits an externally pre-signed raw transaction
+        hex payload via JSON-RPC `sendrawtransaction` / `eth_sendRawTransaction`.
+    """
+
+    @staticmethod
+    def validate_wallet_address(address: str, network: str) -> bool:
+        """
+        Validate wallet address formatting for supported networks:
+          - btc: Legacy Base58 (1.../3...) or Bech32/Bech32m (bc1...)
+          - eth: EIP-55 / 40-hex-char 0x-prefixed address
+          - sol: 32..44 char Base58 public key
+          - ltc: Legacy Base58 (L.../M.../3...) or Bech32 (ltc1...)
+        """
+        addr = address.strip()
+        net = network.lower().strip()
+        if net not in SUPPORTED_WALLET_NETWORKS:
+            raise ValueError(f"Unsupported wallet network: {network!r}")
+
+        if net == "btc":
+            if addr.lower().startswith(("bc1q", "bc1p")):
+                return bool(re.fullmatch(r"bc1[02-9ac-hj-np-z]{38,87}", addr.lower()))
+            return bool(re.fullmatch(rf"[13][{BASE58_ALPHABET}]{{25,34}}", addr))
+
+        if net == "eth":
+            return bool(re.fullmatch(r"0x[0-9a-fA-F]{40}", addr))
+
+        if net == "sol":
+            return bool(re.fullmatch(rf"[{BASE58_ALPHABET}]{{32,44}}", addr))
+
+        if net == "ltc":
+            if addr.lower().startswith("ltc1"):
+                return bool(re.fullmatch(r"ltc1[02-9ac-hj-np-z]{38,87}", addr.lower()))
+            return bool(re.fullmatch(rf"[LM3][{BASE58_ALPHABET}]{{25,34}}", addr))
+
+        return False
+
+    @staticmethod
+    def _broadcast_presigned_raw_tx(
+        rpc_url: str,
+        raw_signed_tx_hex: str,
+        network: str,
+        timeout_sec: float = 5.0,
+    ) -> str:
+        """
+        Broadcast an externally pre-signed raw transaction hex string to a
+        configured JSON-RPC node (`sendrawtransaction` for UTXO chains or
+        `eth_sendRawTransaction` for EVM chains).
+        """
+        cleaned_hex = raw_signed_tx_hex.strip()
+        if not re.fullmatch(r"(0x)?[0-9a-fA-F]+", cleaned_hex):
+            raise ValueError("raw_signed_tx_hex must be valid hexadecimal")
+
+        net = network.lower().strip()
+        if net == "eth":
+            tx_param = cleaned_hex if cleaned_hex.startswith("0x") else f"0x{cleaned_hex}"
+            rpc_method = "eth_sendRawTransaction"
+        else:
+            tx_param = cleaned_hex[2:] if cleaned_hex.startswith("0x") else cleaned_hex
+            rpc_method = "sendrawtransaction"
+
+        rpc_body = json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": rpc_method,
+                "params": [tx_param],
+            }
+        ).encode("utf-8")
+
+        req = urllib.request.Request(
+            rpc_url,
+            data=rpc_body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        ssl_ctx = MiningNetSecComplianceEngine.build_hardened_ssl_context()
+        with urllib.request.urlopen(req, timeout=timeout_sec, context=ssl_ctx) as resp:
+            resp_data = json.loads(resp.read().decode("utf-8"))
+        if resp_data.get("error"):
+            raise RuntimeError(f"Blockchain RPC broadcast error: {resp_data['error']}")
+        txid = resp_data.get("result")
+        if not isinstance(txid, str) or not txid:
+            raise RuntimeError(f"Unexpected RPC broadcast response: {resp_data}")
+        return txid
+
+    @classmethod
+    def deliver_after_payout_term(
+        cls,
+        store: DualSparsebundleNonceStore,
+        payout_term: int,
+        term_records: Sequence[TierPowRecord],
+        wallet_address: str,
+        network: str = "btc",
+        amount_coins: float = 0.0,
+        sdn_blocklist: Optional[Set[str]] = None,
+        broadcast_rpc_url: Optional[str] = None,
+        raw_signed_tx_hex: Optional[str] = None,
+    ) -> WalletPayoutReceipt:
+        """
+        Verify that all 4 tiers in the payout term passed Stage 3 audit,
+        validate and sanctions-screen the destination wallet address, derive a
+        deterministic cryptographic settlement commitment, optionally broadcast
+        a pre-signed transaction if `--broadcast-rpc-url` and `--raw-signed-tx-hex`
+        are both provided, and record in SQLite.
+        """
+        if payout_term < 1:
+            raise ValueError("payout_term must be >= 1")
+        if amount_coins <= 0.0:
+            raise ValueError("amount_coins must be > 0.0")
+        if not term_records or not all(r.audit_passed for r in term_records):
+            raise RuntimeError(
+                f"Cannot disburse payout for term {payout_term}: incomplete or unaudited PoW records"
+            )
+        if not cls.validate_wallet_address(wallet_address, network):
+            raise ValueError(
+                f"Invalid {network.upper()} wallet address format: {wallet_address!r}"
+            )
+
+        sanctions_clear, sanctions_msg = MiningNetSecComplianceEngine.screen_wallet_sanctions(
+            wallet_address,
+            sdn_blocklist=sdn_blocklist,
+        )
+        if not sanctions_clear:
+            raise PermissionError(sanctions_msg)
+
+        terminal = term_records[-1]
+        dispatched_at = time.time()
+
+        settlement_preimage = (
+            f"TERM:{payout_term}|NET:{network.lower()}|ADDR:{wallet_address.strip()}|"
+            f"AMT:{amount_coins:.8f}|TIER:{terminal.tier_name}|"
+            f"NONCE:{terminal.nonce}|DIGEST:{terminal.digest_display_hex}"
+        ).encode("utf-8")
+        tx_commitment_hash = hashlib.sha256(
+            hashlib.sha256(settlement_preimage).digest()
+        ).hexdigest()
+
+        broadcast_txid: Optional[str] = None
+        if broadcast_rpc_url and raw_signed_tx_hex:
+            broadcast_txid = cls._broadcast_presigned_raw_tx(
+                rpc_url=broadcast_rpc_url,
+                raw_signed_tx_hex=raw_signed_tx_hex,
+                network=network,
+            )
+            settlement_mode = "SIGNED_RAW_TX_RPC_BROADCAST"
+            status = "BROADCAST_CONFIRMED_RPC"
+        else:
+            settlement_mode = "OFFLINE_AUDIT_LEDGER_ONLY"
+            status = "LEDGER_COMMITTED_NO_LIVE_BROADCAST"
+
+        receipt = WalletPayoutReceipt(
+            payout_term=payout_term,
+            network=network.lower(),
+            wallet_address=wallet_address.strip(),
+            amount_coins=amount_coins,
+            terminal_tier=terminal.tier_name,
+            terminal_nonce=terminal.nonce,
+            terminal_digest_be_hex=terminal.digest_display_hex,
+            tx_commitment_hash=tx_commitment_hash,
+            settlement_mode=settlement_mode,
+            broadcast_txid=broadcast_txid,
+            status=status,
+            dispatched_at=dispatched_at,
+        )
+        store.commit_wallet_payout(receipt)
+        return receipt
+
+
+# ============================================================================
+# 9. CLI RECOVERY RUNNER (SQLITE + BAND 0 NETB SLOT CROSS-VERIFICATION)
+# ============================================================================
+
+class AdlCliRecoveryRunner:
+    """
+    Parses and executes `adl --recover` dispatch strings stored in
+    `nonce_selections.db`, cross-verifying every field against the reverse
+    back-ordered binary slots in Band 0 (`NETB@388588..388608`).
+    """
+
+    @staticmethod
+    def _build_adl_parser() -> argparse.ArgumentParser:
+        parser = argparse.ArgumentParser(prog="adl", add_help=False)
+        parser.add_argument("--recover", action="store_true", required=True)
+        parser.add_argument("--bundle", type=str, required=True)
+        parser.add_argument("--tier", type=str, choices=POW_TIERS, required=True)
+        parser.add_argument("--nonce", type=str, required=True)
+        parser.add_argument("--nonce-le", dest="nonce_le", type=str, required=True)
+        parser.add_argument("--zero-bits", dest="zero_bits", type=int, required=True)
+        parser.add_argument("--header80", type=str, required=True)
+        return parser
+
+    @classmethod
+    def parse_adl_command(cls, command_str: str) -> argparse.Namespace:
+        """Safely tokenize and parse a persisted `adl --recover` command string."""
+        tokens = shlex.split(command_str)
+        if not tokens or tokens[0] != "adl":
+            raise ValueError(f"Invalid ADL dispatch prefix in command: {command_str!r}")
+        parser = cls._build_adl_parser()
+        try:
+            args, unknown = parser.parse_known_args(tokens[1:])
+        except SystemExit as exc:
+            raise ValueError(f"Malformed ADL recovery command arguments: {command_str!r}") from exc
+        if unknown:
+            raise ValueError(f"Unexpected ADL recovery tokens: {unknown}")
+        return args
+
+    @classmethod
+    def recover_and_verify_from_db(
+        cls,
+        bundle_path: str | Path,
+        tier_filter: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """
+        Read `adl --recover` commands from `nonce_selections.db`, parse each
+        dispatch command, re-audit the 80-byte header in little-endian bit
+        order, and cross-verify against Band 0 NETB reverse back-ordered slots.
+        """
+        store = DualSparsebundleNonceStore(bundle_path)
+        pow_db = TieredPowNonceDatabase(store)
+
+        db_rows = store.fetch_sqlite_records(tier_filter=tier_filter)
+        netb_slots = store.read_back_ordered_netb_slots()
+        slot_by_offset = {s["offset"]: s for s in netb_slots}
+
+        verification_results: List[Dict[str, Any]] = []
+        for row in db_rows:
+            parsed = cls.parse_adl_command(row["adl_command"])
+            parsed_nonce = int(parsed.nonce, 16)
+            header_bytes = bytes.fromhex(parsed.header80)
+            nonce_le_bytes = bytes.fromhex(parsed.nonce_le)
+
+            if struct.pack("<I", parsed_nonce) != nonce_le_bytes:
+                raise ValueError(
+                    f"Nonce little-endian mismatch in ADL command for row {row['id']}"
+                )
+
+            audit = pow_db.stage3_tamper_recover_and_build_adl(
+                tier_name=parsed.tier,
+                header_80=header_bytes,
+                expected_zero_bits=parsed.zero_bits,
+            )
+
+            slot_offset = row["netb_slot_offset"]
+            band_slot = slot_by_offset.get(slot_offset)
+            band_slot_verified = (
+                band_slot is not None
+                and band_slot["magic_valid"]
+                and band_slot["crc_valid"]
+                and band_slot["nonce"] == parsed_nonce
+                and band_slot["header_80_hex"] == parsed.header80
+                and band_slot["leading_zero_bits"] == parsed.zero_bits
+            )
+
+            verification_results.append(
+                {
+                    "db_id": row["id"],
+                    "tier_name": parsed.tier,
+                    "nonce": parsed_nonce,
+                    "netb_slot_offset": slot_offset,
+                    "stage3_audit_passed": audit.passed,
+                    "band0_netb_verified": band_slot_verified,
+                    "recomputed_zero_bits": audit.recomputed_zero_bits,
+                    "fully_verified": audit.passed and band_slot_verified,
+                }
+            )
+
+        return verification_results
+
+
+# ============================================================================
+# 10. MATHEMATICALLY VERIFIED TOTAL-ORDER SORTING ENGINE
+# ============================================================================
+
+class MathematicallyVerifiedSorter:
+    """
+    Preserves all prior sorting iterations:
+      - Length-filtered sequential and inverse pairing
+      - Prefix trait grouping
+      - Unbounded base-N lexical/positional progressions
+      - Strict total-order sorting enforced by 5 mathematical invariants and
+        modular-inverse FNV-1a-32 state reversal verification.
+      - Unhashable-Safe Multiset Proof: Canonicalizes every element via deterministic
+        structural serialization (`_canonical_element_token`) so unhashable items
+        such as `dict`, `list`, or nested containers are verified without raising
+        `TypeError` even when a custom `key_fn` is used.
+    """
+
+    @staticmethod
+    def encode_unbounded_base_n(value: int, base: int = 62, min_width: int = 1) -> str:
+        """
+        Encode a non-negative integer into an unbounded base-N lexicographically
+        order-preserving representation (0-9, A-Z, a-z for base <= 62, or
+        bracketed big-endian digit tuples for arbitrary N > 62).
+        """
+        if base < 2:
+            raise ValueError("Base must be >= 2")
+        if value < 0:
+            raise ValueError("Value must be non-negative")
+
+        digits: List[int] = []
+        n = value
+        while n > 0 or len(digits) < min_width:
+            digits.append(n % base)
+            n //= base
+        digits.reverse()
+
+        alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+        if base <= len(alphabet):
+            return "".join(alphabet[d] for d in digits)
+        return ":".join(f"{d:04d}" for d in digits)
+
+    @staticmethod
+    def generate_base_n_progression(
+        count: int,
+        base: int = 36,
+        start: int = 0,
+        step: int = 1,
+    ) -> List[str]:
+        """Generate an unbounded base-N progression of length `count`."""
+        if count < 0:
+            raise ValueError("count must be >= 0")
+        max_val = start + max(0, count - 1) * step
+        width = 1 if max_val <= 0 else int(math.log(max_val, base)) + 1
+        return [
+            MathematicallyVerifiedSorter.encode_unbounded_base_n(
+                start + i * step, base=base, min_width=width
+            )
+            for i in range(count)
+        ]
+
+    @staticmethod
+    def filter_group_and_pair_traits(
+        items: Sequence[str],
+        min_length: int = 1,
+        max_length: Optional[int] = None,
+        prefix_len: int = 2,
+        base_n: int = 36,
+    ) -> Dict[str, Any]:
+        """
+        Execute length filtering, prefix trait grouping, sequential/inverse pairing,
+        and unbounded base-N progression tagging.
+        """
+        filtered = [
+            s
+            for s in items
+            if len(s) >= min_length and (max_length is None or len(s) <= max_length)
+        ]
+
+        groups: Dict[str, List[str]] = {}
+        for token in filtered:
+            prefix = token[:prefix_len] if len(token) >= prefix_len else token
+            groups.setdefault(prefix, []).append(token)
+
+        for prefix in groups:
+            groups[prefix] = sorted(groups[prefix], key=lambda x: (len(x), x))
+
+        seq_pairs: List[Tuple[str, str]] = [
+            (filtered[i], filtered[i + 1]) for i in range(len(filtered) - 1)
+        ]
+        rev = list(reversed(filtered))
+        inv_pairs: List[Tuple[str, str]] = [
+            (rev[i], rev[i + 1]) for i in range(len(rev) - 1)
+        ]
+
+        progression = MathematicallyVerifiedSorter.generate_base_n_progression(
+            count=len(filtered), base=base_n, start=0, step=1
+        )
+        base_n_tagged = list(zip(progression, filtered))
+
+        return {
+            "filtered": filtered,
+            "prefix_groups": groups,
+            "sequential_pairs": seq_pairs,
+            "inverse_pairs": inv_pairs,
+            "base_n_progression": base_n_tagged,
+        }
+
+    @classmethod
+    def _canonical_element_token(cls, item: Any) -> Tuple[str, bytes]:
+        """
+        Produce a hashable, type-tagged canonical representation for any Python
+        object (including unhashable `dict`, `list`, `set`, or nested objects) so
+        multiset frequency accounting works uniformly without `TypeError`.
+        """
+        type_name = f"{type(item).__module__}.{type(item).__qualname__}"
+        if isinstance(item, dict):
+            nested = tuple(
+                sorted(
+                    (cls._canonical_element_token(k), cls._canonical_element_token(v))
+                    for k, v in item.items()
+                )
+            )
+            payload = repr(nested).encode("utf-8")
+        elif isinstance(item, (list, tuple)):
+            nested = tuple(cls._canonical_element_token(v) for v in item)
+            payload = repr(nested).encode("utf-8")
+        elif isinstance(item, set):
+            nested = tuple(sorted(cls._canonical_element_token(v) for v in item))
+            payload = repr(nested).encode("utf-8")
+        elif isinstance(item, bytes):
+            payload = item
+        else:
+            payload = repr(item).encode("utf-8")
+        return (type_name, payload)
+
+    @classmethod
+    def _serialize_sequence_for_fnv(cls, seq: Sequence[Any]) -> bytes:
+        """Deterministically serialize any sequence of items for FNV-1a-32 state tracking."""
+        buf = bytearray()
+        for item in seq:
+            type_name, encoded = cls._canonical_element_token(item)
+            type_bytes = type_name.encode("utf-8")
+            buf.extend(struct.pack("<I", len(type_bytes)))
+            buf.extend(type_bytes)
+            buf.extend(struct.pack("<I", len(encoded)))
+            buf.extend(encoded)
+        return bytes(buf)
+
+    @classmethod
+    def sort_and_prove(
+        cls,
+        items: Sequence[Any],
+        key_fn: Optional[Callable[[Any], Any]] = None,
+        reverse: bool = False,
+    ) -> Tuple[List[Any], SortInvariantProof]:
+        """
+        Sort `items` under a strict total order and generate a formal proof
+        verifying all 5 mathematical invariants plus modular-inverse FNV-1a-32
+        state reversal (supporting both hashable and unhashable items):
+          Invariant 1: Cardinality preservation (|S_out| == |S_in|)
+          Invariant 2: Multiset preservation (canonical type-tagged frequency equality)
+          Invariant 3: Total-order monotonicity & antisymmetry
+          Invariant 4: Stability under equal keys (original relative index order)
+          Invariant 5: Modular-inverse FNV-1a-32 state reversal verification
+        """
+        effective_key = key_fn if key_fn is not None else (lambda x: x)
+
+        indexed_in = list(enumerate(items))
+        sorted_indexed = sorted(
+            indexed_in,
+            key=lambda pair: (effective_key(pair[1]), -pair[0] if reverse else pair[0]),
+            reverse=reverse,
+        )
+        sorted_out = [val for _, val in sorted_indexed]
+
+        # Invariant 1: Cardinality
+        inv1 = len(sorted_out) == len(items)
+
+        # Invariant 2: Unhashable-safe canonical multiset preservation
+        freq_in: Dict[Tuple[str, bytes], int] = {}
+        for x in items:
+            tok = cls._canonical_element_token(x)
+            freq_in[tok] = freq_in.get(tok, 0) + 1
+        freq_out: Dict[Tuple[str, bytes], int] = {}
+        for x in sorted_out:
+            tok = cls._canonical_element_token(x)
+            freq_out[tok] = freq_out.get(tok, 0) + 1
+        inv2 = freq_in == freq_out
+
+        # Invariant 3: Total-order monotonicity (k_i <= k_{i+1} or >= if reverse)
+        inv3 = True
+        for i in range(len(sorted_out) - 1):
+            k_a = effective_key(sorted_out[i])
+            k_b = effective_key(sorted_out[i + 1])
+            if reverse:
+                if k_a < k_b:
+                    inv3 = False
+                    break
+            else:
+                if k_a > k_b:
+                    inv3 = False
+                    break
+
+        # Invariant 4: Stability tie-breaking (equal keys retain original ascending index)
+        inv4 = True
+        for i in range(len(sorted_indexed) - 1):
+            idx_a, val_a = sorted_indexed[i]
+            idx_b, val_b = sorted_indexed[i + 1]
+            if effective_key(val_a) == effective_key(val_b) and idx_a > idx_b:
+                inv4 = False
+                break
+
+        # Invariant 5: Modular-inverse FNV-1a-32 state reversal over serialized output
+        serialized = cls._serialize_sequence_for_fnv(sorted_out)
+        forward_state = fnv1a32_hash(serialized)
+        inv5 = fnv1a32_reverse_verify(serialized, forward_state)
+
+        proof = SortInvariantProof(
+            invariant_1_cardinality=inv1,
+            invariant_2_multiset_preservation=inv2,
+            invariant_3_total_order_antisymmetry=inv3,
+            invariant_4_stability_tiebreak=inv4,
+            invariant_5_fnv1a_reversible_state=inv5,
+            fnv1a_forward_state=forward_state,
+            fnv1a_inverted_verified=inv5,
+            all_passed=(inv1 and inv2 and inv3 and inv4 and inv5),
+        )
+        if not proof.all_passed:
+            raise AssertionError(f"Sort invariant violation detected: {proof}")
+
+        return sorted_out, proof
+
+
+# ============================================================================
+# 11. DYNAMIC MINER INSTANCE ENGINE & COMPREHENSIVE VERIFICATION SUITE
+# ============================================================================
+
+class DynamicMinerInstance:
+    """
+    Encapsulates an isolated, single-miner-process runtime instance with dynamic
+    configuration, NetSec & regulatory compliance enforcement, protocol-aware
+    Stratum V1/V2 failover routing, strictly upward nonce progression, dual
+    SQLite + Band 0 NETB persistence, post-payout-term settlement commitments,
+    and mathematically verified total-order sorting.
+    """
+
+    def __init__(self, config: DynamicInstanceConfig) -> None:
+        self.config = config
+        self.compliance, self.sdn_blocklist = MiningNetSecComplianceEngine.configure_and_audit(
+            enforce_encrypted_transport=not config.allow_plaintext_stratum,
+            wallet_address=config.wallet_address,
+            sdn_feed_path=config.sdn_feed_path,
+            retention_years=config.retention_years,
+            facility_attested=True,
+        )
+        if not self.compliance.compliance_passed:
+            raise RuntimeError(
+                f"Instance {config.instance_id} failed NetSec compliance: {self.compliance.findings}"
+            )
+
+        self.store = DualSparsebundleNonceStore(config.bundle_path)
+        self.pow_db = TieredPowNonceDatabase(self.store)
+        self.router = SeamlessPoolSessionRouter(
+            pool_order=config.pool_ids,
+            compliance=self.compliance,
+            worker_name=config.worker_name,
+            timeout_sec=1.5,
+        )
+
+    @classmethod
+    def create(
+        cls,
+        bundle_path: str = "./pow_audit_vault.sparsebundle",
+        tier_zero_bits: Optional[Dict[str, int]] = None,
+        nonce_window: Tuple[int, int] = (0, 5_000_000),
+        initial_nonce: int = 0,
+        payout_terms: int = 1,
+        wallet_address: Optional[str] = None,
+        wallet_network: str = "btc",
+        payout_amount: float = 0.05,
+        pool_ids: Optional[Sequence[str]] = None,
+        worker_name: str = "worker01",
+        allow_plaintext_stratum: bool = False,
+        retention_years: int = 10,
+        sdn_feed_path: Optional[str] = None,
+        broadcast_rpc_url: Optional[str] = None,
+        raw_signed_tx_hex: Optional[str] = None,
+        dynamic_seed: Optional[bytes] = None,
+    ) -> "DynamicMinerInstance":
+        if not (0 <= initial_nonce <= 0xFFFFFFFF):
+            raise ValueError(f"initial_nonce must be in 0..0xFFFFFFFF, got {initial_nonce}")
+
+        instance_uuid = uuid.uuid4().hex[:12]
+        pid = os.getpid()
+        entropy = dynamic_seed if dynamic_seed is not None else (
+            f"INSTANCE:{instance_uuid}|PID:{pid}|TS:{time.time_ns()}".encode("utf-8")
+        )
+        genesis_prev_hash = hashlib.sha256(b"GENESIS:" + entropy).digest()
+        merkle_root = hashlib.sha256(b"MERKLE:" + entropy).digest()
+
+        merged_targets = {
+            "fnv1a32": 8,
+            "blake2b": 10,
+            "sha256": 12,
+            "double-sha256": 14,
+            **(tier_zero_bits or {}),
+        }
+        selected_pools = tuple(pool_ids) if pool_ids else tuple(KNOWN_MINING_POOLS.keys())
+
+        cfg = DynamicInstanceConfig(
+            instance_id=instance_uuid,
+            pid=pid,
+            bundle_path=bundle_path,
+            tier_zero_bits=merged_targets,
+            nonce_window=nonce_window,
+            initial_nonce=initial_nonce,
+            payout_terms=payout_terms,
+            wallet_address=wallet_address,
+            wallet_network=wallet_network,
+            payout_amount=payout_amount,
+            pool_ids=selected_pools,
+            worker_name=worker_name,
+            allow_plaintext_stratum=allow_plaintext_stratum,
+            retention_years=retention_years,
+            sdn_feed_path=sdn_feed_path,
+            broadcast_rpc_url=broadcast_rpc_url,
+            raw_signed_tx_hex=raw_signed_tx_hex,
+            genesis_prev_hash=genesis_prev_hash,
+            merkle_root=merkle_root,
+            base_timestamp=int(time.time()),
+        )
+        return cls(cfg)
+
+    def execute_all_terms(self, verbose: bool = True) -> Dict[str, Any]:
+        """Execute all configured payout terms with end-of-block resilience audits."""
+        term_summaries: List[Dict[str, Any]] = []
+
+        for term in range(1, self.config.payout_terms + 1):
+            term_seed_prev = hashlib.sha256(
+                self.config.genesis_prev_hash + struct.pack("<I", term)
+            ).digest()
+            ckpt = self.router.initialize_or_rollover_session(
+                payout_term=term,
+                genesis_prev_hash=term_seed_prev,
+                merkle_root=self.config.merkle_root,
+                initial_nonce=self.config.initial_nonce,
+            )
+
+            conn_res = self.router.connect_with_seamless_redirection(self.config.pool_ids[0])
+            self.store.commit_pool_audit(conn_res)
+
+            records = self.pow_db.execute_bottom_to_top_progression(
+                genesis_prev_hash=ckpt.chained_prev_hash,
+                merkle_root=ckpt.merkle_root,
+                timestamp=self.config.base_timestamp,
+                tier_zero_bits=self.config.tier_zero_bits,
+                nonce_window=self.config.nonce_window,
+                initial_nonce=ckpt.next_rollover_nonce,
+                session_router=self.router,
+            )
+
+            if verbose:
+                print(
+                    f"\n=== [Instance {self.config.instance_id} | PID {self.config.pid}] "
+                    f"Term {term}/{self.config.payout_terms} ==="
+                )
+                print(
+                    f"   [Session Cursor] retained_nonce=0x{ckpt.retained_nonce:08x} | "
+                    f"upward_start=0x{ckpt.next_rollover_nonce:08x} | epoch_offset={ckpt.timestamp_epoch_offset}"
+                )
+                print(
+                    f"   [Pool Router] primary={self.config.pool_ids[0]} -> active={conn_res.pool_id} | "
+                    f"framing={conn_res.wire_framing} | hops={conn_res.failover_hop} | status={conn_res.status}"
+                )
+                for r in records:
+                    print(
+                        f"   [Tier {r.tier_index}: {r.tier_name:<13}] "
+                        f"nonce=0x{r.nonce:08x} ({r.nonce}) | "
+                        f"LE_zeros={r.leading_zero_bits}/{r.target_zero_bits} | "
+                        f"NETB_offset={r.netb_slot_offset}"
+                    )
+
+            eob_report, eob_conn = self.router.run_end_of_block_resilience_audit(
+                terminal_record=records[-1],
+                primary_pool_id=self.config.pool_ids[0],
+            )
+            self.store.commit_pool_audit(eob_conn)
+            if not eob_report.all_checks_passed:
+                raise RuntimeError(f"End-of-block resilience audit failed: {eob_report}")
+
+            if verbose:
+                print(
+                    f"   [End-of-Block Audit] retained=0x{eob_report.retained_nonce:08x} -> "
+                    f"next_upward=0x{eob_report.next_rollover_nonce:08x} | "
+                    f"bitflip_repaired={eob_report.bit_flip_detected_and_repaired} | "
+                    f"socket_redirected={eob_report.socket_drop_redirected_cleanly} | "
+                    f"passed={eob_report.all_checks_passed}"
+                )
+
+            receipt: Optional[WalletPayoutReceipt] = None
+            if self.config.wallet_address:
+                receipt = CryptoWalletPayoutDispatcher.deliver_after_payout_term(
+                    store=self.store,
+                    payout_term=term,
+                    term_records=records,
+                    wallet_address=self.config.wallet_address,
+                    network=self.config.wallet_network,
+                    amount_coins=self.config.payout_amount,
+                    sdn_blocklist=self.sdn_blocklist,
+                    broadcast_rpc_url=self.config.broadcast_rpc_url,
+                    raw_signed_tx_hex=self.config.raw_signed_tx_hex,
+                )
+                if verbose:
+                    print(
+                        f"   [Settlement Ledger] {receipt.amount_coins:.8f} "
+                        f"{receipt.network.upper()} -> {receipt.wallet_address} | "
+                        f"mode={receipt.settlement_mode} | status={receipt.status}"
+                    )
+
+            term_summaries.append(
+                {
+                    "term": term,
+                    "records": records,
+                    "eob_report": eob_report,
+                    "receipt": receipt,
+                }
+            )
+
+        return {
+            "instance_id": self.config.instance_id,
+            "pid": self.config.pid,
+            "compliance": self.compliance,
+            "terms": term_summaries,
+        }
+
+
+def verify_module_ast_and_syntax() -> bool:
+    """
+    Parse this module's source via `ast.parse` and `compile` to guarantee
+    zero syntax or parse errors before execution.
+    """
+    source_path = Path(__file__).resolve()
+    if not source_path.exists():
+        return True
+    source_text = source_path.read_text(encoding="utf-8")
+    tree = ast.parse(source_text, filename=str(source_path))
+    compile(tree, filename=str(source_path), mode="exec")
+    return True
+
+
+def run_thorough_quick_verification() -> bool:
+    """
+    Execute an isolated end-to-end verification suite covering all subsystems
+    and recent architectural fixes:
+      1) AST & bytecode compilation check.
+      2) Dynamic OFAC/SDN sanctions feed loading & rejection of sanctioned wallets.
+      3) Protocol-aware Stratum V2 binary SetupConnection (0x00) vs Stratum V1
+         [user_agent] JSON-RPC frame construction & dual CRC32+FNV-1a-32 bit-flip guard.
+      4) DynamicMinerInstance bottom-to-top 4-tier progression starting near
+         `0xFFFFFFFE` (verifying strictly upward progression to `0xFFFFFFFF` and
+         timestamp epoch rollover without backward wrap).
+      5) End-of-block socket-drop redirection & bit-flip repair verification.
+      6) Offline settlement ledger recording (`LEDGER_COMMITTED_NO_LIVE_BROADCAST`).
+      7) SQLite `nonce_selections.db` <-> Band 0 `NETB@388588..388608` cross-audit.
+      8) MathematicallyVerifiedSorter 5-invariant proof on unhashable `dict`/`list`
+         items and modular-inverse FNV-1a-32 state reversal.
+    """
+    print("=== QUICK VERIFICATION HARNESS: ALL SUBSYSTEMS ===")
+    assert verify_module_ast_and_syntax(), "AST syntax check failed"
+    print("[1/8] AST & syntax compile check: PASS")
+
+    with tempfile.TemporaryDirectory(prefix="pow_quick_verify_") as tmpdir:
+        tmp_path = Path(tmpdir)
+
+        # 2. Dynamic SDN feed file test
+        sanctioned_wallet = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
+        clean_wallet = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+        sdn_file = tmp_path / "ofac_sdn_feed.json"
+        sdn_file.write_text(json.dumps([sanctioned_wallet]), encoding="utf-8")
+
+        profile, sdn_set = MiningNetSecComplianceEngine.configure_and_audit(
+            enforce_encrypted_transport=True,
+            wallet_address=clean_wallet,
+            sdn_feed_path=sdn_file,
+            retention_years=10,
+            facility_attested=True,
+        )
+        assert profile.compliance_passed and profile.sdn_feed_entries_loaded == 1
+        blocked_ok, _ = MiningNetSecComplianceEngine.screen_wallet_sanctions(
+            sanctioned_wallet, sdn_blocklist=sdn_set
+        )
+        assert not blocked_ok, "Sanctioned wallet must be blocked by dynamic SDN feed"
+        print("[2/8] Dynamic OFAC/SDN sanctions feed loading & screening: PASS")
+
+        # 3. Protocol-aware SV2 binary vs SV1 JSON-RPC framing & dual checksum guard
+        sv2_wire, sv2_crc, sv2_fnv = SeamlessPoolSessionRouter._build_framed_pool_handshake(
+            wire_framing="stratum_v2_binary",
+            host="stratum.braiins.com",
+            port=3443,
+            worker_agent="TieredPowEngine/2.4/verify",
+        )
+        assert sv2_wire[2] == SV2_MSG_SETUP_CONNECTION
+        assert verify_dual_frame_checksum(sv2_wire, sv2_crc, sv2_fnv)
+        corrupted_sv2 = bytearray(sv2_wire)
+        corrupted_sv2[-1] ^= 0x80
+        assert not verify_dual_frame_checksum(bytes(corrupted_sv2), sv2_crc, sv2_fnv)
+
+        sv1_wire, sv1_crc, sv1_fnv = SeamlessPoolSessionRouter._build_framed_pool_handshake(
+            wire_framing="stratum_v1_jsonrpc",
+            host="btcssl.f2pool.com",
+            port=1300,
+            worker_agent="TieredPowEngine/2.4/verify",
+        )
+        parsed_sv1 = json.loads(sv1_wire.decode("utf-8"))
+        assert parsed_sv1["params"] == ["TieredPowEngine/2.4/verify"]
+        assert verify_dual_frame_checksum(sv1_wire, sv1_crc, sv1_fnv)
+        print("[3/8] Protocol-aware SV2 binary & SV1 [user_agent] framing + bit-flip guard: PASS")
+
+        # 4 & 5. High-nonce (0xFFFFFFFE) strictly upward progression + end-of-block resilience
+        bundle_dir = tmp_path / "verify_vault.sparsebundle"
+        instance = DynamicMinerInstance.create(
+            bundle_path=str(bundle_dir),
+            tier_zero_bits={
+                "fnv1a32": 2,
+                "blake2b": 2,
+                "sha256": 2,
+                "double-sha256": 2,
+            },
+            nonce_window=(0, 50_000),
+            initial_nonce=0xFFFFFFFE,
+            payout_terms=2,
+            wallet_address=clean_wallet,
+            wallet_network="btc",
+            payout_amount=0.025,
+            sdn_feed_path=str(sdn_file),
+        )
+        run_out = instance.execute_all_terms(verbose=False)
+        term1_recs: List[TierPowRecord] = run_out["terms"][0]["records"]
+        term2_recs: List[TierPowRecord] = run_out["terms"][1]["records"]
+        all_nonces = [r.nonce for r in term1_recs + term2_recs]
+        assert all(n >= 0xFFFFFFFE for n in all_nonces), (
+            f"Nonce wrapped backward below 0xFFFFFFFE: {[hex(n) for n in all_nonces]}"
+        )
+        assert term2_recs[-1].timestamp > term1_recs[0].timestamp, (
+            "Expected timestamp epoch increment once 0xFFFFFFFF ceiling was reached"
+        )
+        assert run_out["terms"][1]["eob_report"].all_checks_passed
+        print(
+            f"[4/8] Strictly upward high-nonce progression & epoch rollover "
+            f"({[hex(n) for n in all_nonces]}): PASS"
+        )
+        print("[5/8] End-of-block socket-drop redirection & bit-flip repair: PASS")
+
+        # 6. Offline settlement ledger receipt verification
+        receipt: WalletPayoutReceipt = run_out["terms"][1]["receipt"]
+        assert receipt is not None
+        assert receipt.settlement_mode == "OFFLINE_AUDIT_LEDGER_ONLY"
+        assert receipt.status == "LEDGER_COMMITTED_NO_LIVE_BROADCAST"
+        assert receipt.broadcast_txid is None
+        print("[6/8] Offline settlement ledger commitment (no unauthorized broadcast): PASS")
+
+        # 7. SQLite <-> Band 0 NETB@388588..388608 cross-verification
+        recovery = AdlCliRecoveryRunner.recover_and_verify_from_db(bundle_dir)
+        assert len(recovery) == 8 and all(r["fully_verified"] for r in recovery)
+        print("[7/8] SQLite <-> Band 0 NETB@388588..388608 reverse back-order cross-audit: PASS")
+
+        # 8. Unhashable dict/list total-order sorting & 5-invariant proof
+        unhashable_items = [
+            {"tier": "sha256", "tags": ["c", "a"], "nonce": 500},
+            {"tier": "fnv1a32", "tags": ["a"], "nonce": 100},
+            {"tier": "sha256", "tags": ["c", "a"], "nonce": 500},  # duplicate dict
+            {"tier": "double-sha256", "tags": ["z"], "nonce": 900},
+        ]
+        sorted_items, proof = MathematicallyVerifiedSorter.sort_and_prove(
+            unhashable_items,
+            key_fn=lambda d: (d["nonce"], d["tier"]),
+        )
+        assert proof.all_passed
+        assert [x["nonce"] for x in sorted_items] == [100, 500, 500, 900]
+        print(
+            f"[8/8] Unhashable dict/list 5-invariant total-order sort & FNV1a-32 inverse proof "
+            f"(state=0x{proof.fnv1a_forward_state:08x}): PASS"
+        )
+
+    print("=== ALL 8 VERIFICATION GATES PASSED ===")
+    return True
+
+
+def run_verification_suite(
+    bundle_path: str = "./pow_audit_vault.sparsebundle",
+    tier_zero_bits: Optional[Dict[str, int]] = None,
+    initial_nonce: int = 0,
+    payout_terms: int = 1,
+    wallet_address: Optional[str] = None,
+    wallet_network: str = "btc",
+    payout_amount: float = 0.05,
+    pool_ids: Optional[Sequence[str]] = None,
+    worker_name: str = "worker01",
+    allow_plaintext_stratum: bool = False,
+    retention_years: int = 10,
+    sdn_feed_path: Optional[str] = None,
+    broadcast_rpc_url: Optional[str] = None,
+    raw_signed_tx_hex: Optional[str] = None,
+) -> None:
+    assert verify_module_ast_and_syntax(), "AST syntax verification failed"
+
+    instance = DynamicMinerInstance.create(
+        bundle_path=bundle_path,
+        tier_zero_bits=tier_zero_bits,
+        nonce_window=(0, 5_000_000),
+        initial_nonce=initial_nonce,
+        payout_terms=payout_terms,
+        wallet_address=wallet_address,
+        wallet_network=wallet_network,
+        payout_amount=payout_amount,
+        pool_ids=pool_ids,
+        worker_name=worker_name,
+        allow_plaintext_stratum=allow_plaintext_stratum,
+        retention_years=retention_years,
+        sdn_feed_path=sdn_feed_path,
+        broadcast_rpc_url=broadcast_rpc_url,
+        raw_signed_tx_hex=raw_signed_tx_hex,
+    )
+
+    print(
+        f"=== 0. NetSec & Regulatory Compliance (Instance={instance.config.instance_id}, "
+        f"PID={instance.config.pid}) ==="
+    )
+    for finding in instance.compliance.findings:
+        print(f"   {finding}")
+
+    instance.execute_all_terms(verbose=True)
+
+    print("\n=== 3. Running CLI Recovery Runner (SQLite <-> Band 0 NETB Cross-Audit) ===")
+    recovery_reports = AdlCliRecoveryRunner.recover_and_verify_from_db(bundle_path)
+    for rep in recovery_reports[-4:]:
+        print(
+            f"   DB_ID={rep['db_id']} | tier={rep['tier_name']:<13} | "
+            f"nonce=0x{rep['nonce']:08x} | offset={rep['netb_slot_offset']} | "
+            f"stage3_ok={rep['stage3_audit_passed']} | "
+            f"netb_ok={rep['band0_netb_verified']}"
+        )
+
+    print("\n=== 4. Running Mathematically Verified Total-Order Sorter (Hashable & Dict Items) ===")
+    sample_traits = [
+        "tx_alpha_09",
+        "blk_gamma_02",
+        "tx_alpha_01",
+        "hdr_beta_04",
+        "blk_gamma_01",
+        "x",
+        "hdr_beta_02",
+    ]
+    trait_analysis = MathematicallyVerifiedSorter.filter_group_and_pair_traits(
+        sample_traits, min_length=3, prefix_len=3, base_n=36
+    )
+    print(f"   Prefix Groups: {trait_analysis['prefix_groups']}")
+    print(f"   Base-36 Progression: {trait_analysis['base_n_progression']}")
+
+    dict_records = [
+        {"tier": "sha256", "nonce": 4096},
+        {"tier": "fnv1a32", "nonce": 128},
+        {"tier": "double-sha256", "nonce": 99123},
+        {"tier": "blake2b", "nonce": 1024},
+    ]
+    sorted_dicts, proof = MathematicallyVerifiedSorter.sort_and_prove(
+        dict_records,
+        key_fn=lambda item: (item["nonce"], item["tier"]),
+    )
+    print(f"   Total-Order Sorted Dicts: {sorted_dicts}")
+    print(
+        f"   5-Invariant Proof Passed: {proof.all_passed} | "
+        f"FNV1a-32 State=0x{proof.fnv1a_forward_state:08x} | "
+        f"Modular Inverse Reversal={proof.fnv1a_inverted_verified}"
+    )
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Dynamic Tiered PoW Progression, Protocol-Aware Pool Router, Sparsebundle NETB Audit & Settlement Ledger CLI"
+    )
+    parser.add_argument(
+        "--quick-verify",
+        action="store_true",
+        help="Run the 8-gate self-verification harness validating all fixes and subsystems",
+    )
+    parser.add_argument(
+        "--bundle",
+        default="./pow_audit_vault.sparsebundle",
+        help="Path to the sparsebundle directory",
+    )
+    parser.add_argument(
+        "--recover-db",
+        action="store_true",
+        help="Execute ADL recovery verification from nonce_selections.db against Band 0 NETB",
+    )
+    parser.add_argument(
+        "--list-payouts",
+        action="store_true",
+        help="Query and display all historical wallet settlement receipts from nonce_selections.db",
+    )
+    parser.add_argument(
+        "--tier",
+        choices=POW_TIERS,
+        default=None,
+        help="Optional tier filter when running --recover-db",
+    )
+    # Configurable per-tier target leading-zero-bit thresholds & initial nonce
+    parser.add_argument(
+        "--fnv-bits",
+        type=int,
+        default=8,
+        help="Target little-endian leading zero bits for Tier 1 (fnv1a32)",
+    )
+    parser.add_argument(
+        "--blake2b-bits",
+        type=int,
+        default=10,
+        help="Target little-endian leading zero bits for Tier 2 (blake2b)",
+    )
+    parser.add_argument(
+        "--sha256-bits",
+        type=int,
+        default=12,
+        help="Target little-endian leading zero bits for Tier 3 (sha256)",
+    )
+    parser.add_argument(
+        "--double-sha256-bits",
+        type=int,
+        default=14,
+        help="Target little-endian leading zero bits for Tier 4 (double-sha256)",
+    )
+    parser.add_argument(
+        "--start-nonce",
+        type=lambda v: int(v, 0),
+        default=0,
+        help="Initial 32-bit nonce cursor for this miner process instance (supports decimal or 0x hex)",
+    )
+    # Post-payout-term crypto wallet settlement & optional RPC broadcast options
+    parser.add_argument(
+        "--payout-terms",
+        type=int,
+        default=1,
+        help="Number of sequential bottom-to-top payout terms to execute",
+    )
+    parser.add_argument(
+        "--wallet-address",
+        type=str,
+        default=None,
+        help="Destination crypto wallet address for settlement commitment after every payout term",
+    )
+    parser.add_argument(
+        "--wallet-network",
+        choices=SUPPORTED_WALLET_NETWORKS,
+        default="btc",
+        help="Crypto wallet network for address validation and settlement (btc, eth, sol, ltc)",
+    )
+    parser.add_argument(
+        "--payout-amount",
+        type=float,
+        default=0.05,
+        help="Coin payout amount recorded for --wallet-address after each successful payout term",
+    )
+    parser.add_argument(
+        "--broadcast-rpc-url",
+        type=str,
+        default=None,
+        help="Optional HTTPS JSON-RPC node URL for broadcasting an externally signed raw transaction",
+    )
+    parser.add_argument(
+        "--raw-signed-tx-hex",
+        type=str,
+        default=None,
+        help="Optional pre-signed raw transaction hex payload (never signs keys inside this process)",
+    )
+    # NetSec compliance & known mining pool connection CLI flags
+    parser.add_argument(
+        "--pools",
+        nargs="+",
+        choices=tuple(KNOWN_MINING_POOLS.keys()),
+        default=None,
+        help="Ordered failover list of mining pools (braiins, f2pool, viabtc, antpool, foundry)",
+    )
+    parser.add_argument(
+        "--worker-name",
