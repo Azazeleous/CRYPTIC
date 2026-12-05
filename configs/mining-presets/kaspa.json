@@ -1,0 +1,16 @@
+{
+  "schema": "CRYPTIC-COIN-MINING-PRESET/1",
+  "coin": "kaspa",
+  "preset_id": "kaspa-kheavyhash",
+  "algorithm": "kheavyhash",
+  "kernel": "external-runtime",
+  "header_bytes": null,
+  "nonce_offset": null,
+  "nonce_byteorder": null,
+  "pool_protocols": [
+    "stratum-v1"
+  ],
+  "pool_provider_catalog": "configs/mining-pools/providers.json",
+  "runtime_enabled": false,
+  "consensus_adapter_required": false
+}
