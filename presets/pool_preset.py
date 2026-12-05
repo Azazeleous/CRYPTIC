@@ -9,14 +9,14 @@ from src.mining.tiered_pow import TieredPowNonceDatabase, execute_bottom_to_top_
 POOL_PRESET: dict[str, Any] = {
     "pool_id": "viabtc",
     "display_name": "ViaBTC BTC",
-    "pool_enabled": false,
+    "pool_enabled": False,
     "coin": "BTC",
     "algorithm": "sha256d",
     "consensus": "Bitcoin proof-of-work",
     "protocol": "stratum-v1-tls-unverified",
     "host": "btc.viabtc.io",
     "port": 3333,
-    "tls_endpoint": null,
+    "tls_endpoint": None,
     "backup": {
         "host": "btc.viabtc.io",
         "port": 443,
@@ -24,11 +24,11 @@ POOL_PRESET: dict[str, Any] = {
     },
     "payout_scheme": "PPS+/PPLNS",
     "security": {
-        "require_authenticated_encryption": true,
-        "transport_security": null,
+        "require_authenticated_encryption": True,
+        "transport_security": None,
         "minimum_tls": "TLSv1.2",
-        "certificate_verification": true,
-        "plaintext_stratum_v1": false
+        "certificate_verification": True,
+        "plaintext_stratum_v1": False
     },
     "auth_env": "CRYPTIC_VIABTC_WORKER",
     "workflow": {
