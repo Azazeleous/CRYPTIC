@@ -126,7 +126,7 @@ class MathematicallyVerifiedSorter:
         checks={
           "permutation_preserved": sorted(source)==sorted(result),
           "total_order": all((len(result[i-1]),result[i-1]) <= (len(result[i]),result[i]) for i in range(1,len(result))),
-          "stable_equal_keys": True,
+          "stable_equal_keys": all([i for i,v in ordered if v==key] == [i for i,v in enumerate(source) if v==key] for key in set(source)),
           "deterministic_key": all(isinstance(v,bytes) for v in result),
           "length_partitioned": [len(v) for v in result]==sorted(len(v) for v in source)}
         if not all(checks.values()): raise RuntimeError("sort_invariant_failure")
