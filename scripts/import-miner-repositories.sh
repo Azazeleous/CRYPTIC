@@ -6,7 +6,6 @@ IFS=$'\n\t'
 
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
-BRANCH="${1:-main}"
 DEST_ROOT="vendor/miner-repositories"
 MANIFEST="$DEST_ROOT/IMPORT-MANIFEST.tsv"
 TMP="$(mktemp -d)"
@@ -47,10 +46,10 @@ if [[ -z "$TOKEN" ]]; then
   exit 20
 fi
 
-git subtree --version >/dev/null 2>&1 || {
+if [[ ! -x "$(git --exec-path)/git-subtree" ]]; then
   echo "ERROR: git subtree is unavailable on this runner." >&2
   exit 21
-}
+fi
 
 mkdir -p "$DEST_ROOT"
 touch "$MANIFEST"
@@ -87,8 +86,8 @@ for item in "${SOURCES[@]}"; do
   url="https://github.com/$owner/$repo.git"
   git remote remove "$remote" >/dev/null 2>&1 || true
   git remote add "$remote" "$url"
-  git fetch --no-tags "$remote" "$ref"
-  git subtree add --prefix="$prefix" "$remote" "$ref"     -m "Import complete repository $key@$ref into $prefix"
+  git fetch --no-tags "$remote" "+refs/heads/$ref:refs/remotes/$remote/$ref"
+  git subtree add --prefix="$prefix" -m "Import complete repository $key@$ref into $prefix" "$remote" "$ref"
   git remote remove "$remote"
 
   sha="${SOURCE_SHAS[$key]}"
