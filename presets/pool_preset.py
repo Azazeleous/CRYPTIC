@@ -66,27 +66,47 @@ class MiningNetSecComplianceEngine:
         finally: os.close(fd)
 
 class MiningPoolConnector:
-    """TLS Stratum V1 subscribe probe; SV2 Noise requires a dedicated SV2 adapter."""
-    def __init__(self,preset=POOL_PRESET): self.preset=preset; self.security=MiningNetSecComplianceEngine()
+    """TLS Stratum V1 subscribe probe with verified-TLS-only endpoint failover."""
+    def __init__(self,preset=POOL_PRESET):
+        self.preset=preset
+        self.security=MiningNetSecComplianceEngine()
     def connect_and_subscribe(self,timeout=8.0):
-        if not self.preset["pool_enabled"]: raise RuntimeError("pool_disabled_until_secure_endpoint_verified")
-        ep=self.preset.get("tls_endpoint")
-        if not ep: raise RuntimeError("no_verified_tls_endpoint")
-        host,port=ep["host"],int(ep["port"]); started=time.time()
-        with socket.create_connection((host,port),timeout=timeout) as raw:
-            with self.security.tls_context().wrap_socket(raw,server_hostname=host) as conn:
-                conn.settimeout(timeout)
-                conn.sendall((json.dumps({"id":1,"method":"mining.subscribe","params":[]})+"\n").encode())
-                line=conn.makefile("r",encoding="utf-8").readline()
-                if not line: raise ConnectionError("empty_stratum_subscribe_response")
-                response=json.loads(line)
-                if response.get("id")!=1 or response.get("error"): raise RuntimeError("stratum_subscribe_rejected")
-                result={"pool_id":self.preset["pool_id"],"host":host,"port":port,
-                    "tls_version":conn.version(),"cipher":conn.cipher(),
-                    "certificate_verified":True,"subscribe_response":response,
-                    "elapsed_seconds":time.time()-started}
-                self.security.audit({"event":"pool_tls_subscribe","result":result})
-                return result
+        if not self.preset["pool_enabled"]:
+            raise RuntimeError("pool_disabled_until_secure_endpoint_verified")
+        primary=self.preset.get("tls_endpoint")
+        if not primary:
+            raise RuntimeError("no_verified_tls_endpoint")
+        endpoints=[primary]
+        backup=self.preset.get("backup")
+        if backup and "tls" in str(backup.get("protocol","")).lower():
+            endpoints.append(backup)
+        errors=[]
+        for ep in endpoints:
+            host,port=ep["host"],int(ep["port"])
+            started=time.time()
+            try:
+                with socket.create_connection((host,port),timeout=timeout) as raw:
+                    with self.security.tls_context().wrap_socket(raw,server_hostname=host) as conn:
+                        conn.settimeout(timeout)
+                        stream=conn.makefile("r",encoding="utf-8")
+                        conn.sendall((json.dumps({"id":1,"method":"mining.subscribe","params":[]})+"\\n").encode())
+                        line=stream.readline()
+                        if not line: raise ConnectionError("empty_stratum_subscribe_response")
+                        response=json.loads(line)
+                        if response.get("id")!=1 or response.get("error"):
+                            raise RuntimeError("stratum_subscribe_rejected")
+                        result={"pool_id":self.preset["pool_id"],"host":host,"port":port,
+                            "tls_version":conn.version(),"cipher":conn.cipher(),
+                            "certificate_verified":True,"subscribe_response":response,
+                            "failover_attempts":len(errors),"elapsed_seconds":time.time()-started,
+                            "scope":"TLS transport and Stratum subscribe probe; not share submission"}
+                        self.security.audit({"event":"pool_tls_subscribe","result":result})
+                        return result
+            except Exception as exc:
+                errors.append({"host":host,"port":port,"error":type(exc).__name__+":"+str(exc)})
+                self.security.audit({"event":"pool_endpoint_failed","pool_id":self.preset["pool_id"],
+                    "host":host,"port":port,"error":errors[-1]["error"]})
+        raise ConnectionError("all_verified_tls_endpoints_failed: "+json.dumps(errors))
 
 def validate_preset():
     required=("pool_id","coin","algorithm","protocol","host","port","security","workflow")
