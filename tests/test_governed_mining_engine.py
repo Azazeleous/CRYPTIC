@@ -3,7 +3,11 @@ import unittest
 
 from src.mining.governed_engine import GovernedMiningEngine
 from src.mining.thermal_governor import PowerSample
-from src.mining.unified_engine import PROFILE_FOUR_LANE_SHA256, MiningEngineError
+from src.mining.unified_engine import (
+    PROFILE_FOUR_LANE_SHA256,
+    PROFILE_SHA256D_80,
+    MiningEngineError,
+)
 
 
 class GovernedMiningEngineTests(unittest.TestCase):
@@ -65,6 +69,26 @@ class GovernedMiningEngineTests(unittest.TestCase):
             runner.mine(PROFILE_FOUR_LANE_SHA256, header=b"bounded-test",
                         target=(1 << 256) - 1, start_nonce=0, max_attempts=1)
         self.assertEqual(events[0][0], "mining.admission_denied")
+
+    def test_sha256d_candidate_must_pass_end_of_block_bitflip_audit(self):
+        runner = GovernedMiningEngine(
+            lambda: PowerSample(35.0, "test-meter", time.monotonic(), 0.5),
+            max_power_watts=100.0,
+        )
+        receipt = runner.mine(
+            PROFILE_SHA256D_80,
+            header=bytes(range(80)),
+            target=(1 << 256) - 1,
+            start_nonce=0,
+            max_attempts=1,
+            workers=1,
+        )
+        audit = receipt.metrics["sha256d_end_of_block_audit"]
+        self.assertTrue(receipt.verified)
+        self.assertTrue(audit["padding_layout_valid"])
+        self.assertEqual(audit["input_bits_tested"], 640)
+        self.assertEqual(audit["total_compression_blocks"], 3)
+        self.assertEqual(audit["baseline_sha256d"], receipt.candidate["digest_hex"])
 
 
 if __name__ == "__main__":
