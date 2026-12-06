@@ -29,7 +29,7 @@ class BitcoinCoreNodeSupervisor:
     def __init__(self, config):
         self.config = config
         parsed = urllib.parse.urlparse(config.rpc_url)
-        if parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "::1", "localhost"):
+        if parsed.scheme != "http" or parsed.hostname != "127.0.0.1":
             raise SoloMiningError("managed_bitcoin_core_requires_local_http_rpc")
         self.datadir = Path(config.datadir).expanduser().resolve()
         self.state_dir = Path(config.state_dir).expanduser()
