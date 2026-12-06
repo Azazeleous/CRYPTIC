@@ -293,7 +293,25 @@ def read_checkpoint(path: Path) -> dict:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise SoloMiningError("checkpoint_unreadable") from exc
-    return value
+    if not isinstance(value, dict):
+        raise SoloMiningError("checkpoint_schema_invalid")
+    next_nonce = value.get("next_nonce", 0)
+    extranonce = value.get("extranonce", 0)
+    timestamp = value.get("timestamp", 0)
+    if (isinstance(next_nonce, bool) or not isinstance(next_nonce, int)
+            or not 0 <= next_nonce <= UINT32_LIMIT):
+        raise SoloMiningError("checkpoint_next_nonce_invalid")
+    if (isinstance(extranonce, bool) or not isinstance(extranonce, int)
+            or not 0 <= extranonce < UINT64_LIMIT):
+        raise SoloMiningError("checkpoint_extranonce_invalid")
+    if (isinstance(timestamp, bool) or not isinstance(timestamp, int)
+            or not 0 <= timestamp < UINT32_LIMIT):
+        raise SoloMiningError("checkpoint_timestamp_invalid")
+    template_id = value.get("template_id")
+    if template_id is not None and (not isinstance(template_id, str) or len(template_id) != 64):
+        raise SoloMiningError("checkpoint_template_id_invalid")
+    return {"template_id": template_id, "next_nonce": next_nonce,
+            "extranonce": extranonce, "timestamp": timestamp}
 
 
 @dataclass
@@ -405,8 +423,8 @@ class BitcoinCoreSoloMiner:
         if state.get("template_id") != template_id:
             state = {"template_id": template_id, "next_nonce": 0,
                      "extranonce": 0, "timestamp": int(template["curtime"])}
-        timestamp = max(int(template["curtime"]), int(time.time()),
-                        int(state.get("timestamp", 0)))
+        # Use Bitcoin Core's adjusted/template time, not the local wall clock.
+        timestamp = max(int(template["curtime"]), int(state.get("timestamp", 0)))
         if timestamp >= int(template["curtime"]) + 7200:
             raise SoloMiningError("template_timestamp_exceeds_two_hour_future_bound")
 
@@ -499,6 +517,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--once", action="store_true", help="perform one bounded scan cycle")
     parser.add_argument("--max-cycles", type=int, default=0, help="stop after N bounded cycles; 0 runs continuously")
     args = parser.parse_args(argv)
+    if args.max_cycles < 0:
+        parser.error("--max-cycles must be zero or positive")
     try:
         config = SoloConfig.load(args.config if Path(args.config).exists() else None)
         miner = BitcoinCoreSoloMiner(config)
