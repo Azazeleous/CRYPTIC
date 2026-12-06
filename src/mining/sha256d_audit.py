@@ -7,6 +7,8 @@ one serialized 80-byte header.
 """
 from __future__ import annotations
 
+import hashlib
+
 from src.mining.sha256d import (
     HEADER_SIZE,
     double_sha256,
@@ -17,8 +19,8 @@ from src.mining.sha256d import (
 def sha256_padding_layout(message_length_bytes: int) -> dict:
     if isinstance(message_length_bytes, bool) or not isinstance(message_length_bytes, int):
         raise TypeError("message_length_bytes must be an integer")
-    if message_length_bytes < 0:
-        raise ValueError("message_length_bytes must be non-negative")
+    if message_length_bytes < 0 or message_length_bytes > ((1 << 61) - 1):
+        raise ValueError("message_length_bytes must fit the SHA-256 64-bit bit-length field")
     bit_length = message_length_bytes * 8
     zero_padding_bytes = (56 - ((message_length_bytes + 1) % 64)) % 64
     padded_length = message_length_bytes + 1 + zero_padding_bytes + 8
@@ -43,7 +45,7 @@ def audit_sha256d_end_of_block_bitflips(header: bytes, nonce: int) -> dict:
     first_pass = sha256_padding_layout(len(message))
     second_pass = sha256_padding_layout(32)
     padded_first = message + b"\x80" + bytes(first_pass["zero_padding_bytes"]) + (len(message) * 8).to_bytes(8, "big")
-    inner_digest = __import__("hashlib").sha256(message).digest()
+    inner_digest = hashlib.sha256(message).digest()
     padded_second = inner_digest + b"\x80" + bytes(second_pass["zero_padding_bytes"]) + (len(inner_digest) * 8).to_bytes(8, "big")
     padding_valid = (
         len(padded_first) == first_pass["padded_length_bytes"]
