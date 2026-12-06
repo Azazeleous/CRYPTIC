@@ -180,6 +180,12 @@ class BitcoinCoreRPC:
         local = parsed.hostname in ("127.0.0.1", "::1", "localhost")
         if parsed.scheme == "http" and not local:
             raise SoloMiningError("remote_rpc_requires_https")
+        if parsed.username is not None or parsed.password is not None or parsed.query or parsed.fragment:
+            raise SoloMiningError("rpc_url_must_not_embed_credentials_or_query")
+        if parsed.path not in ("", "/"):
+            raise SoloMiningError("rpc_url_wallet_or_custom_paths_not_supported")
+        if not local and rpc_user is None:
+            raise SoloMiningError("remote_rpc_requires_explicit_rpc_user_and_password")
         if (rpc_user is None) != (rpc_password is None):
             raise SoloMiningError("rpc_user_and_password_must_be_set_together")
         self.url = url
