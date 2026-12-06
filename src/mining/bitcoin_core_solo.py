@@ -417,7 +417,7 @@ class BitcoinCoreSoloMiner:
         address = self.rpc.call("validateaddress", [self.config.payout_address])
         if not address or not address.get("isvalid") or not address.get("scriptPubKey"):
             raise SoloMiningError("payout_address_invalid_for_connected_network")
-        template = self.rpc.call("getblocktemplate", [{"rules": ["segwit"]}])
+        template = self.rpc.call("getblocktemplate", [{"rules": ["segwit"], "capabilities": ["coinbasevalue"]}])
         required = ("height", "previousblockhash", "version", "bits", "curtime",
                     "coinbasevalue", "transactions")
         if any(key not in template for key in required):
