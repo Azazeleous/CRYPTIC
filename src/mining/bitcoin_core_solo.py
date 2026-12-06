@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import signal
 import struct
@@ -346,6 +347,8 @@ class SoloConfig:
             raw = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             raise SoloMiningError("config_file_unreadable") from exc
+        if not isinstance(raw, dict):
+            raise SoloMiningError("config_root_must_be_object")
         allowed = set(cls.__dataclass_fields__)
         if set(raw) - allowed:
             raise SoloMiningError("config_contains_unknown_fields")
@@ -356,6 +359,17 @@ class SoloConfig:
             raise SoloMiningError("payout_address_required_configure_your_own_address")
         if self.expected_chain not in ("main", "test", "testnet4", "regtest"):
             raise SoloMiningError("expected_chain_invalid")
+        if not isinstance(self.rpc_url, str) or not self.rpc_url:
+            raise SoloMiningError("rpc_url_required")
+        if (isinstance(self.rpc_timeout, bool) or not isinstance(self.rpc_timeout, (int, float))
+                or not math.isfinite(self.rpc_timeout) or self.rpc_timeout <= 0):
+            raise SoloMiningError("rpc_timeout_must_be_positive")
+        if not isinstance(self.allow_initial_block_download, bool):
+            raise SoloMiningError("allow_initial_block_download_must_be_boolean")
+        if not isinstance(self.bitcoind_path, str) or not self.bitcoind_path:
+            raise SoloMiningError("bitcoind_path_required")
+        if not isinstance(self.datadir, str) or not self.datadir:
+            raise SoloMiningError("datadir_required")
         if isinstance(self.workers, bool) or not isinstance(self.workers, int) or self.workers < 1:
             raise SoloMiningError("workers_must_be_positive")
         if isinstance(self.chunk_size, bool) or not isinstance(self.chunk_size, int) or self.chunk_size < 1:
@@ -364,7 +378,9 @@ class SoloConfig:
             raise SoloMiningError("max_attempts_per_cycle_must_be_positive")
         if not isinstance(self.manage_bitcoind, bool):
             raise SoloMiningError("manage_bitcoind_must_be_boolean")
-        if not isinstance(self.node_start_timeout, (int, float)) or isinstance(self.node_start_timeout, bool) or self.node_start_timeout <= 0:
+        if (not isinstance(self.node_start_timeout, (int, float))
+                or isinstance(self.node_start_timeout, bool)
+                or not math.isfinite(self.node_start_timeout) or self.node_start_timeout <= 0):
             raise SoloMiningError("node_start_timeout_must_be_positive")
 
 
@@ -376,7 +392,7 @@ class BitcoinCoreSoloMiner:
         if cookie_file is None:
             chain_subdir = {
                 "main": "", "test": "testnet3", "testnet4": "testnet4",
-                "signet": "signet", "regtest": "regtest",
+                "regtest": "regtest",
             }[config.expected_chain]
             base = Path(config.datadir).expanduser()
             cookie_file = str(base / chain_subdir / ".cookie" if chain_subdir else base / ".cookie")
@@ -420,10 +436,7 @@ class BitcoinCoreSoloMiner:
         })).hexdigest()
         try:
             payout_script = bytes.fromhex(address["scriptPubKey"])
-            flags = bytes.fromhex(template.get("coinbaseaux", {}).get("flags", ""))
-            commitment_hex = template.get("default_witness_commitment")
-            commitment = bytes.fromhex(commitment_hex) if commitment_hex else None
-            target = compact_to_target(int(template["bits"], 16))
+            compact_to_target(int(template["bits"], 16))
         except (ValueError, TypeError) as exc:
             raise SoloMiningError("block_template_encoding_invalid") from exc
         return template, template_id, payout_script
