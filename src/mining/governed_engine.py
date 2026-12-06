@@ -3,7 +3,8 @@
 Power telemetry is sampled before each mining request. This wrapper does not
 claim continuous in-run power enforcement; a runtime actuator is a separate
 integration gate. If a ledger sink is supplied, admission evidence is included
-in the same append event as the mining receipt.
+in the same append event as the mining receipt. Successful SHA-256d candidates
+also receive the end-of-block padding and 640-bit avalanche diagnostic.
 """
 from __future__ import annotations
 
@@ -11,8 +12,13 @@ from contextvars import ContextVar
 from dataclasses import replace
 from typing import Any, Callable, Mapping
 
+from src.mining.sha256d_audit import audit_sha256d_end_of_block_bitflips
 from src.mining.thermal_governor import PowerSample, ThermalGovernor
-from src.mining.unified_engine import MiningEngineError, UnifiedMiningEngine
+from src.mining.unified_engine import (
+    MiningEngineError,
+    PROFILE_SHA256D_80,
+    UnifiedMiningEngine,
+)
 
 
 class GovernedMiningEngine:
@@ -90,4 +96,18 @@ class GovernedMiningEngine:
         metrics = dict(receipt.metrics)
         metrics["thermal_admission"] = evidence
         metrics["thermal_control_scope"] = "preflight_only"
+
+        if profile_id == PROFILE_SHA256D_80 and receipt.verified and receipt.candidate is not None:
+            header = kwargs.get("header")
+            nonce = receipt.candidate.get("nonce")
+            if not isinstance(header, bytes) or not isinstance(nonce, int):
+                raise MiningEngineError("sha256d_audit_input_unavailable")
+            audit = audit_sha256d_end_of_block_bitflips(header, nonce)
+            if (not audit["padding_layout_valid"]
+                    or audit["input_bits_tested"] != 640
+                    or audit["changed_digest_count"] != 640
+                    or audit["baseline_sha256d"] != receipt.candidate.get("digest_hex")):
+                raise MiningEngineError("sha256d_end_of_block_audit_failed")
+            metrics["sha256d_end_of_block_audit"] = audit
+
         return replace(receipt, metrics=metrics)
