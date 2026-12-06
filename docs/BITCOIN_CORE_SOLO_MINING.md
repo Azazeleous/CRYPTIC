@@ -41,7 +41,7 @@ The example deliberately contains no payout address or credentials.
 
 For a local mainnet node, the default RPC endpoint is
 \`http://127.0.0.1:8332\` and the default cookie is \`~/.bitcoin/.cookie\`.
-For testnet, signet, or regtest, set \`cookie_file\` to the chain-specific
+For testnet, testnet4, or regtest, set \`cookie_file\` to the chain-specific
 cookie path under your Bitcoin Core data directory. The cookie is read at
 runtime and is never printed or copied into receipts.
 
