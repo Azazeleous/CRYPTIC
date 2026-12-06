@@ -53,6 +53,17 @@ never place those values in Git-tracked configuration.
 Bitcoin Core must have RPC enabled and permit the local client. For mainnet,
 wait for initial block download to finish before starting the miner.
 
+The package can optionally supervise a locally installed Bitcoin Core process.
+Set `manage_bitcoind` to `true`, set `bitcoind_path` to the installed
+`bitcoind` executable, and set `datadir` / `bitcoin_conf` as needed. The
+supervisor starts only a local node, refuses to launch a duplicate when the
+configured RPC endpoint is already responding, records console output in
+`var/solo/bitcoind.log`, waits for RPC readiness, and stops only the process it
+created. It does not download or install Bitcoin Core binaries or blockchain
+data; install Bitcoin Core from its official distribution and verify its
+release signatures independently. Leave `manage_bitcoind` false when using an
+already-running node.
+
 ## Run
 
 One bounded scan cycle:
