@@ -19,9 +19,10 @@ def parsed_host(url: str) -> str:
     return urllib.parse.urlparse(url).hostname or "127.0.0.1"
 
 
-def parsed_port(url: str) -> int:
+def parsed_port(url: str, chain: str) -> int:
     parsed = urllib.parse.urlparse(url)
-    return parsed.port or (443 if parsed.scheme == "https" else 80)
+    defaults = {"main": 8332, "test": 18332, "testnet4": 48332, "regtest": 18443}
+    return parsed.port or defaults[chain]
 
 
 class BitcoinCoreNodeSupervisor:
@@ -60,7 +61,7 @@ class BitcoinCoreNodeSupervisor:
 
     def start(self) -> None:
         try:
-            with socket.create_connection((parsed_host(self.config.rpc_url), parsed_port(self.config.rpc_url)), timeout=1.0):
+            with socket.create_connection((parsed_host(self.config.rpc_url), parsed_port(self.config.rpc_url, self.config.expected_chain)), timeout=1.0):
                 raise SoloMiningError("bitcoin_core_already_running_refusing_duplicate_start")
         except OSError:
             pass
@@ -74,6 +75,7 @@ class BitcoinCoreNodeSupervisor:
             "-printtoconsole=1",
             "-rpcbind=127.0.0.1",
             "-rpcallowip=127.0.0.1",
+            f"-rpcport={parsed_port(self.config.rpc_url, self.config.expected_chain)}",
         ]
         if self.config.bitcoin_conf:
             command.append(f"-conf={Path(self.config.bitcoin_conf).expanduser()}")
