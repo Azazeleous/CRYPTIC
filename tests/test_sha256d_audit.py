@@ -17,7 +17,7 @@ class SHA256DEndOfBlockAuditTests(unittest.TestCase):
         self.assertEqual(second["message_bit_length"], 256)
 
     def test_all_serialized_header_bits_are_audited(self):
-        report = audit_sha256d_end_of_block_bitflips(bytes(range(76)), 1337)
+        report = audit_sha256d_end_of_block_bitflips(bytes(range(80)), 1337)
         self.assertEqual(report["input_bits_tested"], 640)
         self.assertEqual(report["changed_digest_count"] + report["unchanged_digest_count"], 640)
         self.assertEqual(report["unchanged_digest_count"], 0)
