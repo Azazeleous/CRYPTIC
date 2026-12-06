@@ -348,7 +348,7 @@ class SoloConfig:
     def validate(self) -> None:
         if not self.payout_address:
             raise SoloMiningError("payout_address_required_configure_your_own_address")
-        if self.expected_chain not in ("main", "test", "testnet4", "signet", "regtest"):
+        if self.expected_chain not in ("main", "test", "testnet4", "regtest"):
             raise SoloMiningError("expected_chain_invalid")
         if isinstance(self.workers, bool) or not isinstance(self.workers, int) or self.workers < 1:
             raise SoloMiningError("workers_must_be_positive")
@@ -400,6 +400,11 @@ class BitcoinCoreSoloMiner:
                     "coinbasevalue", "transactions")
         if any(key not in template for key in required):
             raise SoloMiningError("block_template_missing_required_field")
+        if template.get("signet_challenge"):
+            raise SoloMiningError("signet_block_solution_not_supported")
+        nonce_range = str(template.get("noncerange", "00000000ffffffff")).lower()
+        if nonce_range != "00000000ffffffff":
+            raise SoloMiningError("bitcoin_core_noncerange_not_full_uint32")
         txids = [item.get("txid") for item in template["transactions"]]
         if any(not isinstance(txid, str) for txid in txids):
             raise SoloMiningError("block_template_transaction_txid_missing")
@@ -424,7 +429,8 @@ class BitcoinCoreSoloMiner:
             state = {"template_id": template_id, "next_nonce": 0,
                      "extranonce": 0, "timestamp": int(template["curtime"])}
         # Use Bitcoin Core's adjusted/template time, not the local wall clock.
-        timestamp = max(int(template["curtime"]), int(state.get("timestamp", 0)))
+        timestamp = max(int(template["curtime"]), int(template.get("mintime", 0)),
+                        int(state.get("timestamp", 0)))
         if timestamp >= int(template["curtime"]) + 7200:
             raise SoloMiningError("template_timestamp_exceeds_two_hour_future_bound")
 
