@@ -308,6 +308,11 @@ class SoloConfig:
     rpc_timeout: float = 30.0
     state_dir: str = "var/solo"
     allow_initial_block_download: bool = False
+    manage_bitcoind: bool = False
+    bitcoind_path: str = "bitcoind"
+    datadir: str = "~/.bitcoin"
+    bitcoin_conf: str | None = None
+    node_start_timeout: float = 90.0
 
     @classmethod
     def load(cls, path: str | None) -> "SoloConfig":
@@ -455,16 +460,25 @@ class BitcoinCoreSoloMiner:
 
     def run(self, *, once: bool = False, max_cycles: int = 0) -> int:
         cycles = 0
-        while not self.stop_requested:
-            result = self._cycle()
-            cycles += 1
-            print(json.dumps(result, sort_keys=True), flush=True)
-            if result["status"] in ("accepted", "rejected"):
-                # A found candidate ends this run; the node response is authoritative.
-                return 0 if result["status"] == "accepted" else 2
-            if once or (max_cycles and cycles >= max_cycles):
-                return 0
-        return 0
+        supervisor = None
+        if self.config.manage_bitcoind:
+            from src.mining.bitcoin_core_node import BitcoinCoreNodeSupervisor
+            supervisor = BitcoinCoreNodeSupervisor(self.config)
+            supervisor.start()
+        try:
+            while not self.stop_requested:
+                result = self._cycle()
+                cycles += 1
+                print(json.dumps(result, sort_keys=True), flush=True)
+                if result["status"] in ("accepted", "rejected"):
+                    # A found candidate ends this run; the node response is authoritative.
+                    return 0 if result["status"] == "accepted" else 2
+                if once or (max_cycles and cycles >= max_cycles):
+                    return 0
+            return 0
+        finally:
+            if supervisor is not None:
+                supervisor.stop()
 
 
 def main(argv: list[str] | None = None) -> int:
