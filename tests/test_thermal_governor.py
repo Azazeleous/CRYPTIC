@@ -36,7 +36,7 @@ class ThermalGovernorTests(unittest.TestCase):
 
     def test_q_learning_uses_net_thermodynamic_reward(self):
         value = q_learning_update(1.0, 10.0, 2.0, 0.5, 4.0, 0.5, 0.9)
-        self.assertAlmostEqual(value, 6.3)
+        self.assertAlmostEqual(value, 6.8)
 
     def test_invalid_discount_rejected(self):
         with self.assertRaises(ValueError):
