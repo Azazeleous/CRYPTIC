@@ -6,12 +6,22 @@ the process it created.
 """
 from __future__ import annotations
 
+import socket
 import subprocess
 import time
 import urllib.parse
 from pathlib import Path
 
 from src.mining.bitcoin_core_solo import BitcoinCoreRPC, SoloMiningError
+
+
+def parsed_host(url: str) -> str:
+    return urllib.parse.urlparse(url).hostname or "127.0.0.1"
+
+
+def parsed_port(url: str) -> int:
+    parsed = urllib.parse.urlparse(url)
+    return parsed.port or (443 if parsed.scheme == "https" else 80)
 
 
 class BitcoinCoreNodeSupervisor:
@@ -35,7 +45,6 @@ class BitcoinCoreNodeSupervisor:
             "main": "",
             "test": "testnet3",
             "testnet4": "testnet4",
-            "signet": "signet",
             "regtest": "regtest",
         }
         subdir = subdirs[self.config.expected_chain]
@@ -46,17 +55,15 @@ class BitcoinCoreNodeSupervisor:
             "main": None,
             "test": "-testnet=1",
             "testnet4": "-testnet4=1",
-            "signet": "-signet=1",
             "regtest": "-regtest=1",
         }[self.config.expected_chain]
 
     def start(self) -> None:
         try:
-            self.rpc.call("getblockchaininfo")
-        except SoloMiningError:
+            with socket.create_connection((parsed_host(self.config.rpc_url), parsed_port(self.config.rpc_url)), timeout=1.0):
+                raise SoloMiningError("bitcoin_core_already_running_refusing_duplicate_start")
+        except OSError:
             pass
-        else:
-            raise SoloMiningError("bitcoin_core_already_running_refusing_duplicate_start")
 
         self.datadir.mkdir(parents=True, exist_ok=True)
         command = [
