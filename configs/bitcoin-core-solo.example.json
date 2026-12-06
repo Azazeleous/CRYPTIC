@@ -1,0 +1,17 @@
+{
+  "rpc_url": "http://127.0.0.1:8332",
+  "cookie_file": "~/.bitcoin/.cookie",
+  "payout_address": "",
+  "expected_chain": "main",
+  "workers": 1,
+  "chunk_size": 50000,
+  "max_attempts_per_cycle": 1000000,
+  "rpc_timeout": 30.0,
+  "state_dir": "var/solo",
+  "allow_initial_block_download": false,
+  "manage_bitcoind": false,
+  "bitcoind_path": "bitcoind",
+  "datadir": "~/.bitcoin",
+  "bitcoin_conf": null,
+  "node_start_timeout": 90.0
+}

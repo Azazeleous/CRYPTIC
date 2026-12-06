@@ -24,7 +24,7 @@ CRYPTIC is a source-grounded, extensible model and runtime. This repository is i
 | `extensions` | manifests, adapters, sandboxing, extension tests |
 | `storage` | chunk store, manifests, indexes, backends, recovery |
 | `error-correction` | GF(256), Reed–Solomon, QC-LDPC, Berlekamp–Welch, reverification |
-| `mining` | finite-window four-lane SHA-256 reference miner, reversible barrel-roll framing, and scheduler |
+| `mining` | Bitcoin SHA-256d engine, Bitcoin Core solo-mining adapter, managed local-node supervisor, receipts, four-lane reference miner, and scheduler |
 | `cryptography/pq` | ML-KEM/ML-DSA suite selection and provider boundary |
 | `device` | enrollment, assistant, discovery, BLE, device bridges |
 | `sos` | capability-scoped virtual computer, virtual filesystem, fixed command interpreter, and process records; hard OS isolation remains open |
@@ -36,7 +36,7 @@ CRYPTIC is a source-grounded, extensible model and runtime. This repository is i
 
 ## Current status
 
-The four-lane reference miner, reversible barrel-roll framing, post-quantum suite architecture, supervised whole-request HTTP transport, GCF/1–HCCGN-WORK/1 consensus reference stack, and Phase 5 signed extension/SOS foundation are integrated with deterministic tests. The SOS implementation verifies publisher-signed manifests, scoped signed grants, virtual filesystem operations, revocation, and tamper-evident audit records; it does not execute extension artifacts or claim hard OS process isolation. External trust-root, anti-rollback, live validator, and durability gates remain fail-closed. The miner is not a coin-specific consensus adapter or production pool client. PQ algorithms are selected, but a vetted provider, official vectors, protected key lifecycle, and runtime interoperability remain follow-on gates. Directory creation does not imply implementation. See the capability ledger, roadmap, mining architecture, and verification policy.
+The four-lane reference miner, Bitcoin SHA-256d scanner, Bitcoin Core solo-mining package, reversible barrel-roll framing, post-quantum suite architecture, supervised whole-request HTTP transport, GCF/1–HCCGN-WORK/1 consensus reference stack, and Phase 5 signed extension/SOS foundation are integrated with deterministic tests. The SOS implementation verifies publisher-signed manifests, scoped signed grants, virtual filesystem operations, revocation, and tamper-evident audit records; it does not execute extension artifacts or claim hard OS process isolation. External trust-root, anti-rollback, live validator, and durability gates remain fail-closed. The Bitcoin Core solo runtime uses `getblocktemplate` and `submitblock` directly; it does not use a pool or Stratum. Bitcoin Core remains the consensus authority. The package can supervise an installed local `bitcoind`, but does not bundle the Bitcoin Core binary or blockchain database. Mainnet acceptance still requires a real synchronized node and operational verification. PQ algorithms are selected, but a vetted provider, official vectors, protected key lifecycle, and runtime interoperability remain follow-on gates. Directory creation does not imply implementation. See the capability ledger, roadmap, mining architecture, and verification policy.
 
 ## Device identity foundation
 
