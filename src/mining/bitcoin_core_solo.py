@@ -338,14 +338,26 @@ class SoloConfig:
             raise SoloMiningError("chunk_size_must_be_positive")
         if isinstance(self.max_attempts_per_cycle, bool) or not isinstance(self.max_attempts_per_cycle, int) or self.max_attempts_per_cycle < 1:
             raise SoloMiningError("max_attempts_per_cycle_must_be_positive")
+        if not isinstance(self.manage_bitcoind, bool):
+            raise SoloMiningError("manage_bitcoind_must_be_boolean")
+        if not isinstance(self.node_start_timeout, (int, float)) or isinstance(self.node_start_timeout, bool) or self.node_start_timeout <= 0:
+            raise SoloMiningError("node_start_timeout_must_be_positive")
 
 
 class BitcoinCoreSoloMiner:
     def __init__(self, config: SoloConfig):
         config.validate()
         self.config = config
+        cookie_file = config.cookie_file
+        if cookie_file is None:
+            chain_subdir = {
+                "main": "", "test": "testnet3", "testnet4": "testnet4",
+                "signet": "signet", "regtest": "regtest",
+            }[config.expected_chain]
+            base = Path(config.datadir).expanduser()
+            cookie_file = str(base / chain_subdir / ".cookie" if chain_subdir else base / ".cookie")
         self.rpc = BitcoinCoreRPC(
-            config.rpc_url, cookie_file=config.cookie_file,
+            config.rpc_url, cookie_file=cookie_file,
             rpc_user=os.environ.get("BITCOIN_RPC_USER"),
             rpc_password=os.environ.get("BITCOIN_RPC_PASSWORD"),
             timeout=config.rpc_timeout,
