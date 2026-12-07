@@ -1,0 +1,17 @@
+name: OSMOSIS Python conformance
+on:
+  push:
+    branches:
+      - "osmosis/**"
+  pull_request:
+    branches: [main]
+jobs:
+  osmosis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run OSMOSIS lineage tests
+        run: python -m unittest tests.test_osmosis_lineage
