@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cryptic.osmosis.bundle.v1",
+  "title": "OSMOSIS Evidence Bundle",
+  "type": "object",
+  "required": [
+    "schema",
+    "version",
+    "created_at",
+    "source_count",
+    "card_count",
+    "edge_count",
+    "sources",
+    "cards",
+    "edges",
+    "policy",
+    "bundle_sha256"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cryptic.osmosis.bundle.v1"
+    },
+    "version": {
+      "const": "0.1.0-beta.1"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "source_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 40
+    },
+    "card_count": {
+      "type": "integer"
+    },
+    "edge_count": {
+      "type": "integer"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "cards": {
+      "type": "array",
+      "items": {
+        "$ref": "insight-card.v1.schema.json"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "policy": {
+      "type": "object"
+    },
+    "bundle_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "additionalProperties": false
+}
