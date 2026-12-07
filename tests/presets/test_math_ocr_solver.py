@@ -1,7 +1,7 @@
 import unittest
 
 from presets.algorithm_hot_swap.math_ocr_solver import (
-    MathOCRResolver, PresetError, PresetRegistry, build_solver_card,
+    MathOCRResolver, PresetError, PresetRegistry, build_solver_card, run_solver_preset,
     decode_stride_frame, encode_stride_frame, recover_suffix_only,
     quadrant_address, rubik_address, rotate_cube_coordinate, tetris_address,
     wilson_closure_from_trace,
@@ -74,6 +74,10 @@ class PresetSolverTests(unittest.TestCase):
         self.assertEqual(registry.select("rubik-4x4x4-v1").layout, "rubik-4x4x4")
         card = build_solver_card("dhtx-set-v1", "0123456789abcdef", {"states": 8})
         self.assertEqual(card["schema"], "CRYPTIC-SOLVER-CARD/1")
+        quick_card = run_solver_preset("rubik-4x4x4-v1", index=63)
+        self.assertEqual(quick_card["result"]["coordinate"], (3, 3, 3))
+        sheet_card = run_solver_preset("tetris-sheet-v1", index=16)
+        self.assertEqual(sheet_card["result"]["quadrant_address"], (0, 0, 16))
         with self.assertRaises(PresetError):
             registry.select("untrusted-python-module")
 
