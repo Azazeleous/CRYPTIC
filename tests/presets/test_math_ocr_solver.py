@@ -62,7 +62,7 @@ class PresetSolverTests(unittest.TestCase):
     def test_suffix_only_recovery(self):
         payload = b"suffix-recovery"
         frame = encode_stride_frame(payload)
-        recovered = recover_suffix_only(frame[-len(payload)-4:-0 or None])
+        recovered = recover_suffix_only(frame[7:])
         self.assertEqual(recovered["payload"], payload)
         self.assertEqual(recovered["integrity"], "VERIFIED_CRC16_PREFIX_MISSING")
 
