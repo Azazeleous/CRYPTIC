@@ -61,11 +61,13 @@ It is not a digital signature and does not authenticate an issuer.
 
 ## Known limitations
 
-- The two CRYPTICS MINT / CRYPTIC AI Studio tabs could not be read by the
-  connected browser extension because host access was not granted. Their
-  matching GitHub repositories were inspected instead.
-- The Forensic Lineage AI Studio page context is available, but its full source
-  tree was not exported. Import the app source archive for file-level comparison.
+- Only page-level context from the Forensic Lineage AI Studio tab was readable;
+  its full source tree was not exported.
+- The CRYPTICS MINT and CRYPTIC AI Studio tabs, plus the other shared research
+  tabs, were unavailable because the browser security context could not be
+  established. No security-control workaround was used.
+- Import the Forensic Lineage source archive and grant normal browser access
+  to the other tabs for file-level comparison.
 - The UI ingestion surface is local-file based and does not silently fetch
   private GitHub or Google resources.
 - Python and TypeScript adapters share a schema contract but still require
