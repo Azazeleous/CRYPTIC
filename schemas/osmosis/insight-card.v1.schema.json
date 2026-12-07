@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cryptic.osmosis.insight-card.v1",
+  "title": "OSMOSIS Insight Card",
+  "type": "object",
+  "required": [
+    "schema",
+    "card_id",
+    "title",
+    "kind",
+    "language",
+    "status",
+    "verification_status",
+    "execution_policy",
+    "source",
+    "content_sha256",
+    "symbols",
+    "schema_refs",
+    "api_routes",
+    "snippet",
+    "snippet_truncated",
+    "findings",
+    "optimization_context"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cryptic.osmosis.insight-card.v1"
+    },
+    "card_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "code",
+        "document"
+      ]
+    },
+    "language": {
+      "type": "string"
+    },
+    "status": {
+      "const": "observed"
+    },
+    "verification_status": {
+      "const": "not_verified"
+    },
+    "execution_policy": {
+      "const": "disabled_until_reviewed"
+    },
+    "source": {
+      "type": "object"
+    },
+    "content_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "symbols": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "schema_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "api_routes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "snippet": {
+      "type": "string",
+      "maxLength": 32000
+    },
+    "snippet_truncated": {
+      "type": "boolean"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "optimization_context": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}
