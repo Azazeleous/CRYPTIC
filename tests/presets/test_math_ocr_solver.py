@@ -3,7 +3,7 @@ import unittest
 from presets.algorithm_hot_swap.math_ocr_solver import (
     MathOCRResolver, PresetError, PresetRegistry, build_solver_card,
     decode_stride_frame, encode_stride_frame, recover_suffix_only,
-    rubik_address, rotate_cube_coordinate, tetris_address,
+    quadrant_address, rubik_address, rotate_cube_coordinate, tetris_address,
     wilson_closure_from_trace,
 )
 
@@ -38,12 +38,15 @@ class PresetSolverTests(unittest.TestCase):
             engine.evaluate_coordinates("__import__('os')", 8, 2)
 
     def test_source_equation_gap_is_preserved(self):
+        self.assertIn("λ = 1", MathOCRResolver().normalize_ocr_text("入 = 1"))
         result = MathOCRResolver().run_pipeline("FIRST POSSIBILITY", self.env, 8, 2)
         self.assertEqual(result["missing_equation_numbers"], [5])
         self.assertEqual(result["status"], "PARTIAL_SOURCE_EQUATION_SET")
 
     def test_tetris_and_rubik_addresses(self):
         self.assertEqual(tetris_address(17), (2, 1))
+        self.assertEqual(quadrant_address(11, 4), (0, 2, 3))
+        self.assertEqual(quadrant_address(16, 4), (1, 0, 0))
         self.assertEqual(rubik_address(63), (3, 3, 3))
         self.assertEqual(rotate_cube_coordinate((0, 0, 0), 4), (3, 0, 0))
 
