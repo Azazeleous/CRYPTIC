@@ -10,7 +10,7 @@ nonce scanner, RPC client, or consensus path.
 
 - `dhtx-set-v1`: D/H/T/X set algebra, λ parity labels, coordinate transforms,
   and dual-block Cartesian pairing.
-- `tetris-sheet-v1`: deterministic row/column addressing for sheet views.
+- `tetris-sheet-v1`: deterministic row/column addressing plus four-quadrant sheet addressing.
 - `rubik-4x4x4-v1`: deterministic 4×4×4 lattice addressing and quarter-turn
   coordinate views.
 - `wilson-closure-v1`: computes the angle associated with a supplied real
