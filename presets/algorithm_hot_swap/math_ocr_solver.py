@@ -5,7 +5,9 @@ they never import or execute arbitrary uploaded Python code.
 """
 from __future__ import annotations
 
+import argparse
 import ast
+import hashlib
 import binascii
 import json
 import math
@@ -426,9 +428,80 @@ def build_solver_card(
     }
 
 
-def main() -> int:
+def run_solver_preset(
+    preset_id: str,
+    *,
+    index: int = 0,
+    records_per_quadrant: int = 1024,
+    y: int = 8,
+    y_a: int = 2,
+    trace: float = 2.0,
+) -> dict[str, Any]:
+    """Execute one allow-listed preset and return its AI-card result."""
     registry = PresetRegistry()
-    print(json.dumps({"solver_cards": registry.list_cards()}, sort_keys=True))
+    registry.select(preset_id)
+    parameters = {
+        "preset_id": preset_id, "index": index,
+        "records_per_quadrant": records_per_quadrant,
+        "y": y, "y_a": y_a, "trace": trace,
+    }
+    if preset_id == "dhtx-set-v1":
+        domain_sets = {
+            "D": {1, 2}, "D_a": {2, 3},
+            "H": {2, 4}, "H_a": {1, 4},
+            "T": {1, 3}, "T_a": {3, 4}, "T_2": {1, 2, 3},
+            "X": {3, 4}, "X_a": {1, 2},
+        }
+        result = MathOCRResolver().run_pipeline(
+            "DHTX preset execution", domain_sets, y=y, y_a=y_a
+        )
+    elif preset_id == "tetris-sheet-v1":
+        result = {
+            "sheet_coordinate": tetris_address(index),
+            "quadrant_address": quadrant_address(index, records_per_quadrant),
+            "layout": "8-column sheet with four address quadrants",
+        }
+    elif preset_id == "rubik-4x4x4-v1":
+        coordinate = rubik_address(index, edge=4)
+        result = {
+            "coordinate": coordinate,
+            "views": {
+                axis: rotate_cube_coordinate(coordinate, edge=4, axis=axis)
+                for axis in ("x", "y", "z")
+            },
+            "layout": "4x4x4 address lattice",
+        }
+    elif preset_id == "wilson-closure-v1":
+        result = wilson_closure_from_trace(trace)
+    else:
+        raise PresetError("preset_not_allowlisted")
+    fingerprint = hashlib.sha256(
+        json.dumps(parameters, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    return build_solver_card(preset_id, fingerprint, result)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="CRYPTIC allow-listed forensic solver cards")
+    parser.add_argument("--preset", choices=sorted(PRESETS))
+    parser.add_argument("--index", type=int, default=0)
+    parser.add_argument("--records-per-quadrant", type=int, default=1024)
+    parser.add_argument("--y", type=int, default=8)
+    parser.add_argument("--y-a", type=int, default=2)
+    parser.add_argument("--trace", type=float, default=2.0)
+    args = parser.parse_args(argv)
+    if args.preset is None:
+        print(json.dumps({"solver_cards": PresetRegistry().list_cards()}, sort_keys=True))
+        return 0
+    try:
+        card = run_solver_preset(
+            args.preset, index=args.index,
+            records_per_quadrant=args.records_per_quadrant,
+            y=args.y, y_a=args.y_a, trace=args.trace,
+        )
+    except PresetError as exc:
+        parser.error(str(exc))
+    print(json.dumps(card, sort_keys=True, default=list))
     return 0
 
 
