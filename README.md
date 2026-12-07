@@ -33,6 +33,7 @@ CRYPTIC is a source-grounded, extensible model and runtime. This repository is i
 | `ops` | deployment, observability, backup, restore, maintenance |
 | `scripts` | reproducible developer and maintenance commands |
 | `configs` | validated example configuration; never secrets |
+| `presets/algorithm_hot_swap` | allow-listed algorithm presets, safe solver cards, and forensic framing |
 
 ## Current status
 
