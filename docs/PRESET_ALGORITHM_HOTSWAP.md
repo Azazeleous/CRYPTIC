@@ -79,5 +79,8 @@ From the repository root:
 
 ```sh
 python -m unittest tests.presets.test_math_ocr_solver -v
-python -m presets.algorithm_hot_swap.math_ocr_solver
+python -m presets.algorithm_hot_swap.math_ocr_solver --preset rubik-4x4x4-v1 --index 63
+python -m presets.algorithm_hot_swap.math_ocr_solver --preset tetris-sheet-v1 --index 1024
+python -m presets.algorithm_hot_swap.math_ocr_solver --preset dhtx-set-v1 --y 8 --y-a 2
+python -m presets.algorithm_hot_swap.math_ocr_solver --preset wilson-closure-v1 --trace 1.25
 ```
