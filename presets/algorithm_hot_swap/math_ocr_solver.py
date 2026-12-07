@@ -13,7 +13,6 @@ import re
 import struct
 from dataclasses import asdict, dataclass
 from itertools import product
-from pathlib import Path
 from typing import Any, Iterable
 
 ZWJ = bytes.fromhex("e2808d")
@@ -124,7 +123,7 @@ class MathOCRResolver:
         text = re.sub(r"\b([DHTX])n([DHTX])", r"\1 & \2", text)
         text = re.sub(r"\b([DHTX])([DHTX])\b", r"\1 & \2", text)
         text = re.sub(r"([DHTX])a\b", r"\1_a", text)
-        text = re.sub(r"[2入]\s*=\s*(-?1)", r"λ = \1", text)
+        text = re.sub(r"[2λ入]\s*=\s*(-?1)", r"λ = \1", text)
         return text
 
     def parse_and_reassemble(self, normalized_text: str = "") -> dict[int, dict[str, Any]]:
@@ -140,7 +139,7 @@ class MathOCRResolver:
             return set(env[node.id])
         if isinstance(node, ast.Set):
             return {MathOCRResolver._literal_eval(item) for item in node.elts}
-        if isinstance(node, ast.Constant):
+        if isinstance(node, ast.Constant) and type(node.value) in (str, int, float, bool):
             return {node.value}
         if isinstance(node, ast.BinOp):
             left = MathOCRResolver._set_eval(node.left, env)
@@ -179,7 +178,7 @@ class MathOCRResolver:
             if node.id not in values:
                 raise PresetError("unknown_coordinate:" + node.id)
             return values[node.id]
-        if isinstance(node, ast.Constant) and isinstance(node.value, int):
+        if isinstance(node, ast.Constant) and type(node.value) is int:
             return node.value
         if isinstance(node, ast.Tuple):
             return tuple(MathOCRResolver._coordinate_eval(item, values) for item in node.elts)
@@ -232,9 +231,23 @@ class MathOCRResolver:
         }
 
 
+def quadrant_address(index: int, records_per_quadrant: int, quadrants: int = 4) -> tuple[int, int, int]:
+    """Return (sheet, quadrant, offset) for a four-quadrant sheet binder."""
+    if (isinstance(index, bool) or not isinstance(index, int) or index < 0
+            or isinstance(records_per_quadrant, bool)
+            or not isinstance(records_per_quadrant, int) or records_per_quadrant < 1
+            or quadrants != 4):
+        raise PresetError("invalid_quadrant_address")
+    per_sheet = records_per_quadrant * quadrants
+    sheet, within_sheet = divmod(index, per_sheet)
+    quadrant, offset = divmod(within_sheet, records_per_quadrant)
+    return sheet, quadrant, offset
+
+
 def tetris_address(index: int, columns: int = 8) -> tuple[int, int]:
     """Map a linear record index into a row/column sheet coordinate."""
-    if index < 0 or columns < 1:
+    if (isinstance(index, bool) or not isinstance(index, int) or index < 0
+            or isinstance(columns, bool) or not isinstance(columns, int) or columns < 1):
         raise PresetError("invalid_tetris_address")
     return divmod(index, columns)
 
@@ -252,6 +265,10 @@ def rotate_cube_coordinate(
     coordinate: tuple[int, int, int], edge: int, axis: str = "z", turns: int = 1
 ) -> tuple[int, int, int]:
     """Rotate a lattice coordinate by quarter turns; this is an address view only."""
+    if axis not in ("x", "y", "z"):
+        raise PresetError("unsupported_cube_rotation_axis")
+    if len(coordinate) != 3:
+        raise PresetError("cube_coordinate_must_have_three_axes")
     x, y, z = coordinate
     if edge < 1 or any(not 0 <= v < edge for v in coordinate):
         raise PresetError("cube_coordinate_out_of_range")
@@ -330,9 +347,10 @@ def encode_stride_frame(
     if not isinstance(payload, bytes):
         raise PresetError("frame_payload_must_be_bytes")
     frame_stride = len(payload) if stride is None else stride
-    if not 0 <= frame_stride <= MAX_FRAME_PAYLOAD or len(payload) != frame_stride:
+    if (isinstance(frame_stride, bool) or not isinstance(frame_stride, int)
+            or not 0 <= frame_stride <= MAX_FRAME_PAYLOAD or len(payload) != frame_stride):
         raise PresetError("stride_must_equal_payload_length_and_fit_uint16")
-    if not 0 <= magic <= 0xFFFF:
+    if isinstance(magic, bool) or not isinstance(magic, int) or not 0 <= magic <= 0xFFFF:
         raise PresetError("magic_out_of_range")
     prefix = struct.pack(">HH", magic, frame_stride)
     suffix = struct.pack(">HH", frame_stride, crc16_ccitt(payload))
