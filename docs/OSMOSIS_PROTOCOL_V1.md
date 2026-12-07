@@ -51,17 +51,13 @@ It is not a digital signature and does not authenticate an issuer.
 
 ## Research captured from open tabs
 
-- Digi's 16-bit Transmit Request frame 0x01 is explicitly deprecated for legacy
-  compatibility. New API-mode designs should use frame 0x10; frame IDs correlate
-  responses. This is a protocol-design note, not a transmission instruction.
-- LLVM's Magic.cpp is a file-format identification implementation. Forensic
-  ingestion should prefer content/magic-byte identification over trusting file
-  extensions alone. This release records the reference and does not copy LLVM
-  implementation code.
-- The SO(2) / exponential-map search tab is retained as an unverified research
-  lead for visualization/rotation metadata, not as a security primitive.
-- Search-result snippets such as FRAME_MAGIC = 0x1 remain unverified until tied
-  to a primary source and exact revision.
+- The Digi 16-bit Transmit Request 0x01 tab is recorded as a user-provided
+  reference only; its page content was not read in this session.
+- The SO(2) / exponential-map and FRAME_MAGIC = 0x1 Google Search tabs are
+  recorded as query-level research leads only; their result pages were not
+  accessible and no implementation is based on their snippets.
+- Content-signature file identification remains a candidate requirement, not
+  an implemented feature in this release.
 
 ## Known limitations
 
