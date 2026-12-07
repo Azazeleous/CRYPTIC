@@ -1,0 +1,25 @@
+{
+  "schema": "CRYPTIC-PRESET-MANIFEST/1",
+  "section": "algorithm-hot-swap",
+  "name": "Nexus Forensic Solver Cards",
+  "version": "0.1.0",
+  "entrypoint": "presets/algorithm_hot_swap/math_ocr_solver.py",
+  "execution": {
+    "dynamic_imports": false,
+    "eval": false,
+    "arbitrary_code_execution": false,
+    "allowlisted_presets_only": true
+  },
+  "presets": [
+    {"id": "dhtx-set-v1", "layout": "vertical-64-lane", "algorithm": "math-ocr-set-resolver"},
+    {"id": "tetris-sheet-v1", "layout": "tetris-8x8", "algorithm": "sheet-address-resolver"},
+    {"id": "rubik-4x4x4-v1", "layout": "rubik-4x4x4", "algorithm": "spatial-address-resolver"},
+    {"id": "wilson-closure-v1", "layout": "trajectory", "algorithm": "wilson-loop-closure"}
+  ],
+  "framing": {
+    "marker_hex": "e2808d",
+    "prefix": ["magic:u16be", "stride:u16be"],
+    "suffix": ["stride:u16be", "crc16-ccitt:u16be"],
+    "integrity_policy": "A missing CRC-bearing suffix permits content recovery only as UNVERIFIED."
+  }
+}
