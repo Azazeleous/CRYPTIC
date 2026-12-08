@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Neutronality local-first event mesh. Python 3.10+; loopback-only control plane."""
 from __future__ import annotations
-import base64, hashlib, json, os, secrets, sqlite3, time, uuid
+import base64, hashlib, hmac, json, os, re, secrets, sqlite3, time, uuid
 from datetime import datetime, timezone
 from contextlib import contextmanager
 from pathlib import Path
@@ -11,10 +11,12 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 ROOT=Path(__file__).resolve().parent
 DATA=ROOT/"data"; ARCHIVE=ROOT/"archive"; DB=DATA/"mesh.sqlite3"; KEY_FILE=DATA/"mesh.key"; TOKEN_FILE=DATA/"api.token"
 MAX_BODY=512*1024; HOST,PORT="127.0.0.1",8787
+NODE_HEARTBEAT_TTL=180; NODE_CLOCK_SKEW=120
+NODE_ID_PATTERN=re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
 ALLOWED_TYPES={"mesh.heartbeat","telemetry.pulse","raven.emit","eyte.observe","torus.tick","ingest.document","adam.gate",
 "mining.job.observed","mining.receipt.computed","mining.receipt.replay_claimed","mining.node.acceptance_observed",
 "asset.observation.recorded","mint.proposal.recorded","mint.policy.decision_observed","mint.chain.confirmation_observed",
-"accessibility.status","repair.source.observed","repair.patch.proposed","repair.patch.validated","crypto.verification.result"}
+"accessibility.status","repair.source.observed","repair.patch.proposed","repair.patch.validated","crypto.verification.result","mesh.node.enrolled","mesh.node.heartbeat","mesh.node.state_changed","mesh.node.revoked"}
 SENSITIVE_KEY_PARTS=("private_key","privatekey","privkey","wallet_seed","walletseed","seed","seed_phrase","mnemonic","passphrase","password","secret","api_key","access_token","authorization","rpc_url","cookie")
 def validate_payload(value:Any,depth:int=0)->None:
     if depth>32:raise ValueError("payload nesting exceeds 32 levels")
@@ -66,6 +68,8 @@ def decrypt_payload(nonce_hex:str,ciphertext_hex:str,aad:bytes)->Any:
 def connect():
     db=sqlite3.connect(DB,timeout=10);db.row_factory=sqlite3.Row
     db.execute("""CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT UNIQUE NOT NULL,ts REAL NOT NULL,event_type TEXT NOT NULL,sender TEXT NOT NULL,nonce TEXT NOT NULL,ciphertext TEXT NOT NULL,payload_sha256 TEXT NOT NULL,previous_hash TEXT NOT NULL,record_hash TEXT NOT NULL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS nodes(node_id TEXT PRIMARY KEY,credential_nonce TEXT NOT NULL,credential_ciphertext TEXT NOT NULL,metadata TEXT NOT NULL,state TEXT NOT NULL,created_at REAL NOT NULL,last_seen REAL,sequence INTEGER NOT NULL DEFAULT 0,revoked_at REAL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS node_nonces(node_id TEXT NOT NULL,nonce TEXT NOT NULL,ts REAL NOT NULL,PRIMARY KEY(node_id,nonce))""")
     try:
         yield db
         db.commit()
@@ -84,17 +88,96 @@ def verify_ledger()->dict[str,Any]:
         if digest!=row["record_hash"]:return {"valid":False,"records":count,"error":"record-hash mismatch"}
         previous,count=digest,count+1
     return {"valid":True,"records":count,"head":previous,"error":None}
+def node_aad(node_id:str)->bytes:
+    return canonical({"schema":"nexus.mesh.node-credential.v1","node_id":node_id})
+def validate_node_metadata(metadata:Any)->dict[str,Any]:
+    if not isinstance(metadata,dict):raise ValueError("node metadata must be an object")
+    allowed={"device_name","platform","architecture","agent_version","capabilities","health"}
+    if set(metadata)-allowed:raise ValueError("node metadata contains unsupported fields")
+    clean={}
+    for key,max_len in (("device_name",80),("platform",40),("architecture",32),("agent_version",32),("health",24)):
+        value=metadata.get(key,"")
+        if not isinstance(value,str) or len(value)>max_len:raise ValueError("invalid node metadata field: "+key)
+        clean[key]=value
+    caps=metadata.get("capabilities",[])
+    if not isinstance(caps,list) or len(caps)>32 or any(not isinstance(x,str) or not re.fullmatch(r"[a-z0-9._-]{1,48}",x) for x in caps):
+        raise ValueError("invalid node capabilities")
+    clean["capabilities"]=sorted(set(caps))
+    if clean["health"] not in ("OK","DEGRADED","UNKNOWN"):raise ValueError("invalid node health")
+    return clean
+def enroll_node(node_id:str,metadata:Any)->dict[str,Any]:
+    if not isinstance(node_id,str) or not NODE_ID_PATTERN.fullmatch(node_id):raise ValueError("node_id must match [a-z0-9][a-z0-9._-]{2,63}")
+    clean=validate_node_metadata(metadata);token=secrets.token_urlsafe(32);nonce=secrets.token_bytes(12)
+    ciphertext=AES.encrypt(nonce,token.encode("utf-8"),node_aad(node_id))
+    now=time.time()
+    with connect() as db:
+        try:
+            db.execute("INSERT INTO nodes(node_id,credential_nonce,credential_ciphertext,metadata,state,created_at,last_seen,sequence,revoked_at) VALUES(?,?,?,?,?,?,?,?,NULL)",
+                (node_id,nonce.hex(),ciphertext.hex(),canonical(clean).decode("utf-8"),"ENROLLED",now,None,0))
+        except sqlite3.IntegrityError as exc:raise ValueError("node_id already exists; revoke or choose a new id") from exc
+    append_event("mesh.node.enrolled",node_id,{"node_id":node_id,"metadata":clean,"enrolled_at":now})
+    return {"node_id":node_id,"credential":token,"credential_format":"NEXUS_NODE_TOKEN_V1","created_at":now,"secret_shown_once":True}
+def node_signature(token:str,timestamp:str,nonce:str,payload:dict[str,Any])->str:
+    message=timestamp.encode("ascii")+b"\\n"+nonce.encode("ascii")+b"\\n"+canonical(payload)
+    return hmac.new(token.encode("utf-8"),message,hashlib.sha256).hexdigest()
+def accept_node_heartbeat(node_id:str,timestamp_text:str,nonce:str,signature:str,payload:Any)->dict[str,Any]:
+    if not isinstance(node_id,str) or not NODE_ID_PATTERN.fullmatch(node_id):raise ValueError("invalid node id")
+    if not re.fullmatch(r"[0-9]{10}",timestamp_text or ""):raise ValueError("invalid node timestamp")
+    if not re.fullmatch(r"[a-f0-9]{32,128}",nonce or ""):raise ValueError("invalid node nonce")
+    if not re.fullmatch(r"[a-f0-9]{64}",signature or ""):raise ValueError("invalid node signature")
+    timestamp=int(timestamp_text);now=time.time()
+    if abs(now-timestamp)>NODE_CLOCK_SKEW:raise ValueError("node timestamp outside allowed clock skew")
+    clean=validate_node_metadata(payload)
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row=db.execute("SELECT * FROM nodes WHERE node_id=?",(node_id,)).fetchone()
+        if row is None or row["revoked_at"] is not None:raise ValueError("node is not enrolled or has been revoked")
+        token=AES.decrypt(bytes.fromhex(row["credential_nonce"]),bytes.fromhex(row["credential_ciphertext"]),node_aad(node_id)).decode("utf-8")
+        expected=node_signature(token,timestamp_text,nonce,clean)
+        if not hmac.compare_digest(expected,signature):raise ValueError("node authentication failed")
+        try:db.execute("INSERT INTO node_nonces(node_id,nonce,ts) VALUES(?,?,?)",(node_id,nonce,now))
+        except sqlite3.IntegrityError as exc:raise ValueError("node heartbeat replay rejected") from exc
+        db.execute("DELETE FROM node_nonces WHERE ts<?",(now-86400,))
+        old_state=row["state"]
+        sequence=int(row["sequence"])+1
+        db.execute("UPDATE nodes SET metadata=?,state='ONLINE',last_seen=?,sequence=? WHERE node_id=?",(canonical(clean).decode("utf-8"),now,sequence,node_id))
+    append_event("mesh.node.heartbeat",node_id,{"node_id":node_id,"sequence":sequence,"health":clean["health"],"capabilities":clean["capabilities"],"observed_at":now})
+    if old_state!="ONLINE" or row["last_seen"] is None or now-float(row["last_seen"])>NODE_HEARTBEAT_TTL:
+        append_event("mesh.node.state_changed",node_id,{"node_id":node_id,"from":old_state,"to":"ONLINE","sequence":sequence,"changed_at":now})
+    return {"accepted":True,"node_id":node_id,"state":"ONLINE","sequence":sequence,"server_time":now}
+def revoke_node(node_id:str)->dict[str,Any]:
+    now=time.time()
+    with connect() as db:
+        row=db.execute("SELECT state FROM nodes WHERE node_id=?",(node_id,)).fetchone()
+        if row is None:raise ValueError("node not found")
+        db.execute("UPDATE nodes SET state='REVOKED',revoked_at=?,credential_nonce='',credential_ciphertext='' WHERE node_id=?",(now,node_id))
+    append_event("mesh.node.revoked",node_id,{"node_id":node_id,"revoked_at":now})
+    return {"node_id":node_id,"state":"REVOKED","revoked_at":now}
+def node_inventory()->dict[str,Any]:
+    now=time.time();items=[]
+    with connect() as db:rows=db.execute("SELECT node_id,metadata,state,created_at,last_seen,sequence,revoked_at FROM nodes ORDER BY node_id").fetchall()
+    counts={"registered":len(rows),"online":0,"stale":0,"revoked":0}
+    for row in rows:
+        state="REVOKED" if row["revoked_at"] is not None else ("ONLINE" if row["last_seen"] is not None and now-float(row["last_seen"])<=NODE_HEARTBEAT_TTL else ("STALE" if row["last_seen"] is not None else "PENDING"))
+        if state=="ONLINE":counts["online"]+=1
+        elif state=="STALE":counts["stale"]+=1
+        elif state=="REVOKED":counts["revoked"]+=1
+        items.append({"node_id":row["node_id"],"metadata":json.loads(row["metadata"]),"state":state,"created_at":row["created_at"],"last_seen":row["last_seen"],"sequence":row["sequence"]})
+    counts["pending"]=counts["registered"]-counts["online"]-counts["stale"]-counts["revoked"]
+    return {"observed_at":now,"counts":counts,"nodes":items}
 def status_projection()->dict[str,Any]:
     """Public, non-sensitive status. This node reports local ledger scope only."""
     ledger=verify_ledger()
+    inventory=node_inventory()
     return {
-        "schemaVersion":"1.0",
+        "schemaVersion":"1.1",
         "observedAt":datetime.now(timezone.utc).isoformat().replace("+00:00","Z"),
         "mesh":{
             "status":"DEGRADED" if ledger["valid"] else "OFFLINE",
             "nodeId":"cryptic-neutronality-local",
-            "environment":"local-ledger-only"
+            "environment":"local-ledger-with-enrolled-nodes"
         },
+        "nodes":inventory["counts"],
         "mining":{
             "profiles":[],
             "activeJobs":0,
@@ -159,12 +242,26 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=="/v1/mesh/status":self.reply(200,status_projection());return
         if not self.authorized():self.reply(401,{"error":"bearer token required"});return
         if self.path=="/api/verify":self.reply(200,verify_ledger());return
+        if self.path=="/v1/nodes":self.reply(200,node_inventory());return
         if self.path.startswith("/api/events"):self.reply(200,{"events":read_events()});return
         self.reply(404,{"error":"not found"})
     def do_POST(self)->None:
+        if self.path=="/v1/nodes/heartbeat":
+            try:
+                obj=self.body()
+                result=accept_node_heartbeat(self.headers.get("X-Node-ID",""),self.headers.get("X-Node-Timestamp",""),self.headers.get("X-Node-Nonce",""),self.headers.get("X-Node-Signature",""),obj)
+                self.reply(202,result)
+            except (ValueError,UnicodeError,json.JSONDecodeError) as exc:self.reply(401,{"error":str(exc)})
+            except Exception as exc:self.reply(500,{"error":type(exc).__name__})
+            return
         if not self.authorized():self.reply(401,{"error":"bearer token required"});return
         try:
             obj=self.body()
+            if self.path=="/v1/nodes/enroll":
+                result=enroll_node(str(obj.get("node_id","")),obj.get("metadata",{}))
+                self.reply(201,result);return
+            if self.path=="/v1/nodes/revoke":
+                self.reply(200,revoke_node(str(obj.get("node_id",""))));return
             if self.path=="/api/events":
                 event_type=str(obj.get("event_type",""));sender=str(obj.get("sender","local"))[:96];payload=obj.get("payload",{})
                 digest=hashlib.sha256(canonical(payload)).hexdigest()
