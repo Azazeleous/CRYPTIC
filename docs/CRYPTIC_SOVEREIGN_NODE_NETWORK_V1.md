@@ -97,7 +97,7 @@ A device may pull only a signed, versioned release manifest from an allowlisted 
 
 The NEXUS Mesh Workflow dispatches a SHA-256-digested source event to the declared mesh repositories after CRYPTIC CI succeeds on main. Each receiver workflow validates the protocol, source repository, commit format, timestamp window, and canonical event digest, then archives a short-lived receipt artifact.
 
-The source workflow requires the CRYPTIC repository secret NEXUS_MESH_TOKEN. Use a GitHub App installation token or a fine-grained token restricted to the listed receiver repositories with the minimum repository-dispatch permission (Contents: write). Do not put this token on devices. Without the secret, dispatch is skipped and local CI remains independent.
+The source workflow requires the CRYPTIC repository secret NEXUS_MESH_TOKEN. Use a fine-grained token belonging to the authorized Azazeleous operator, restricted to the listed receiver repositories with the minimum repository-dispatch permission (Contents: write). Receiver workflows require the authenticated GitHub event sender to be Azazeleous. Do not put this token on devices. Without the secret, dispatch is skipped and local CI remains independent.
 
 Repository dispatch is a GitHub control-plane alert only. It does not enroll a local device, run a command on a device, or prove that the receiver has processed the event. Local devices report their checked-out revision through their own signed heartbeat; the local gateway emits mesh.node.software_revision_changed for local verification.
 
