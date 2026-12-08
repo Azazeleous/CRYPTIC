@@ -1,0 +1,47 @@
+name: NtoEther Federation Contract CI
+
+on:
+  push:
+    branches:
+      - "feat/**"
+    paths:
+      - "cloudflare/gaia-genesis-device-relay/**"
+      - "tests/ntoether-relay.test.mjs"
+      - ".github/workflows/ntoether-federation-contract.yml"
+  pull_request:
+    paths:
+      - "cloudflare/gaia-genesis-device-relay/**"
+      - "tests/ntoether-relay.test.mjs"
+      - ".github/workflows/ntoether-federation-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cross-project-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Checkout the reviewed Nexus Core transport revision
+        run: |
+          git clone --depth 1 --branch phase-x/ntoether-fabric-20261204 \
+            https://github.com/machackabook/Nexus_Core.git nexus-core
+          test "$(git -C nexus-core rev-parse HEAD)" = "32aba40ab2f7c56d24c95237f70f1c58c3d0fe70"
+      - name: Install Nexus Core transport dependencies
+        working-directory: nexus-core/transport/ntoether
+        run: npm install --no-audit --no-fund
+      - name: Validate Nexus Core transport syntax
+        working-directory: nexus-core/transport/ntoether
+        run: npm run check
+      - name: Run Nexus Core event and ledger contract tests
+        working-directory: nexus-core/transport/ntoether
+        run: npm test
+      - name: Validate Cloudflare relay syntax
+        run: node --check cloudflare/gaia-genesis-device-relay/worker.mjs
+      - name: Run Cloudflare relay contract tests
+        run: node --test tests/ntoether-relay.test.mjs

@@ -1,0 +1,33 @@
+name: NtoEther Cloudflare Relay Contract CI
+
+on:
+  push:
+    branches:
+      - "feat/**"
+  pull_request:
+    paths:
+      - "cloudflare/gaia-genesis-device-relay/**"
+      - "tests/ntoether-relay.test.mjs"
+      - ".github/workflows/ntoether-cloudflare-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ntoether-cloudflare-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  relay-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Syntax validation
+        run: node --check cloudflare/gaia-genesis-device-relay/worker.mjs
+      - name: Relay contract tests
+        run: node --test tests/ntoether-relay.test.mjs
