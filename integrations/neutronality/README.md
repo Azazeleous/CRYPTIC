@@ -15,8 +15,10 @@ For an explicitly enrolled peer, provision the same 32-byte key as NEXUS_MESH_KE
 - GET /api/health — non-sensitive health status.
 - GET /v1/mesh/status — public, non-sensitive status projection (schema 1.1). It reports node counts plus local-ledger scope; mining adapters remain empty, mint disabled, replay verifier unavailable, and ADAM YELLOW until real services register. For a separate browser origin, set NEXUS_MESH_ALLOWED_ORIGIN to that exact origin; wildcard CORS is not supported.
 - GET /v1/nodes — authenticated device inventory; ONLINE requires a signed heartbeat within 180 seconds.
+- GET /v1/nodes/alerts — authenticated node state-change, revocation, and software-revision alert feed.
 - POST /v1/nodes/enroll — authenticated operator enrollment; returns one per-device credential once.
-- POST /v1/nodes/heartbeat — per-device HMAC-SHA256 signed heartbeat with timestamp and replay-resistant nonce.
+- POST /v1/nodes/heartbeat — per-device HMAC-SHA256 signed heartbeat with timestamp and replay-resistant nonce; includes repository slug and checked-out Git commit.
+- A changed commit emits `mesh.node.software_revision_changed`; a local policy consumer can then verify the node and staged update. This alert never executes code.
 - POST /v1/nodes/revoke — authenticated credential revocation.
 - GET /api/verify — authenticated hash-chain verification.
 - GET /api/events — authenticated decrypted event view.
