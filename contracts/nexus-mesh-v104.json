@@ -1,0 +1,32 @@
+{
+  "contract_id": "nexus.mesh.contract",
+  "contract_version": "104.0.0",
+  "schema_version": 1,
+  "handshake": {
+    "id": "nexus.mesh.handshake.v1",
+    "required_fields": ["contract_id", "contract_version", "component_id", "instance_id", "capabilities", "health", "provenance"],
+    "health_states": ["healthy", "degraded", "isolated", "unavailable"],
+    "failure_policy": "isolate-and-degrade"
+  },
+  "required_manifest_fields": [
+    "repository", "component_id", "role", "contract", "dependencies",
+    "required_capabilities", "external_dependencies", "fault_policy", "promotion_gates"
+  ],
+  "fault_policy": {
+    "default": "fail-closed",
+    "isolate_unhealthy_dependency": true,
+    "preserve_last_known_good": true,
+    "retry_requires_backoff": true,
+    "retry_jitter_required": true,
+    "circuit_breaker_required": true,
+    "no_silent_fallback": true
+  },
+  "promotion_gates": ["observe", "propose", "validate", "promote"],
+  "dependency_rules": {
+    "external_dependencies_must_use_adapter": true,
+    "adapter_must_require_nexus_handshake": true,
+    "pin_external_versions": true,
+    "no_unreviewed_upstream_code_execution": true,
+    "no_circular_internal_dependencies": true
+  }
+}
