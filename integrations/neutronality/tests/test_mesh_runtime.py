@@ -23,7 +23,7 @@ class MeshRuntimeTests(unittest.TestCase):
             "asset.observation.recorded", "mint.proposal.recorded",
             "mint.policy.decision_observed", "mint.chain.confirmation_observed",
             "accessibility.status", "repair.source.observed",
-            "repair.patch.proposed", "repair.patch.validated",
+            "repair.patch.proposed", "repair.patch.validated", "crypto.verification.result",
         }
         self.assertTrue(expected.issubset(mesh.ALLOWED_TYPES))
 
