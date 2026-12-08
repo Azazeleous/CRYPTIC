@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   dispatch:
-    name: Publish independent mesh events
+    name: Dispatch verified source events to enrolled repository receivers
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -29,11 +29,15 @@ jobs:
           github-token: ${{ secrets.NEXUS_MESH_TOKEN || github.token }}
           script: |
             const targets = [
-              "machackabook/NEXUS",
-              "machackabook/Gaia-The-Nexus-Generation",
-              "NexusCryptic/NEXUS_Protocol",
-              "NexusCryptic/Gaia-The-Nexus-Generation",
-              "NexusCryptic/The-Ledger"
+              "Azazeleous/The-Mint",
+              "Azazeleous/Defi-",
+              "Azazeleous/CVC",
+              "Azazeleous/The-Golden-Atlas-Forge",
+              "machackabook/Acessibilities-Read-Screens",
+              "machackabook/Sovereign-Operating-System",
+              "machackabook/A-Space-Above-Clouds",
+              "machackabook/The-Pearl-of-The-Oasis",
+              "machackabook/The-Updated-Pearl"
             ];
 
             if (!process.env.NEXUS_MESH_TOKEN) {
@@ -107,4 +111,4 @@ jobs:
               .write();
 
             const accepted = results.filter(r => r.status === "accepted").length;
-            core.notice(`GitHub accepted ${accepted}/${results.length} dispatch events. Receiver processing is not implied.`);
+            core.notice(`GitHub accepted ${accepted}/${results.length} dispatch events. Each receiver validates source identity and digest, archives a receipt, and explicitly does not enroll or command local devices.`);
