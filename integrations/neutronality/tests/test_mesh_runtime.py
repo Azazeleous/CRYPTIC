@@ -1,5 +1,7 @@
 import os
+import secrets
 import sqlite3
+import time
 from unittest.mock import patch
 import tempfile
 import unittest
@@ -57,6 +59,65 @@ class MeshRuntimeTests(unittest.TestCase):
                 self.assertEqual(status["provenance"]["replayVerifier"], "UNAVAILABLE")
                 self.assertEqual(status["governance"]["gate"], "YELLOW")
                 self.assertEqual(status["governance"]["stage"], "OBSERVE")
+            finally:
+                mesh.DB = old_db
+
+    def test_device_enrollment_signed_heartbeat_and_replay_rejection(self):
+        old_db = mesh.DB
+        with tempfile.TemporaryDirectory() as temp:
+            mesh.DB = Path(temp) / "nodes.sqlite3"
+            try:
+                enrolled = mesh.enroll_node("node-samsung-a15", {
+                    "device_name": "Samsung A15", "platform": "android-termux",
+                    "architecture": "aarch64", "agent_version": "1.0.0",
+                    "capabilities": ["mesh.heartbeat", "mining.worker"],
+                    "health": "OK",
+                })
+                payload = {
+                    "device_name": "Samsung A15", "platform": "android-termux",
+                    "architecture": "aarch64", "agent_version": "1.0.0",
+                    "capabilities": ["mesh.heartbeat", "mining.worker"],
+                    "health": "OK",
+                }
+                timestamp = str(int(time.time()))
+                nonce = secrets.token_hex(16)
+                signature = mesh.node_signature(enrolled["credential"], timestamp, nonce, payload)
+                accepted = mesh.accept_node_heartbeat(enrolled["node_id"], timestamp, nonce, signature, payload)
+                self.assertEqual(accepted["state"], "ONLINE")
+                self.assertEqual(accepted["sequence"], 1)
+                inventory = mesh.node_inventory()
+                self.assertEqual(inventory["counts"]["online"], 1)
+                self.assertEqual(inventory["nodes"][0]["node_id"], "node-samsung-a15")
+                with self.assertRaisesRegex(ValueError, "replay"):
+                    mesh.accept_node_heartbeat(enrolled["node_id"], timestamp, nonce, signature, payload)
+                self.assertTrue(mesh.verify_ledger()["valid"])
+            finally:
+                mesh.DB = old_db
+
+    def test_revoked_node_and_location_or_secret_payloads_are_rejected(self):
+        old_db = mesh.DB
+        with tempfile.TemporaryDirectory() as temp:
+            mesh.DB = Path(temp) / "revoked.sqlite3"
+            try:
+                enrolled = mesh.enroll_node("node-home-server", {
+                    "device_name": "Home Server", "platform": "linux",
+                    "architecture": "x86_64", "agent_version": "1.0.0",
+                    "capabilities": ["mesh.heartbeat"], "health": "OK",
+                })
+                payload = {
+                    "device_name": "Home Server", "platform": "linux",
+                    "architecture": "x86_64", "agent_version": "1.0.0",
+                    "capabilities": ["mesh.heartbeat"], "health": "OK",
+                }
+                timestamp, nonce = str(int(time.time())), secrets.token_hex(16)
+                signature = mesh.node_signature(enrolled["credential"], timestamp, nonce, payload)
+                mesh.revoke_node(enrolled["node_id"])
+                with self.assertRaisesRegex(ValueError, "revoked"):
+                    mesh.accept_node_heartbeat(enrolled["node_id"], timestamp, nonce, signature, payload)
+                with self.assertRaisesRegex(ValueError, "unsupported"):
+                    mesh.validate_node_metadata({**payload, "gps_coordinates": "private"})
+                with self.assertRaisesRegex(ValueError, "unsupported"):
+                    mesh.validate_node_metadata({**payload, "private_key": "never"})
             finally:
                 mesh.DB = old_db
 
