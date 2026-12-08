@@ -61,7 +61,7 @@ Downloading or cloning a repository alone must never silently enroll or execute 
 
 ## Node role catalog
 
-The declarative role catalog is configs/nexus-node-roles.v1.json. Roles include HOME_GATEWAY, BACKUP_STORAGE, COMPUTE_WORKER, MINING_WORKER, ROUTER_RELAY, MOBILE_NODE, and MANAGEMENT_NODE. Every role currently has an empty permission_grants list. A role label is not a permission grant; assignments require an operator-approved inventory record, hardware/health checks, and a separate policy decision. New devices default to UNASSIGNED.
+The declarative role catalog is configs/nexus-node-roles.v1.json. Roles include HOME_GATEWAY, BACKUP_STORAGE, COMPUTE_WORKER, MINING_WORKER, ROUTER_RELAY, MOBILE_NODE, MANAGEMENT_NODE, and CI_RUNNER. Every role currently has an empty permission_grants list. A role label is not a permission grant; assignments require an operator-approved inventory record, hardware/health checks, and a separate policy decision. New devices default to UNASSIGNED.
 
 ## Home and away network
 
@@ -107,3 +107,8 @@ Repository dispatch is a GitHub control-plane alert only. It does not enroll a l
 - The-Mint node agent: explicit enrollment CLI, minimal metadata, signed heartbeat, once/periodic operation, HTTPS enforcement off-loopback.
 - Accessibility screen: node counts and health states in status schema 1.1.
 - Not yet implemented: signed release-manifest verifier, job dispatch worker transport, VPN deployment, OpenWrt config changes, HTTPFS mounts, BLE/GPS adapters, or production backup provisioning.
+
+
+## Self-hosted CI runner policy
+
+If a repository cannot allocate a GitHub-hosted runner, a dedicated CI_RUNNER node may be used only after explicit GitHub Actions runner registration. Use an ephemeral VM/container, restrict the runner group to the intended repository and trusted branches, disable fork PR execution, do not expose node-admin or wallet secrets, and destroy the runner environment after each job. Never register a persistent home gateway, backup server, or mining worker as a general-purpose runner for untrusted PR code. Runner registration tokens are short-lived and must never be committed.
