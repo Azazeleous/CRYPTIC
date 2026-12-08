@@ -63,6 +63,12 @@ def reconcile_event(event: dict[str, Any], inventory: dict[str, Any], observed_a
             target = payload.get("to")
             if target == "ONLINE" and state == "ONLINE" and fresh:
                 decision, reason = "LOCAL_STATUS_CONFIRMED", "fresh_signed_heartbeat_confirms_online_state"
+            elif target == "STALE" and state == "STALE" and not fresh:
+                decision, reason = "LOCAL_STATUS_CONFIRMED", "heartbeat_ttl_expiry_confirmed_by_local_inventory"
+            elif target == "PENDING" and state == "PENDING":
+                decision, reason = "LOCAL_STATUS_CONFIRMED", "enrollment_pending_first_heartbeat"
+            elif target == "REVOKED" and state == "REVOKED":
+                decision, reason = "LOCAL_STATUS_CONFIRMED", "revocation_visible_in_local_inventory"
             else:
                 reason = "local_inventory_does_not_confirm_target_state"
         elif event_type == "mesh.node.revoked":
