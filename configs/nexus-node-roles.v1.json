@@ -14,50 +14,77 @@
     {
       "role_id": "HOME_GATEWAY",
       "purpose": "Local coordinator, node registry, alert feed, job policy and VPN rendezvous",
-      "capability_labels": ["mesh.gateway", "mesh.coordinator"],
+      "capability_labels": [
+        "mesh.gateway",
+        "mesh.coordinator"
+      ],
       "resource_profile": "always_on",
       "permission_grants": []
     },
     {
       "role_id": "BACKUP_STORAGE",
       "purpose": "Encrypted snapshots, version retention and restore verification",
-      "capability_labels": ["backup.store", "backup.restore_verify"],
+      "capability_labels": [
+        "backup.store",
+        "backup.restore_verify"
+      ],
       "resource_profile": "persistent_storage",
       "permission_grants": []
     },
     {
       "role_id": "COMPUTE_WORKER",
       "purpose": "Bounded, authorized computational jobs with resource limits",
-      "capability_labels": ["compute.worker"],
+      "capability_labels": [
+        "compute.worker"
+      ],
       "resource_profile": "cpu_or_gpu_verified",
       "permission_grants": []
     },
     {
       "role_id": "MINING_WORKER",
       "purpose": "Profile-specific mining work after conformance and worker authentication",
-      "capability_labels": ["mining.worker"],
+      "capability_labels": [
+        "mining.worker"
+      ],
       "resource_profile": "hardware_and_power_verified",
       "permission_grants": []
     },
     {
       "role_id": "ROUTER_RELAY",
       "purpose": "Explicitly configured VPN, WAN failover, Wi-Fi relay and route health",
-      "capability_labels": ["network.router", "network.relay"],
+      "capability_labels": [
+        "network.router",
+        "network.relay"
+      ],
       "resource_profile": "supported_router_firmware",
       "permission_grants": []
     },
     {
       "role_id": "MOBILE_NODE",
       "purpose": "Mobile status, opportunistic bounded compute and opt-in connectivity",
-      "capability_labels": ["mesh.mobile", "mesh.heartbeat"],
+      "capability_labels": [
+        "mesh.mobile",
+        "mesh.heartbeat"
+      ],
       "resource_profile": "battery_and_data_limited",
       "permission_grants": []
     },
     {
       "role_id": "MANAGEMENT_NODE",
       "purpose": "Operator console, approvals, diagnostics and release verification",
-      "capability_labels": ["mesh.operator_console"],
+      "capability_labels": [
+        "mesh.operator_console"
+      ],
       "resource_profile": "interactive_device",
+      "permission_grants": []
+    },
+    {
+      "role_id": "CI_RUNNER",
+      "purpose": "Isolated repository validation and build jobs",
+      "capability_labels": [
+        "ci.runner"
+      ],
+      "resource_profile": "ephemeral_isolated_runner",
       "permission_grants": []
     }
   ]
