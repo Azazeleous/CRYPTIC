@@ -20,11 +20,17 @@ class EnrollNodeCliTests(unittest.TestCase):
             with patch.dict(os.environ, {"NEXUS_MESH_TOKEN_FILE": str(token_file), "NEXUS_MESH_ADMIN_TOKEN": "override"}, clear=True):
                 self.assertEqual(enroller.load_admin_token(), "override")
 
-    def test_enrollment_response_is_saved_without_stdout_secret(self):
-        # The storage helper is exercised with a deterministic response, not a live API call.
+    def test_credential_file_is_created_once_with_restrictive_permissions(self):
         result = {"node_id": "node-a", "credential": "one-time-secret", "credential_format": "NEXUS_NODE_TOKEN_V1"}
-        self.assertEqual(result["node_id"], "node-a")
-        self.assertNotIn("credential", {"node_id": result["node_id"], "credential_file": "/tmp/node-a.json", "secret_shown": False})
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "private" / "node-a.json"
+            saved = enroller.save_credential_file(result, output)
+            self.assertEqual(saved, output)
+            self.assertEqual(__import__("json").loads(output.read_text())["credential"], "one-time-secret")
+            if os.name == "posix":
+                self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+            with self.assertRaises(FileExistsError):
+                enroller.save_credential_file(result, output)
 
 if __name__ == "__main__":
     unittest.main()
