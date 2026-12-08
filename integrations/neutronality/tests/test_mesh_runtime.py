@@ -33,6 +33,25 @@ class MeshRuntimeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "secret-bearing"):
             mesh.append_event("mint.proposal.recorded", "unit-test", {"api_key": "must-not-enter-mesh"})
 
+    def test_status_projection_reports_local_degraded_state_without_fake_workers(self):
+        old_db = mesh.DB
+        with tempfile.TemporaryDirectory() as temp:
+            mesh.DB = Path(temp) / "status.sqlite3"
+            try:
+                status = mesh.status_projection()
+                self.assertEqual(status["schemaVersion"], "1.0")
+                self.assertEqual(status["mesh"]["status"], "DEGRADED")
+                self.assertEqual(status["mesh"]["environment"], "local-ledger-only")
+                self.assertEqual(status["mining"]["profiles"], [])
+                self.assertEqual(status["mining"]["coverage"], "UNKNOWN")
+                self.assertEqual(status["mint"]["status"], "DISABLED")
+                self.assertEqual(status["provenance"]["appendOnlyLedger"], "AVAILABLE")
+                self.assertEqual(status["provenance"]["replayVerifier"], "UNAVAILABLE")
+                self.assertEqual(status["governance"]["gate"], "YELLOW")
+                self.assertEqual(status["governance"]["stage"], "OBSERVE")
+            finally:
+                mesh.DB = old_db
+
     def test_ledger_chain_and_tamper_detection(self):
         old_db=mesh.DB
         with tempfile.TemporaryDirectory() as temp:
