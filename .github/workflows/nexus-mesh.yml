@@ -67,7 +67,14 @@ jobs:
               beat: context.runNumber
             };
 
-            const canonical = JSON.stringify(body);
+            function stable(value) {
+              if (Array.isArray(value)) return "[" + value.map(stable).join(",") + "]";
+              if (value && typeof value === "object") {
+                return "{" + Object.keys(value).sort().map(k => JSON.stringify(k) + ":" + stable(value[k])).join(",") + "}";
+              }
+              return JSON.stringify(value);
+            }
+            const canonical = stable(body);
             const crypto = require("crypto");
             const sha256 = crypto.createHash("sha256").update(canonical, "utf8").digest("hex");
             let hash = 0x811c9dc5;
