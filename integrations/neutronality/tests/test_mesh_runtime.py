@@ -105,6 +105,26 @@ class MeshRuntimeTests(unittest.TestCase):
             finally:
                 mesh.DB = old_db
 
+    def test_inventory_emits_stale_transition_after_heartbeat_expiry(self):
+        old_db = mesh.DB
+        with tempfile.TemporaryDirectory() as temp:
+            mesh.DB = Path(temp) / "stale.sqlite3"
+            try:
+                enrolled = mesh.enroll_node("node-stale-test", {
+                    "device_name": "Stale Test", "platform": "linux",
+                    "architecture": "x86_64", "agent_version": "1.0.0",
+                    "capabilities": ["mesh.heartbeat"], "health": "OK",
+                })
+                with mesh.connect() as db:
+                    db.execute("UPDATE nodes SET state='ONLINE',last_seen=?,sequence=1 WHERE node_id=?",
+                               (time.time() - mesh.NODE_HEARTBEAT_TTL - 1, enrolled["node_id"]))
+                inventory = mesh.node_inventory()
+                self.assertEqual(inventory["nodes"][0]["state"], "STALE")
+                transitions = [e for e in mesh.read_events() if e["event_type"] == "mesh.node.state_changed" and e["payload"].get("to") == "STALE"]
+                self.assertEqual(len(transitions), 1)
+            finally:
+                mesh.DB = old_db
+
     def test_revoked_node_and_location_or_secret_payloads_are_rejected(self):
         old_db = mesh.DB
         with tempfile.TemporaryDirectory() as temp:
