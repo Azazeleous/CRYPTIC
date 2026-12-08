@@ -45,7 +45,7 @@ GITHUB REPOSITORY / SIGNED RELEASE
      eligible work assignment only
 ```
 
-Downloading or cloning a repository alone must never silently enroll or execute code on the device. The bootstrap step is explicit and reviewable. The agent reports platform, architecture, agent version, repository slug, checked-out Git commit, declared capabilities, and coarse health. After `git pull`, the next heartbeat emits a `mesh.node.software_revision_changed` alert for local verification. It does not report GPS, Bluetooth, MAC, IP, microphone, camera, or user activity.
+Downloading or cloning a repository alone must never silently enroll or execute code on the device. The bootstrap step is explicit and reviewable. The agent reports platform, architecture, agent version, repository slug, checked-out Git commit, declared capabilities, and coarse health. Git clones report HEAD; ZIP archives must receive the exact commit SHA through NEXUS_SOFTWARE_REVISION because they have no .git directory. After `git pull`, the next heartbeat emits a `mesh.node.software_revision_changed` alert for local verification. It does not report GPS, Bluetooth, MAC, IP, microphone, camera, or user activity.
 
 ## Node roles
 
