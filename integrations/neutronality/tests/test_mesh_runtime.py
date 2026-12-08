@@ -53,7 +53,7 @@ class MeshRuntimeTests(unittest.TestCase):
                 self.assertEqual(status["nodes"]["registered"], 0)
                 self.assertEqual(status["nodes"]["online"], 0)
                 self.assertEqual(status["mesh"]["status"], "DEGRADED")
-                self.assertEqual(status["mesh"]["environment"], "local-ledger-only")
+                self.assertEqual(status["mesh"]["environment"], "local-ledger-with-enrolled-nodes")
                 self.assertEqual(status["mining"]["profiles"], [])
                 self.assertEqual(status["mining"]["coverage"], "UNKNOWN")
                 self.assertEqual(status["mint"]["status"], "DISABLED")
