@@ -103,7 +103,7 @@ Repository dispatch is a GitHub control-plane alert only. It does not enroll a l
 
 ## v1 implemented scope
 
-- CRYPTIC Neutronality registry: explicit operator enrollment, encrypted-at-rest per-node credential, HMAC heartbeat, replay nonce, 180-second liveness window, inventory, revocation, and append-only state events.
+- CRYPTIC Neutronality registry: explicit operator enrollment, encrypted-at-rest per-node credential, HMAC heartbeat, replay nonce, 180-second liveness window, inventory, revocation, append-only state events, aggregate public alert counts, and a local reconciliation receipt service.
 - The-Mint node agent: explicit enrollment CLI, minimal metadata, signed heartbeat, once/periodic operation, HTTPS enforcement off-loopback.
 - Accessibility screen: node counts and health states in status schema 1.1.
 - Not yet implemented: signed release-manifest verifier, job dispatch worker transport, VPN deployment, OpenWrt config changes, HTTPFS mounts, BLE/GPS adapters, or production backup provisioning.
