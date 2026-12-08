@@ -4,11 +4,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 MAX_RESPONSE = 64 * 1024
 
@@ -44,6 +46,22 @@ def post_enrollment(url: str, token: str, payload: dict[str, Any]) -> dict[str, 
             raise ValueError("mesh enrollment returned an invalid credential response")
         return result
 
+def save_credential_file(result: dict[str, Any], output: Path) -> Path:
+    output = output.expanduser()
+    output.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(result, stream, sort_keys=True, separators=(",", ":"))
+            stream.write("\\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+    except Exception:
+        try: output.unlink()
+        except OSError: pass
+        raise
+    return output
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Enroll one device from the local NEXUS gateway")
     parser.add_argument("--node-id", required=True)
@@ -58,7 +76,14 @@ def main() -> int:
     parser.add_argument("--url", default="http://127.0.0.1:8787")
     parser.add_argument("--output", help="one-time credential file path; defaults to ~/.nexus/enrollments/<node-id>.json")
     args = parser.parse_args()
-    if not args.url.startswith("https://") and not args.url.startswith("http://127.0.0.1") and not args.url.startswith("http://localhost"):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{2,63}", args.node_id):
+        print("invalid node id", file=sys.stderr)
+        return 2
+    parsed = urlparse(args.url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        print("invalid mesh URL", file=sys.stderr)
+        return 2
+    if parsed.scheme != "https" and parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
         print("remote enrollment requires HTTPS", file=sys.stderr)
         return 2
     metadata = {
@@ -73,20 +98,7 @@ def main() -> int:
     }
     try:
         result = post_enrollment(args.url, load_admin_token(), {"node_id": args.node_id, "metadata": metadata})
-        output = Path(args.output or (Path.home() / ".nexus" / "enrollments" / (args.node_id + ".json"))).expanduser()
-        output.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-        fd = os.open(output, flags, 0o600)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                json.dump(result, stream, sort_keys=True, separators=(",", ":"))
-                stream.write("\n")
-                stream.flush()
-                os.fsync(stream.fileno())
-        except Exception:
-            try: output.unlink()
-            except OSError: pass
-            raise
+        output = save_credential_file(result, Path(args.output or (Path.home() / ".nexus" / "enrollments" / (args.node_id + ".json"))))
         print(json.dumps({"node_id": result["node_id"], "credential_file": str(output), "secret_shown": False}, separators=(",", ":")))
         return 0
     except FileExistsError:
