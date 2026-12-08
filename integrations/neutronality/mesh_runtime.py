@@ -10,7 +10,26 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 ROOT=Path(__file__).resolve().parent
 DATA=ROOT/"data"; ARCHIVE=ROOT/"archive"; DB=DATA/"mesh.sqlite3"; KEY_FILE=DATA/"mesh.key"; TOKEN_FILE=DATA/"api.token"
 MAX_BODY=512*1024; HOST,PORT="127.0.0.1",8787
-ALLOWED_TYPES={"mesh.heartbeat","telemetry.pulse","raven.emit","eyte.observe","torus.tick","ingest.document","adam.gate"}
+ALLOWED_TYPES={"mesh.heartbeat","telemetry.pulse","raven.emit","eyte.observe","torus.tick","ingest.document","adam.gate",
+"mining.job.observed","mining.receipt.computed","mining.receipt.replay_claimed","mining.node.acceptance_observed",
+"asset.observation.recorded","mint.proposal.recorded","mint.policy.decision_observed","mint.chain.confirmation_observed",
+"accessibility.status","repair.source.observed","repair.patch.proposed","repair.patch.validated"}
+SENSITIVE_KEY_PARTS=("private_key","privatekey","seed_phrase","mnemonic","password","secret","api_key","access_token","authorization","rpc_url","cookie")
+def validate_payload(value:Any,depth:int=0)->None:
+    if depth>32:raise ValueError("payload nesting exceeds 32 levels")
+    if isinstance(value,dict):
+        for key,item in value.items():
+            if not isinstance(key,str):raise ValueError("payload object keys must be strings")
+            normalized=key.lower().replace("-","_")
+            if any(part in normalized for part in SENSITIVE_KEY_PARTS):raise ValueError("secret-bearing payload field rejected")
+            validate_payload(item,depth+1)
+    elif isinstance(value,list):
+        for item in value:validate_payload(item,depth+1)
+    elif isinstance(value,float):
+        import math
+        if not math.isfinite(value):raise ValueError("non-finite numeric payload value rejected")
+    elif value is not None and not isinstance(value,(str,int,bool)):
+        raise ValueError("payload must contain JSON values only")
 DATA.mkdir(parents=True,exist_ok=True); ARCHIVE.mkdir(parents=True,exist_ok=True)
 def private_write(path:Path,value:bytes)->None:
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
@@ -61,6 +80,7 @@ def verify_ledger()->dict[str,Any]:
     return {"valid":True,"records":count,"head":previous,"error":None}
 def append_event(event_type:str,sender:str,payload:Any)->dict[str,Any]:
     if event_type not in ALLOWED_TYPES:raise ValueError("event type is not allowlisted")
+    validate_payload(payload)
     if len(canonical(payload))>MAX_BODY:raise ValueError("payload too large")
     event_id,ts=str(uuid.uuid4()),time.time()
     aad=canonical({"schema":"nexus.mesh.event.v1","event_id":event_id,"event_type":event_type,"sender":sender,"ts":ts})
