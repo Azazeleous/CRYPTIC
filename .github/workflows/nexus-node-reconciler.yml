@@ -1,0 +1,29 @@
+name: NEXUS Local Node Reconciler CI
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "integrations/neutronality/node_reconciler.py"
+      - "integrations/neutronality/tests/test_node_reconciler.py"
+      - ".github/workflows/nexus-node-reconciler.yml"
+  push:
+    branches: ["neutronality/unified-mesh-v1-20261203"]
+    paths:
+      - "integrations/neutronality/node_reconciler.py"
+      - "integrations/neutronality/tests/test_node_reconciler.py"
+      - ".github/workflows/nexus-node-reconciler.yml"
+permissions:
+  contents: read
+jobs:
+  reconcile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile local reconciler and tests
+        run: python -m py_compile integrations/neutronality/node_reconciler.py integrations/neutronality/tests/test_node_reconciler.py
+      - name: Verify local status reconciliation and append-only receipt chain
+        run: python -m unittest integrations.neutronality.tests.test_node_reconciler -v

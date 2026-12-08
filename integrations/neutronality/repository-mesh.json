@@ -1,0 +1,510 @@
+{
+  "schema": "neutronality.repository-mesh.v1",
+  "generated_utc": "2026-12-03",
+  "topology_state": "DECLARED_ONLY_NOT_LIVE_NETWORK",
+  "canonical_runtime": "Azazeleous/CRYPTIC/integrations/neutronality",
+  "symbolic_codec": "machackabook/ideal-enigma/integrations/neutronality",
+  "event_schema": "nexus.mesh.event.v1",
+  "promotion_gates": [
+    "OBSERVE",
+    "PROPOSE",
+    "VALIDATE",
+    "PROMOTE"
+  ],
+  "policy": "Additive-only. This inventory declares repository roles and open PR handoffs; it does not imply deployed network connectivity, merged code, or automatic cross-repository execution. Every event is metadata/provenance only and must pass its owner's authorization and verification gates.",
+  "nodes": [
+    {
+      "repository": "Azazeleous/CRYPTIC",
+      "role": "canonical-runtime",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/Azazeleous/CRYPTIC/pull/57",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/ideal-enigma",
+      "role": "symbolic-codec",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/ideal-enigma/pull/11",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "Azazeleous/OMNI-KERNEL-The-Oracle-Singularity",
+      "role": "kernel-audio-device-adapters",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/Azazeleous/OMNI-KERNEL-The-Oracle-Singularity/pull/13",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/Project-NexusCryptic",
+      "role": "command-control-surface",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/Project-NexusCryptic/pull/12",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/The-Nexus-Generation",
+      "role": "project-umbrella",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/The-Nexus-Generation/pull/1",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/NEXUS-SENTINEL-LEDGER",
+      "role": "integrity-provenance",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/NEXUS-SENTINEL-LEDGER/pull/4",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/NEXUS",
+      "role": "visual-portal",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/NEXUS/pull/10",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/nexus-repo-sync",
+      "role": "repository-sync-orchestration",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/nexus-repo-sync/pull/1",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/The-Hive",
+      "role": "mesh-operating-surface",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/The-Hive/pull/12",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/ENCLAVE-ADAM-REUNITED",
+      "role": "enclave-adam-runtime",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/ENCLAVE-ADAM-REUNITED/pull/4",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/HyperPolyGlot-SOS-",
+      "role": "voice-polyglot",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/HyperPolyGlot-SOS-/pull/10",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/Cryptics-Hyper-Terminal-OS",
+      "role": "operator-desktop",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/Cryptics-Hyper-Terminal-OS/pull/17",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/continuity-ledger-cycle",
+      "role": "append-only-cycle-ledger",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/continuity-ledger-cycle/pull/2",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/sovereign-ai-factory-ai-polyglot",
+      "role": "model-package-factory",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/sovereign-ai-factory-ai-polyglot/pull/2",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/Nexus_Core",
+      "role": "core-runtime",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/Nexus_Core/pull/5",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/Gaia-The-Nexus-Generation",
+      "role": "gaia-architecture",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/Gaia-The-Nexus-Generation/pull/11",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/The-NexusGemini-V1",
+      "role": "model-provider-adapter",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/The-NexusGemini-V1/pull/2",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/GAIASiris",
+      "role": "visual-observability",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/GAIASiris/pull/2",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/machackabook-nexus",
+      "role": "nexus-integration-hub",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/machackabook-nexus/pull/2",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/uniomni-singularity",
+      "role": "uniomni-knowledge-index",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/uniomni-singularity/pull/1",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "NexusCryptic/NEXUS_CORE",
+      "role": "org-core-runtime",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/NexusCryptic/NEXUS_CORE/pull/1",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "NexusCryptic/CrypticNEXUS",
+      "role": "org-cryptic-bridge",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/NexusCryptic/CrypticNEXUS/pull/1",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "NexusCryptic/NEXUS_Proto",
+      "role": "protocol-prototype",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/NexusCryptic/NEXUS_Proto/pull/2",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "NexusCryptic/NEXUS_Protocol",
+      "role": "protocol-contract",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/NexusCryptic/NEXUS_Protocol/pull/2",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "NexusCryptic/Gaia-The-Nexus-Generation",
+      "role": "org-gaia-architecture",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/NexusCryptic/Gaia-The-Nexus-Generation/pull/8",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "NexusCryptic/NEXUS",
+      "role": "org-visual-portal",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/NexusCryptic/NEXUS/pull/4",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "NexusCryptic/Welcome-Sentience",
+      "role": "sentience-interface",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/NexusCryptic/Welcome-Sentience/pull/10",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "NexusCryptic/The-Ledger",
+      "role": "org-provenance-ledger",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/NexusCryptic/The-Ledger/pull/11",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/Cryptic-Heartbeat",
+      "role": "heartbeat-telemetry",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/Cryptic-Heartbeat/pull/1",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/gaia-visualizer",
+      "role": "torus-and-field-visualization",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/gaia-visualizer/pull/5",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/continuity-engine-ssos",
+      "role": "continuity-orchestration",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/continuity-engine-ssos/pull/1",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/hamiltonian-incursion",
+      "role": "hamiltonian-geometry",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/hamiltonian-incursion/pull/1",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/living-bibliography-continuity-engine",
+      "role": "research-ingest-provenance",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/living-bibliography-continuity-engine/pull/1",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/TheLedgerIndex",
+      "role": "ledger-index",
+      "base": "main",
+      "branch": "neutronality/unified-mesh-v1-20261203",
+      "pull_request": "https://github.com/machackabook/TheLedgerIndex/pull/1",
+      "integration_manifest": "integrations/neutronality/manifest.json",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "Azazeleous/The-Mint",
+      "role": "canonical-mining-mint-and-universal-discovery",
+      "base": "main",
+      "branch": "feat/nexus-cryptic-mesh-v1",
+      "pull_request": "https://github.com/Azazeleous/The-Mint/pull/3",
+      "integration_manifest": "docs/NEXUS_CRYPTIC_NCSV_MINT_MESH_V1.md",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/Acessibilities-Read-Screens",
+      "role": "accessible-operator-surface-and-ncsv-reference",
+      "base": "main",
+      "branch": "feat/ncsv-1.6-integration",
+      "pull_request": "https://github.com/machackabook/Acessibilities-Read-Screens/pull/1",
+      "integration_manifest": "docs/NEXUS_CRYPTIC_MESH_STATUS_API_V1.md",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/A-Space-Above-Clouds",
+      "role": "mining-correlated-application-integration",
+      "base": "main",
+      "branch": "feat/ncsv-1.6-integration",
+      "pull_request": "https://github.com/machackabook/A-Space-Above-Clouds/pull/2",
+      "integration_manifest": "docs/NCSV-1.6-AUTO-MINING-INTEGRATION.md",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/Sovereign-Operating-System",
+      "role": "mining-hash-repair-boundary",
+      "base": "main",
+      "branch": "feat/ncsv-1.6-integration",
+      "pull_request": "https://github.com/machackabook/Sovereign-Operating-System/pull/7",
+      "integration_manifest": "docs/NCSV-1.6-MINING-HASH-REPAIR-INTEGRATION.md",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/The-Pearl-of-The-Oasis",
+      "role": "sha256d-engine-integration",
+      "base": "main",
+      "branch": "feat/ncsv-1.6-integration",
+      "pull_request": "https://github.com/machackabook/The-Pearl-of-The-Oasis/pull/2",
+      "integration_manifest": "docs/NCSV-1.6-SHA256D-ENGINE-INTEGRATION.md",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "machackabook/The-Updated-Pearl",
+      "role": "sha256d-engine-integration",
+      "base": "main",
+      "branch": "feat/ncsv-1.6-integration",
+      "pull_request": "https://github.com/machackabook/The-Updated-Pearl/pull/1",
+      "integration_manifest": "docs/NCSV-1.6-SHA256D-ENGINE-INTEGRATION.md",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "Azazeleous/Defi-",
+      "role": "read-only-evm-asset-observation-adapter",
+      "base": "main",
+      "branch": "feat/nexus-cryptic-mesh-adapter-v1",
+      "pull_request": "https://github.com/Azazeleous/Defi-/pull/4",
+      "integration_manifest": "docs/NEXUS_CRYPTIC_MESH_ADAPTER_V1.md",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "Azazeleous/CVC",
+      "role": "hash-and-merkle-verification-adapter",
+      "base": "main",
+      "branch": "feat/nexus-cryptic-mesh-adapter-v1",
+      "pull_request": "https://github.com/Azazeleous/CVC/pull/1",
+      "integration_manifest": "docs/NEXUS_HASH_VERIFICATION_MESH_V1.md",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "Azazeleous/The-Golden-Atlas-Forge",
+      "role": "repair-mining-and-evidence-orchestration",
+      "base": "main",
+      "branch": "feat/nexus-cryptic-mesh-adapter-v1",
+      "pull_request": "https://github.com/Azazeleous/The-Golden-Atlas-Forge/pull/6",
+      "integration_manifest": "GOLDEN_ATLAS_FORGE/docs/NEXUS_CRYPTIC_MESH_ADAPTER_V1.md",
+      "state": "PR_OPEN"
+    }
+  ],
+  "edges": [
+    {
+      "from": "Azazeleous/CRYPTIC",
+      "to": "machackabook/ideal-enigma",
+      "relation": "authenticated-event-and-symbolic-codec-contract"
+    },
+    {
+      "from": "Azazeleous/CRYPTIC",
+      "to": "ALL_DECLARED_NODES",
+      "relation": "shared-event-schema-and-integration-manifest"
+    },
+    {
+      "from": "Azazeleous/CRYPTIC",
+      "to": "Azazeleous/The-Mint",
+      "relation": "shared-mining-profiles-receipts-and-mint-provenance-contract"
+    },
+    {
+      "from": "Azazeleous/The-Mint",
+      "to": "machackabook/Acessibilities-Read-Screens",
+      "relation": "read-only-accessible-mesh-status-projection"
+    },
+    {
+      "from": "Azazeleous/CRYPTIC",
+      "to": "machackabook/Acessibilities-Read-Screens",
+      "relation": "NCSV-1.6-Bitcoin-SHA256d-lane-reference-and-operator-view"
+    },
+    {
+      "from": "Azazeleous/Defi-",
+      "to": "Azazeleous/The-Mint",
+      "relation": "read-only-EVM-asset-observation-receipts"
+    },
+    {
+      "from": "Azazeleous/CVC",
+      "to": "Azazeleous/CRYPTIC",
+      "relation": "hash-and-Merkle-verification-evidence"
+    },
+    {
+      "from": "Azazeleous/The-Golden-Atlas-Forge",
+      "to": "Azazeleous/CRYPTIC",
+      "relation": "repair-source-and-validation-provenance-events"
+    },
+    {
+      "from": "machackabook/A-Space-Above-Clouds",
+      "to": "Azazeleous/The-Mint",
+      "relation": "mining-application-adapter-contract"
+    },
+    {
+      "from": "machackabook/Sovereign-Operating-System",
+      "to": "Azazeleous/CRYPTIC",
+      "relation": "mining-hash-repair-audit-boundary"
+    },
+    {
+      "from": "machackabook/The-Pearl-of-The-Oasis",
+      "to": "Azazeleous/The-Mint",
+      "relation": "SHA256d-engine-profile-integration"
+    },
+    {
+      "from": "machackabook/The-Updated-Pearl",
+      "to": "Azazeleous/The-Mint",
+      "relation": "SHA256d-engine-profile-integration"
+    }
+  ],
+  "security": {
+    "no_secrets_in_repository": true,
+    "default_network_bind": "127.0.0.1",
+    "remote_mesh_requires": "explicit node enrollment + TLS tunnel + shared AES-256-GCM key",
+    "remote_execution": "disabled"
+  },
+  "workstreams": [
+    {
+      "repository": "Azazeleous/CRYPTIC",
+      "role": "Neutronality unified mesh runtime",
+      "pull_request": "https://github.com/Azazeleous/CRYPTIC/pull/57",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "Azazeleous/CRYPTIC",
+      "role": "NEXUS V104 authoritative contract",
+      "pull_request": "https://github.com/Azazeleous/CRYPTIC/pull/56",
+      "state": "PR_OPEN_DRAFT"
+    },
+    {
+      "repository": "Azazeleous/CRYPTIC",
+      "role": "Bitcoin Core solo mining",
+      "pull_request": "https://github.com/Azazeleous/CRYPTIC/pull/68",
+      "state": "PR_OPEN_DRAFT"
+    },
+    {
+      "repository": "Azazeleous/CRYPTIC",
+      "role": "Mining presets and pool transport",
+      "pull_request": "https://github.com/Azazeleous/CRYPTIC/pull/64",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "Azazeleous/CRYPTIC",
+      "role": "Measured-power mining admission",
+      "pull_request": "https://github.com/Azazeleous/CRYPTIC/pull/65",
+      "state": "PR_OPEN"
+    },
+    {
+      "repository": "Azazeleous/CRYPTIC",
+      "role": "Replicated multi-engine SHA256d",
+      "pull_request": "https://github.com/Azazeleous/CRYPTIC/pull/66",
+      "state": "PR_OPEN"
+    }
+  ]
+}
