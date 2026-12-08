@@ -2,6 +2,7 @@
 """Neutronality local-first event mesh. Python 3.10+; loopback-only control plane."""
 from __future__ import annotations
 import base64, hashlib, json, os, secrets, sqlite3, time, uuid
+from datetime import datetime, timezone
 from contextlib import contextmanager
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -78,6 +79,32 @@ def verify_ledger()->dict[str,Any]:
         if digest!=row["record_hash"]:return {"valid":False,"records":count,"error":"record-hash mismatch"}
         previous,count=digest,count+1
     return {"valid":True,"records":count,"head":previous,"error":None}
+def status_projection()->dict[str,Any]:
+    """Public, non-sensitive status. This node reports local ledger scope only."""
+    ledger=verify_ledger()
+    return {
+        "schemaVersion":"1.0",
+        "observedAt":datetime.now(timezone.utc).isoformat().replace("+00:00","Z"),
+        "mesh":{
+            "status":"DEGRADED" if ledger["valid"] else "OFFLINE",
+            "nodeId":"cryptic-neutronality-local",
+            "environment":"local-ledger-only"
+        },
+        "mining":{
+            "profiles":[],
+            "activeJobs":0,
+            "verifiedReceipts":0,
+            "unverifiedReceipts":0,
+            "coverage":"UNKNOWN"
+        },
+        "mint":{"status":"DISABLED","pendingMints":0,"finalizedMints":0},
+        "provenance":{
+            "appendOnlyLedger":"AVAILABLE" if ledger["valid"] else "UNAVAILABLE",
+            "replayVerifier":"UNAVAILABLE",
+            "lastReceiptHash":None
+        },
+        "governance":{"gate":"YELLOW","stage":"OBSERVE"}
+    }
 def append_event(event_type:str,sender:str,payload:Any)->dict[str,Any]:
     if event_type not in ALLOWED_TYPES:raise ValueError("event type is not allowlisted")
     validate_payload(payload)
@@ -116,6 +143,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self)->None:
         if self.path in ("/","/torus.html"):self.reply(200,(ROOT/"torus.html").read_bytes(),"text/html; charset=utf-8");return
         if self.path=="/api/health":self.reply(200,{"ok":True,"service":"NeutronalityMesh","version":"1.0","bind":f"{HOST}:{PORT}","auth":"required-for-data"});return
+        if self.path=="/v1/mesh/status":self.reply(200,status_projection());return
         if not self.authorized():self.reply(401,{"error":"bearer token required"});return
         if self.path=="/api/verify":self.reply(200,verify_ledger());return
         if self.path.startswith("/api/events"):self.reply(200,{"events":read_events()});return
