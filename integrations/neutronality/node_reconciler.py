@@ -9,6 +9,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlparse
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -159,7 +160,11 @@ def main() -> int:
     if not token:
         print("NEXUS_MESH_ADMIN_TOKEN is required on the local gateway only", file=sys.stderr)
         return 2
-    if not base_url.startswith("https://") and not base_url.startswith("http://127.0.0.1") and not base_url.startswith("http://localhost"):
+    parsed = urlparse(base_url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        print("NEXUS_MESH_URL is invalid", file=sys.stderr)
+        return 2
+    if parsed.scheme != "https" and parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
         print("NEXUS_MESH_URL must use HTTPS outside localhost", file=sys.stderr)
         return 2
     try:
