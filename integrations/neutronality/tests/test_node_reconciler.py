@@ -4,7 +4,7 @@ import time
 import unittest
 from pathlib import Path
 
-MODULE = Path(__file__).resolve().parents[1] / "integrations" / "neutronality" / "node_reconciler.py"
+MODULE = Path(__file__).resolve().parents[1] / "node_reconciler.py"
 spec = importlib.util.spec_from_file_location("node_reconciler", MODULE)
 reconciler = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(reconciler)
