@@ -53,7 +53,7 @@ def save_credential_file(result: dict[str, Any], output: Path) -> Path:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             json.dump(result, stream, sort_keys=True, separators=(",", ":"))
-            stream.write("\\n")
+            stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
     except Exception:
