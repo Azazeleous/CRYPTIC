@@ -26,6 +26,21 @@ class NodeReconcilerTests(unittest.TestCase):
         inventory["nodes"][0]["metadata"]["software_revision"] = "b" * 40
         self.assertEqual(reconciler.reconcile_event(event, inventory)["decision"], "LOCAL_STATUS_MISMATCH")
 
+    def test_stale_transition_is_confirmed_by_local_inventory(self):
+        old = time.time() - reconciler.HEARTBEAT_TTL - 10
+        event = {
+            "event_id": "evt-stale",
+            "event_type": "mesh.node.state_changed",
+            "payload": {"node_id": "node-a", "from": "ONLINE", "to": "STALE"},
+        }
+        inventory = {"nodes": [{
+            "node_id": "node-a", "state": "STALE", "last_seen": old,
+            "metadata": {"repository": "owner/repo", "software_revision": "a" * 40},
+        }]}
+        result = reconciler.reconcile_event(event, inventory)
+        self.assertEqual(result["decision"], "LOCAL_STATUS_CONFIRMED")
+        self.assertEqual(result["reason"], "heartbeat_ttl_expiry_confirmed_by_local_inventory")
+
     def test_receipt_ledger_is_hash_chained_and_deduplicates_events(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "receipts.jsonl"
