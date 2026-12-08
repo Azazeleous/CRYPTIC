@@ -87,6 +87,15 @@ A local worker report is not proof of upstream acceptance. Bitcoin SHA-256d/NCSV
 
 A device may pull only a signed, versioned release manifest from an allowlisted repository. The local agent verifies the manifest signature, repository, commit, artifact digest, compatibility, and policy before staging. Health is reported before and after update. Promotion requires a successful local self-test; failure triggers rollback to the last known-good image. GitHub Actions dispatch is an alert/coordination event, not remote command execution.
 
+
+## GitHub repository alert fan-out
+
+The NEXUS Mesh Workflow dispatches a SHA-256-digested source event to the declared mesh repositories after CRYPTIC CI succeeds on main. Each receiver workflow validates the protocol, source repository, commit format, timestamp window, and canonical event digest, then archives a short-lived receipt artifact.
+
+The source workflow requires the CRYPTIC repository secret NEXUS_MESH_TOKEN. Use a GitHub App installation token or a fine-grained token restricted to the listed receiver repositories with the minimum repository-dispatch permission (Contents: write). Do not put this token on devices. Without the secret, dispatch is skipped and local CI remains independent.
+
+Repository dispatch is a GitHub control-plane alert only. It does not enroll a local device, run a command on a device, or prove that the receiver has processed the event. Local devices report their checked-out revision through their own signed heartbeat; the local gateway emits mesh.node.software_revision_changed for local verification.
+
 ## v1 implemented scope
 
 - CRYPTIC Neutronality registry: explicit operator enrollment, encrypted-at-rest per-node credential, HMAC heartbeat, replay nonce, 180-second liveness window, inventory, revocation, and append-only state events.
