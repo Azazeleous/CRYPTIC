@@ -28,7 +28,8 @@
       "accessibility.status",
       "repair.source.observed",
       "repair.patch.proposed",
-      "repair.patch.validated"
+      "repair.patch.validated",
+      "crypto.verification.result"
     ],
     "local_api": "http://127.0.0.1:8787",
     "event_transport": "JSON envelope; AES-256-GCM authenticated encryption in canonical runtime",
