@@ -16,7 +16,7 @@ NODE_ID_PATTERN=re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
 ALLOWED_TYPES={"mesh.heartbeat","telemetry.pulse","raven.emit","eyte.observe","torus.tick","ingest.document","adam.gate",
 "mining.job.observed","mining.receipt.computed","mining.receipt.replay_claimed","mining.node.acceptance_observed",
 "asset.observation.recorded","mint.proposal.recorded","mint.policy.decision_observed","mint.chain.confirmation_observed",
-"accessibility.status","repair.source.observed","repair.patch.proposed","repair.patch.validated","crypto.verification.result","mesh.node.enrolled","mesh.node.heartbeat","mesh.node.state_changed","mesh.node.revoked"}
+"accessibility.status","repair.source.observed","repair.patch.proposed","repair.patch.validated","crypto.verification.result","mesh.node.enrolled","mesh.node.heartbeat","mesh.node.state_changed","mesh.node.software_revision_changed","mesh.node.revoked"}
 SENSITIVE_KEY_PARTS=("private_key","privatekey","privkey","wallet_seed","walletseed","seed","seed_phrase","mnemonic","passphrase","password","secret","api_key","access_token","authorization","rpc_url","cookie")
 def validate_payload(value:Any,depth:int=0)->None:
     if depth>32:raise ValueError("payload nesting exceeds 32 levels")
@@ -92,10 +92,10 @@ def node_aad(node_id:str)->bytes:
     return canonical({"schema":"nexus.mesh.node-credential.v1","node_id":node_id})
 def validate_node_metadata(metadata:Any)->dict[str,Any]:
     if not isinstance(metadata,dict):raise ValueError("node metadata must be an object")
-    allowed={"device_name","platform","architecture","agent_version","capabilities","health"}
+    allowed={"device_name","platform","architecture","agent_version","repository","software_revision","capabilities","health"}
     if set(metadata)-allowed:raise ValueError("node metadata contains unsupported fields")
     clean={}
-    for key,max_len in (("device_name",80),("platform",40),("architecture",32),("agent_version",32),("health",24)):
+    for key,max_len in (("device_name",80),("platform",40),("architecture",32),("agent_version",32),("repository",120),("software_revision",64),("health",24)):
         value=metadata.get(key,"")
         if not isinstance(value,str) or len(value)>max_len:raise ValueError("invalid node metadata field: "+key)
         clean[key]=value
@@ -104,6 +104,7 @@ def validate_node_metadata(metadata:Any)->dict[str,Any]:
         raise ValueError("invalid node capabilities")
     clean["capabilities"]=sorted(set(caps))
     if clean["health"] not in ("OK","DEGRADED","UNKNOWN"):raise ValueError("invalid node health")
+    if clean["software_revision"] not in ("","unknown") and not re.fullmatch(r"[a-fA-F0-9]{7,64}",clean["software_revision"]):raise ValueError("software_revision must be a commit hash or unknown")
     return clean
 def enroll_node(node_id:str,metadata:Any)->dict[str,Any]:
     if not isinstance(node_id,str) or not NODE_ID_PATTERN.fullmatch(node_id):raise ValueError("node_id must match [a-z0-9][a-z0-9._-]{2,63}")
@@ -139,9 +140,12 @@ def accept_node_heartbeat(node_id:str,timestamp_text:str,nonce:str,signature:str
         except sqlite3.IntegrityError as exc:raise ValueError("node heartbeat replay rejected") from exc
         db.execute("DELETE FROM node_nonces WHERE ts<?",(now-86400,))
         old_state=row["state"]
+        old_metadata=json.loads(row["metadata"])
         sequence=int(row["sequence"])+1
         db.execute("UPDATE nodes SET metadata=?,state='ONLINE',last_seen=?,sequence=? WHERE node_id=?",(canonical(clean).decode("utf-8"),now,sequence,node_id))
-    append_event("mesh.node.heartbeat",node_id,{"node_id":node_id,"sequence":sequence,"health":clean["health"],"capabilities":clean["capabilities"],"observed_at":now})
+    append_event("mesh.node.heartbeat",node_id,{"node_id":node_id,"sequence":sequence,"health":clean["health"],"capabilities":clean["capabilities"],"repository":clean["repository"],"software_revision":clean["software_revision"],"observed_at":now})
+    if clean["software_revision"] and clean["software_revision"]!="unknown" and clean["software_revision"]!=old_metadata.get("software_revision"):
+        append_event("mesh.node.software_revision_changed",node_id,{"node_id":node_id,"repository":clean["repository"],"previous_revision":old_metadata.get("software_revision","unknown"),"current_revision":clean["software_revision"],"sequence":sequence,"observed_at":now})
     if old_state!="ONLINE" or row["last_seen"] is None or now-float(row["last_seen"])>NODE_HEARTBEAT_TTL:
         append_event("mesh.node.state_changed",node_id,{"node_id":node_id,"from":old_state,"to":"ONLINE","sequence":sequence,"changed_at":now})
     return {"accepted":True,"node_id":node_id,"state":"ONLINE","sequence":sequence,"server_time":now}
@@ -243,6 +247,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():self.reply(401,{"error":"bearer token required"});return
         if self.path=="/api/verify":self.reply(200,verify_ledger());return
         if self.path=="/v1/nodes":self.reply(200,node_inventory());return
+        if self.path=="/v1/nodes/alerts":
+            events=[e for e in read_events(500) if e["event_type"] in ("mesh.node.state_changed","mesh.node.software_revision_changed","mesh.node.revoked")]
+            self.reply(200,{"alerts":events[-100:]});return
         if self.path.startswith("/api/events"):self.reply(200,{"events":read_events()});return
         self.reply(404,{"error":"not found"})
     def do_POST(self)->None:
