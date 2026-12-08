@@ -71,13 +71,15 @@ class MeshRuntimeTests(unittest.TestCase):
             try:
                 enrolled = mesh.enroll_node("node-samsung-a15", {
                     "device_name": "Samsung A15", "platform": "android-termux",
-                    "architecture": "aarch64", "agent_version": "1.0.0",
+                    "architecture": "aarch64", "agent_version": "1.0.0", "repository": "Azazeleous/The-Mint",
+                    "software_revision": "1" * 40,
                     "capabilities": ["mesh.heartbeat", "mining.worker"],
                     "health": "OK",
                 })
                 payload = {
                     "device_name": "Samsung A15", "platform": "android-termux",
-                    "architecture": "aarch64", "agent_version": "1.0.0",
+                    "architecture": "aarch64", "agent_version": "1.0.0", "repository": "Azazeleous/The-Mint",
+                    "software_revision": "2" * 40,
                     "capabilities": ["mesh.heartbeat", "mining.worker"],
                     "health": "OK",
                 }
@@ -90,6 +92,9 @@ class MeshRuntimeTests(unittest.TestCase):
                 inventory = mesh.node_inventory()
                 self.assertEqual(inventory["counts"]["online"], 1)
                 self.assertEqual(inventory["nodes"][0]["node_id"], "node-samsung-a15")
+                alerts = [e for e in mesh.read_events() if e["event_type"] == "mesh.node.software_revision_changed"]
+                self.assertEqual(len(alerts), 1)
+                self.assertEqual(alerts[0]["payload"]["current_revision"], "2" * 40)
                 with self.assertRaisesRegex(ValueError, "replay"):
                     mesh.accept_node_heartbeat(enrolled["node_id"], timestamp, nonce, signature, payload)
                 self.assertTrue(mesh.verify_ledger()["valid"])
