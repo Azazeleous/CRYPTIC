@@ -13,7 +13,7 @@ For an explicitly enrolled peer, provision the same 32-byte key as NEXUS_MESH_KE
 
 ## API
 - GET /api/health — non-sensitive health status.
-- GET /v1/mesh/status — public, non-sensitive status projection (schema 1.1). It reports node counts plus local-ledger scope; mining adapters remain empty, mint disabled, replay verifier unavailable, and ADAM YELLOW until real services register. For a separate browser origin, set NEXUS_MESH_ALLOWED_ORIGIN to that exact origin; wildcard CORS is not supported.
+- GET /v1/mesh/status — public, non-sensitive status projection (schema 1.1). It reports aggregate node counts and 24-hour alert counters without exposing device identifiers; mining adapters remain empty, mint disabled, replay verifier unavailable, and ADAM YELLOW until real services register. For a separate browser origin, set NEXUS_MESH_ALLOWED_ORIGIN to that exact origin; wildcard CORS is not supported.
 - GET /v1/nodes — authenticated device inventory; ONLINE requires a signed heartbeat within 180 seconds.
 - GET /v1/nodes/alerts — authenticated node state-change, revocation, and software-revision alert feed.
 - POST /v1/nodes/enroll — authenticated operator enrollment; returns one per-device credential once.
