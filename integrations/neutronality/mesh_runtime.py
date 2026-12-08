@@ -118,7 +118,7 @@ def enroll_node(node_id:str,metadata:Any)->dict[str,Any]:
     append_event("mesh.node.enrolled",node_id,{"node_id":node_id,"metadata":clean,"enrolled_at":now})
     return {"node_id":node_id,"credential":token,"credential_format":"NEXUS_NODE_TOKEN_V1","created_at":now,"secret_shown_once":True}
 def node_signature(token:str,timestamp:str,nonce:str,payload:dict[str,Any])->str:
-    message=timestamp.encode("ascii")+b"\\n"+nonce.encode("ascii")+b"\\n"+canonical(payload)
+    message=timestamp.encode("ascii")+b"\n"+nonce.encode("ascii")+b"\n"+canonical(payload)
     return hmac.new(token.encode("utf-8"),message,hashlib.sha256).hexdigest()
 def accept_node_heartbeat(node_id:str,timestamp_text:str,nonce:str,signature:str,payload:Any)->dict[str,Any]:
     if not isinstance(node_id,str) or not NODE_ID_PATTERN.fullmatch(node_id):raise ValueError("invalid node id")
