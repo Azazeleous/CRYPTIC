@@ -49,7 +49,9 @@ class MeshRuntimeTests(unittest.TestCase):
             mesh.DB = Path(temp) / "status.sqlite3"
             try:
                 status = mesh.status_projection()
-                self.assertEqual(status["schemaVersion"], "1.0")
+                self.assertEqual(status["schemaVersion"], "1.1")
+                self.assertEqual(status["nodes"]["registered"], 0)
+                self.assertEqual(status["nodes"]["online"], 0)
                 self.assertEqual(status["mesh"]["status"], "DEGRADED")
                 self.assertEqual(status["mesh"]["environment"], "local-ledger-only")
                 self.assertEqual(status["mining"]["profiles"], [])
