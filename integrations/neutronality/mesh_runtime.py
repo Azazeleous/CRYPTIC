@@ -169,10 +169,25 @@ def node_inventory()->dict[str,Any]:
         items.append({"node_id":row["node_id"],"metadata":json.loads(row["metadata"]),"state":state,"created_at":row["created_at"],"last_seen":row["last_seen"],"sequence":row["sequence"]})
     counts["pending"]=counts["registered"]-counts["online"]-counts["stale"]-counts["revoked"]
     return {"observed_at":now,"counts":counts,"nodes":items}
+def node_alert_summary()->dict[str,Any]:
+    cutoff=time.time()-86400
+    counts={"stateChanges24h":0,"revisionChanges24h":0,"revocations24h":0}
+    last_alert=None
+    for event in read_events(500):
+        if float(event["ts"])<cutoff:continue
+        kind=event["event_type"]
+        if kind=="mesh.node.state_changed":counts["stateChanges24h"]+=1
+        elif kind=="mesh.node.software_revision_changed":counts["revisionChanges24h"]+=1
+        elif kind=="mesh.node.revoked":counts["revocations24h"]+=1
+        else:continue
+        last_alert=max(last_alert,float(event["ts"])) if last_alert is not None else float(event["ts"])
+    counts["lastAlertAt"]=datetime.fromtimestamp(last_alert,timezone.utc).isoformat().replace("+00:00","Z") if last_alert is not None else None
+    return counts
 def status_projection()->dict[str,Any]:
     """Public, non-sensitive status. This node reports local ledger scope only."""
     ledger=verify_ledger()
     inventory=node_inventory()
+    alerts=node_alert_summary()
     return {
         "schemaVersion":"1.1",
         "observedAt":datetime.now(timezone.utc).isoformat().replace("+00:00","Z"),
@@ -182,6 +197,7 @@ def status_projection()->dict[str,Any]:
             "environment":"local-ledger-with-enrolled-nodes"
         },
         "nodes":inventory["counts"],
+        "alerts":alerts,
         "mining":{
             "profiles":[],
             "activeJobs":0,
