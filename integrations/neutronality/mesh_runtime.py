@@ -52,6 +52,11 @@ def load_api_token()->tuple[str,bool]:
     if TOKEN_FILE.exists():return TOKEN_FILE.read_text("utf-8").strip(),False
     token=secrets.token_urlsafe(36);private_write(TOKEN_FILE,token.encode());return token,True
 KEY=load_key(); AES=AESGCM(KEY); API_TOKEN,TOKEN_CREATED=load_api_token()
+def allowed_browser_origin(origin:str)->str|None:
+    configured=os.environ.get("NEXUS_MESH_ALLOWED_ORIGIN","").strip()
+    if configured and origin and secrets.compare_digest(origin,configured):
+        return configured
+    return None
 def canonical(value:Any)->bytes:return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode("utf-8")
 def encrypt_payload(value:Any,aad:bytes)->tuple[str,str]:
     nonce=secrets.token_bytes(12);return nonce.hex(),AES.encrypt(nonce,canonical(value),aad).hex()
@@ -132,7 +137,10 @@ class Handler(BaseHTTPRequestHandler):
     server_version="NeutronalityMesh/1.0"
     def reply(self,status:int,obj:Any,ctype:str="application/json; charset=utf-8")->None:
         raw=obj if isinstance(obj,bytes) else json.dumps(obj,ensure_ascii=False).encode()
-        self.send_response(status);self.send_header("Content-Type",ctype);self.send_header("Content-Length",str(len(raw)));self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff");self.end_headers();self.wfile.write(raw)
+        self.send_response(status);self.send_header("Content-Type",ctype);self.send_header("Content-Length",str(len(raw)));self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff")
+        origin=allowed_browser_origin(self.headers.get("Origin",""))
+        if origin:self.send_header("Access-Control-Allow-Origin",origin);self.send_header("Vary","Origin")
+        self.end_headers();self.wfile.write(raw)
     def authorized(self)->bool:return secrets.compare_digest(self.headers.get("Authorization",""),"Bearer "+API_TOKEN)
     def body(self)->dict[str,Any]:
         length=int(self.headers.get("Content-Length","0"))
@@ -140,6 +148,11 @@ class Handler(BaseHTTPRequestHandler):
         obj=json.loads(self.rfile.read(length).decode("utf-8"))
         if not isinstance(obj,dict):raise ValueError("JSON body must be an object")
         return obj
+    def do_OPTIONS(self)->None:
+        if self.path!="/v1/mesh/status":self.reply(404,{"error":"not found"});return
+        origin=allowed_browser_origin(self.headers.get("Origin",""))
+        if not origin:self.reply(403,{"error":"origin not allowed"});return
+        self.send_response(204);self.send_header("Access-Control-Allow-Origin",origin);self.send_header("Vary","Origin");self.send_header("Access-Control-Allow-Methods","GET, OPTIONS");self.send_header("Access-Control-Allow-Headers","Accept");self.send_header("Access-Control-Max-Age","600");self.send_header("Content-Length","0");self.end_headers()
     def do_GET(self)->None:
         if self.path in ("/","/torus.html"):self.reply(200,(ROOT/"torus.html").read_bytes(),"text/html; charset=utf-8");return
         if self.path=="/api/health":self.reply(200,{"ok":True,"service":"NeutronalityMesh","version":"1.0","bind":f"{HOST}:{PORT}","auth":"required-for-data"});return
