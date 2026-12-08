@@ -58,6 +58,11 @@ Downloading or cloning a repository alone must never silently enroll or execute 
 | Router / relay | VPN, route and link health observations | Explicit operator-configured routes |
 | Mobile node | Opportunistic compute, status, approved relay client | Battery/data caps and foreground/OS consent |
 
+
+## Node role catalog
+
+The declarative role catalog is configs/nexus-node-roles.v1.json. Roles include HOME_GATEWAY, BACKUP_STORAGE, COMPUTE_WORKER, MINING_WORKER, ROUTER_RELAY, MOBILE_NODE, and MANAGEMENT_NODE. Every role currently has an empty permission_grants list. A role label is not a permission grant; assignments require an operator-approved inventory record, hardware/health checks, and a separate policy decision. New devices default to UNASSIGNED.
+
 ## Home and away network
 
 - Home mode: private LAN discovery, gateway status, backup target, local worker dispatch, and router health.
