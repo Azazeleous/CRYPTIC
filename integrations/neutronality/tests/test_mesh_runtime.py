@@ -16,6 +16,23 @@ class MeshRuntimeTests(unittest.TestCase):
         with self.assertRaises(Exception):mesh.decrypt_payload(nonce,changed,aad)
     def test_allowlist_is_explicit(self):
         self.assertIn("raven.emit",mesh.ALLOWED_TYPES);self.assertNotIn("shell.exec",mesh.ALLOWED_TYPES)
+    def test_mining_mint_and_repair_event_types_are_allowlisted(self):
+        expected = {
+            "mining.job.observed", "mining.receipt.computed",
+            "mining.receipt.replay_claimed", "mining.node.acceptance_observed",
+            "asset.observation.recorded", "mint.proposal.recorded",
+            "mint.policy.decision_observed", "mint.chain.confirmation_observed",
+            "accessibility.status", "repair.source.observed",
+            "repair.patch.proposed", "repair.patch.validated",
+        }
+        self.assertTrue(expected.issubset(mesh.ALLOWED_TYPES))
+
+    def test_secret_bearing_event_payload_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "secret-bearing"):
+            mesh.append_event("mining.receipt.computed", "unit-test", {"wallet_seed": "must-not-enter-mesh"})
+        with self.assertRaisesRegex(ValueError, "secret-bearing"):
+            mesh.append_event("mint.proposal.recorded", "unit-test", {"api_key": "must-not-enter-mesh"})
+
     def test_ledger_chain_and_tamper_detection(self):
         old_db=mesh.DB
         with tempfile.TemporaryDirectory() as temp:
