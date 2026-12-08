@@ -14,7 +14,7 @@ ALLOWED_TYPES={"mesh.heartbeat","telemetry.pulse","raven.emit","eyte.observe","t
 "mining.job.observed","mining.receipt.computed","mining.receipt.replay_claimed","mining.node.acceptance_observed",
 "asset.observation.recorded","mint.proposal.recorded","mint.policy.decision_observed","mint.chain.confirmation_observed",
 "accessibility.status","repair.source.observed","repair.patch.proposed","repair.patch.validated","crypto.verification.result"}
-SENSITIVE_KEY_PARTS=("private_key","privatekey","privkey","wallet_seed","walletseed","seed_phrase","mnemonic","passphrase","password","secret","api_key","access_token","authorization","rpc_url","cookie")
+SENSITIVE_KEY_PARTS=("private_key","privatekey","privkey","wallet_seed","walletseed","seed","seed_phrase","mnemonic","passphrase","password","secret","api_key","access_token","authorization","rpc_url","cookie")
 def validate_payload(value:Any,depth:int=0)->None:
     if depth>32:raise ValueError("payload nesting exceeds 32 levels")
     if isinstance(value,dict):
