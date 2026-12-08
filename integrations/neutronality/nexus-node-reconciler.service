@@ -1,0 +1,23 @@
+[Unit]
+Description=NEXUS Local Node Alert Reconciler
+After=network-online.target nexus-neutronality.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nexus-mesh
+Group=nexus-mesh
+EnvironmentFile=/etc/nexus/mesh-admin.env
+Environment=NEXUS_MESH_URL=http://127.0.0.1:8787
+Environment=NEXUS_RECONCILER_LEDGER=/var/lib/nexus-mesh/node-reconciliation.jsonl
+ExecStart=/usr/bin/python3 /opt/cryptic/integrations/neutronality/node_reconciler.py --run --interval 30
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/nexus-mesh
+
+[Install]
+WantedBy=multi-user.target
