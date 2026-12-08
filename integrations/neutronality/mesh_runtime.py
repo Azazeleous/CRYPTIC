@@ -314,7 +314,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self,fmt:str,*args:Any)->None:print("[NEUTRONALITY]",fmt%args)
 def main()->None:
     print(f"Neutronality Mesh listening only on http://{HOST}:{PORT}")
-    if TOKEN_CREATED:print("NEW LOCAL API TOKEN (save securely; shown once):\n"+API_TOKEN)
+    if TOKEN_CREATED:print("NEW LOCAL API TOKEN created at "+str(TOKEN_FILE)+"; retrieve it securely from this mode-0600 file; it is never printed to logs.")
     print("AES-GCM key: local data/mesh.key; shared enrolled nodes may supply NEXUS_MESH_KEY_HEX.")
     print("No arbitrary remote command execution. Remote access requires an explicitly configured TLS tunnel.")
     ThreadingHTTPServer((HOST,PORT),Handler).serve_forever()
