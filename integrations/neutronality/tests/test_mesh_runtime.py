@@ -52,6 +52,9 @@ class MeshRuntimeTests(unittest.TestCase):
                 self.assertEqual(status["schemaVersion"], "1.1")
                 self.assertEqual(status["nodes"]["registered"], 0)
                 self.assertEqual(status["nodes"]["online"], 0)
+                self.assertEqual(status["alerts"]["stateChanges24h"], 0)
+                self.assertEqual(status["alerts"]["revisionChanges24h"], 0)
+                self.assertIsNone(status["alerts"]["lastAlertAt"])
                 self.assertEqual(status["mesh"]["status"], "DEGRADED")
                 self.assertEqual(status["mesh"]["environment"], "local-ledger-with-enrolled-nodes")
                 self.assertEqual(status["mining"]["profiles"], [])
@@ -95,6 +98,7 @@ class MeshRuntimeTests(unittest.TestCase):
                 alerts = [e for e in mesh.read_events() if e["event_type"] == "mesh.node.software_revision_changed"]
                 self.assertEqual(len(alerts), 1)
                 self.assertEqual(alerts[0]["payload"]["current_revision"], "2" * 40)
+                self.assertEqual(mesh.status_projection()["alerts"]["revisionChanges24h"], 1)
                 with self.assertRaisesRegex(ValueError, "replay"):
                     mesh.accept_node_heartbeat(enrolled["node_id"], timestamp, nonce, signature, payload)
                 self.assertTrue(mesh.verify_ledger()["valid"])
