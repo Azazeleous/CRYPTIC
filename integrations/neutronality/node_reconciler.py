@@ -161,10 +161,13 @@ def main() -> int:
     parser.add_argument("--interval", type=int, default=30)
     args = parser.parse_args()
     base_url = os.environ.get("NEXUS_MESH_URL", "http://127.0.0.1:8787").rstrip("/")
-    token = os.environ.get("NEXUS_MESH_ADMIN_TOKEN", "")
+    token = os.environ.get("NEXUS_MESH_ADMIN_TOKEN", "").strip()
+    token_file = Path(os.environ.get("NEXUS_MESH_TOKEN_FILE", str(Path(__file__).resolve().parent / "data" / "api.token"))).expanduser()
+    if not token and token_file.is_file():
+        token = token_file.read_text(encoding="utf-8").strip()
     ledger = Path(os.environ.get("NEXUS_RECONCILER_LEDGER", str(Path.home() / ".nexus" / "node_reconciliation.jsonl"))).expanduser()
     if not token:
-        print("NEXUS_MESH_ADMIN_TOKEN is required on the local gateway only", file=sys.stderr)
+        print("No local mesh API token found; set NEXUS_MESH_ADMIN_TOKEN or protect the runtime data/api.token file", file=sys.stderr)
         return 2
     parsed = urlparse(base_url)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
