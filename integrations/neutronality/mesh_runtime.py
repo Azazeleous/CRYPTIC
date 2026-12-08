@@ -158,16 +158,23 @@ def revoke_node(node_id:str)->dict[str,Any]:
     append_event("mesh.node.revoked",node_id,{"node_id":node_id,"revoked_at":now})
     return {"node_id":node_id,"state":"REVOKED","revoked_at":now}
 def node_inventory()->dict[str,Any]:
-    now=time.time();items=[]
-    with connect() as db:rows=db.execute("SELECT node_id,metadata,state,created_at,last_seen,sequence,revoked_at FROM nodes ORDER BY node_id").fetchall()
-    counts={"registered":len(rows),"online":0,"stale":0,"revoked":0}
-    for row in rows:
-        state="REVOKED" if row["revoked_at"] is not None else ("ONLINE" if row["last_seen"] is not None and now-float(row["last_seen"])<=NODE_HEARTBEAT_TTL else ("STALE" if row["last_seen"] is not None else "PENDING"))
-        if state=="ONLINE":counts["online"]+=1
-        elif state=="STALE":counts["stale"]+=1
-        elif state=="REVOKED":counts["revoked"]+=1
-        items.append({"node_id":row["node_id"],"metadata":json.loads(row["metadata"]),"state":state,"created_at":row["created_at"],"last_seen":row["last_seen"],"sequence":row["sequence"]})
-    counts["pending"]=counts["registered"]-counts["online"]-counts["stale"]-counts["revoked"]
+    now=time.time();items=[];transitions=[]
+    with connect() as db:
+        rows=db.execute("SELECT node_id,metadata,state,created_at,last_seen,sequence,revoked_at FROM nodes ORDER BY node_id").fetchall()
+        for row in rows:
+            state="REVOKED" if row["revoked_at"] is not None else ("ONLINE" if row["last_seen"] is not None and now-float(row["last_seen"])<=NODE_HEARTBEAT_TTL else ("STALE" if row["last_seen"] is not None else "PENDING"))
+            if state!=row["state"]:
+                db.execute("UPDATE nodes SET state=? WHERE node_id=?",(state,row["node_id"]))
+                transitions.append({"node_id":row["node_id"],"from":row["state"],"to":state,"changed_at":now})
+            items.append({"node_id":row["node_id"],"metadata":json.loads(row["metadata"]),"state":state,"created_at":row["created_at"],"last_seen":row["last_seen"],"sequence":row["sequence"]})
+    for transition in transitions:
+        append_event("mesh.node.state_changed",transition["node_id"],transition)
+    counts={"registered":len(items),"online":0,"stale":0,"revoked":0,"pending":0}
+    for item in items:
+        if item["state"]=="ONLINE":counts["online"]+=1
+        elif item["state"]=="STALE":counts["stale"]+=1
+        elif item["state"]=="REVOKED":counts["revoked"]+=1
+        elif item["state"]=="PENDING":counts["pending"]+=1
     return {"observed_at":now,"counts":counts,"nodes":items}
 def node_alert_summary()->dict[str,Any]:
     cutoff=time.time()-86400
