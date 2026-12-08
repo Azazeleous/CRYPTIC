@@ -265,7 +265,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=="/v1/nodes":self.reply(200,node_inventory());return
         if self.path=="/v1/nodes/alerts":
             events=[e for e in read_events(500) if e["event_type"] in ("mesh.node.state_changed","mesh.node.software_revision_changed","mesh.node.revoked")]
-            self.reply(200,{"alerts":events[-100:]});return
+            self.reply(200,{"alerts":events[-500:]});return
         if self.path.startswith("/api/events"):self.reply(200,{"events":read_events()});return
         self.reply(404,{"error":"not found"})
     def do_POST(self)->None:
