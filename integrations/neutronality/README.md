@@ -13,14 +13,18 @@ For an explicitly enrolled peer, provision the same 32-byte key as NEXUS_MESH_KE
 
 ## API
 - GET /api/health — non-sensitive health status.
-- GET /v1/mesh/status — public, non-sensitive status projection. It reports local-ledger scope only, with mining adapters empty, mint disabled, replay verifier unavailable, and ADAM YELLOW until real services register. For a separate browser origin, set NEXUS_MESH_ALLOWED_ORIGIN to that exact origin; wildcard CORS is not supported.
+- GET /v1/mesh/status — public, non-sensitive status projection (schema 1.1). It reports node counts plus local-ledger scope; mining adapters remain empty, mint disabled, replay verifier unavailable, and ADAM YELLOW until real services register. For a separate browser origin, set NEXUS_MESH_ALLOWED_ORIGIN to that exact origin; wildcard CORS is not supported.
+- GET /v1/nodes — authenticated device inventory; ONLINE requires a signed heartbeat within 180 seconds.
+- POST /v1/nodes/enroll — authenticated operator enrollment; returns one per-device credential once.
+- POST /v1/nodes/heartbeat — per-device HMAC-SHA256 signed heartbeat with timestamp and replay-resistant nonce.
+- POST /v1/nodes/revoke — authenticated credential revocation.
 - GET /api/verify — authenticated hash-chain verification.
 - GET /api/events — authenticated decrypted event view.
 - POST /api/events — authenticated allowlisted event ingest.
 - POST /api/ingest — strict base64-to-UTF-8 ingest; base64 is not encryption.
 - POST /api/snapshot — encrypted .nxsnap archive.
 
-All data endpoints require Authorization: Bearer <local-token>. Payloads are AES-256-GCM encrypted before storage. The SQLite ledger is tamper-evident, not immutable against a privileged filesystem administrator.
+All data endpoints require Authorization: Bearer <local-token>. Payloads are AES-256-GCM encrypted before storage. The SQLite ledger is tamper-evident, not immutable against a privileged filesystem administrator. GitHub authentication does not enroll a device: an operator must explicitly approve it, and each device receives an independent credential. Device heartbeats contain minimal platform/capability/health metadata only; GPS, Bluetooth, MAC, and IP observations are not collected.
 
 ## ADAM / RAVEN / EYTE
 Events pass through an ATPOINT-style SHA-256 fingerprint, RAVEN seal, and EYTE observation wrapper. Payloads are recorded, never executed. Promotion remains Observe → Propose → Validate → Promote.
