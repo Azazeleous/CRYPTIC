@@ -7,7 +7,6 @@ Wants=network-online.target
 Type=simple
 User=nexus-mesh
 Group=nexus-mesh
-EnvironmentFile=/etc/nexus/mesh-admin.env
 Environment=NEXUS_MESH_URL=http://127.0.0.1:8787
 Environment=NEXUS_RECONCILER_LEDGER=/var/lib/nexus-mesh/node-reconciliation.jsonl
 ExecStart=/usr/bin/python3 /opt/cryptic/integrations/neutronality/node_reconciler.py --run --interval 30
