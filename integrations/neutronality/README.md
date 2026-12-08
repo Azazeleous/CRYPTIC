@@ -13,7 +13,7 @@ For an explicitly enrolled peer, provision the same 32-byte key as NEXUS_MESH_KE
 
 ## API
 - GET /api/health — non-sensitive health status.
-- GET /v1/mesh/status — public, non-sensitive status projection. It reports local-ledger scope only, with mining adapters empty, mint disabled, replay verifier unavailable, and ADAM YELLOW until real services register.
+- GET /v1/mesh/status — public, non-sensitive status projection. It reports local-ledger scope only, with mining adapters empty, mint disabled, replay verifier unavailable, and ADAM YELLOW until real services register. For a separate browser origin, set NEXUS_MESH_ALLOWED_ORIGIN to that exact origin; wildcard CORS is not supported.
 - GET /api/verify — authenticated hash-chain verification.
 - GET /api/events — authenticated decrypted event view.
 - POST /api/events — authenticated allowlisted event ingest.
