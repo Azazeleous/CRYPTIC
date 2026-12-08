@@ -1,4 +1,6 @@
+import os
 import sqlite3
+from unittest.mock import patch
 import tempfile
 import unittest
 from pathlib import Path
@@ -32,6 +34,12 @@ class MeshRuntimeTests(unittest.TestCase):
             mesh.append_event("mining.receipt.computed", "unit-test", {"wallet_seed": "must-not-enter-mesh"})
         with self.assertRaisesRegex(ValueError, "secret-bearing"):
             mesh.append_event("mint.proposal.recorded", "unit-test", {"api_key": "must-not-enter-mesh"})
+
+    def test_status_cors_requires_exact_configured_origin(self):
+        with patch.dict(os.environ, {"NEXUS_MESH_ALLOWED_ORIGIN": "http://localhost:5173"}):
+            self.assertEqual(mesh.allowed_browser_origin("http://localhost:5173"), "http://localhost:5173")
+            self.assertIsNone(mesh.allowed_browser_origin("http://evil.example"))
+            self.assertIsNone(mesh.allowed_browser_origin("*"))
 
     def test_status_projection_reports_local_degraded_state_without_fake_workers(self):
         old_db = mesh.DB
