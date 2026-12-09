@@ -91,6 +91,31 @@ class BellmanControllerTests(unittest.TestCase):
         self.assertTrue(control["proof_header_unchanged"])
         self.assertEqual(receipt.profile_id, "sha256d-80-v1")
 
+    def test_bellman_adapter_routes_bitcoin_core_with_resources_only(self):
+        class Engine:
+            def mine_bitcoin_core(self, **request):
+                self.request = request
+                return {"status": "nonce_window_exhausted", "scan": {"attempts": 8}}
+
+        engine = Engine()
+        adapter = BellmanMiningAdapter(
+            engine,
+            self.controller,
+            {
+                "fast": MiningResourceAction(workers=2, chunk_size=16),
+                "efficient": MiningResourceAction(workers=1, chunk_size=8),
+            },
+        )
+        result = adapter.mine_bitcoin_core(
+            state="steady", rpc=object(), payout_address="payout",
+            max_attempts=8, workers=99, chunk_size=999,
+        )
+        self.assertEqual(engine.request["workers"], 1)
+        self.assertEqual(engine.request["chunk_size"], 8)
+        self.assertEqual(result["status"], "nonce_window_exhausted")
+        self.assertTrue(result["bellman_control"]["proof_header_unchanged"])
+        self.assertEqual(result["bellman_control"]["selected_resources"]["workers"], 1)
+
     def test_missing_empirical_samples_fail_closed(self):
         with self.assertRaises(ValueError):
             EmpiricalBellmanController([])

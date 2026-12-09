@@ -142,6 +142,35 @@ class BellmanMiningAdapter:
         if missing:
             raise BellmanModelError("action_config_missing_for_empirical_action")
 
+    def mine_bitcoin_core(self, *, state: str, **request):
+        """Apply empirical resource policy to the real Bitcoin Core mining path.
+
+        Bellman selects only worker count and chunk size. It cannot rewrite
+        payout, template data, the 80-byte header, nonce values, or target.
+        """
+        from dataclasses import replace
+        decision = self.controller.decide(state)
+        config = self.action_configs[decision.action]
+        request = dict(request)
+        request["workers"] = config.workers
+        request["chunk_size"] = config.chunk_size
+        result = self.engine.mine_bitcoin_core(**request)
+        if not isinstance(result, Mapping):
+            raise BellmanModelError("bitcoin_core_engine_result_must_be_mapping")
+        result = dict(result)
+        result["bellman_control"] = {
+            "policy_schema": decision.policy_schema,
+            "state": decision.state, "action": decision.action,
+            "value": decision.value, "q_value": decision.q_value,
+            "reward_mean": decision.reward_mean,
+            "dissipation_joules_mean": decision.dissipation_joules_mean,
+            "sample_count": decision.sample_count,
+            "model_sha256": decision.model_sha256,
+            "selected_resources": asdict(config),
+            "proof_header_unchanged": True,
+        }
+        return result
+
     def mine_sha256d(self, *, state: str, **request):
         from dataclasses import replace
         from src.mining.unified_engine import PROFILE_SHA256D_80
