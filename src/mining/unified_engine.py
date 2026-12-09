@@ -151,6 +151,28 @@ class UnifiedMiningEngine:
     def profiles() -> tuple[str, ...]:
         return SUPPORTED_PROFILES
 
+    def mine_bitcoin_core(
+        self, rpc, *, payout_address: str,
+        network: str = "main",
+        ledger_path: str = "bitcoin-forensic-receipts.jsonl",
+        max_attempts: int = 1_000_000,
+        workers: int = 4,
+        chunk_size: int = 50_000,
+        start_nonce: int = 0,
+        extranonce: int = 0,
+    ) -> Mapping[str, Any]:
+        """Run the Bitcoin Core template-to-submit path without profile coercion."""
+        from .bitcoin_core_miner import BitcoinCoreSoloMiner
+        miner = BitcoinCoreSoloMiner(
+            rpc, payout_address=payout_address,
+            network=network, ledger_path=ledger_path,
+        )
+        return miner.run(
+            max_attempts=max_attempts, workers=workers,
+            chunk_size=chunk_size, start_nonce=start_nonce,
+            extranonce=extranonce,
+        )
+
     def mine(
         self,
         profile_id: str,

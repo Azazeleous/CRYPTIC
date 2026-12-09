@@ -23,6 +23,7 @@ from .universal import (
     UniversalMiningError,
     correlate_records,
 )
+from .bitcoin_core_miner import BitcoinCoreMiningError, BitcoinCoreRPC, BitcoinCoreSoloMiner, NCBREMiningFrame, scan_four_lane, extract_nonce
 from .unified_engine import (
     MiningEngineError, MiningReceipt, UnifiedMiningEngine,
     PROFILE_SHA256D_80, PROFILE_FOUR_LANE_SHA256, PROFILE_HCCGN_WORK,
@@ -42,6 +43,12 @@ from .symplectic import (
 )
 
 __all__ = [
+    "BitcoinCoreMiningError",
+    "BitcoinCoreRPC",
+    "BitcoinCoreSoloMiner",
+    "NCBREMiningFrame",
+    "scan_four_lane",
+    "extract_nonce",
     "Candidate",
     "ScanResult",
     "double_sha256",
