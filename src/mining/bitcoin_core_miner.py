@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .bitcoin_receipt import compact_to_target, merkle_root, verify_header
-from .sha256d import Candidate, double_sha256, serialize_header_with_nonce, verify_candidate
+from .sha256d import Candidate, double_sha256, serialize_header_with_nonce, verify_candidate, scan_nonce_lanes
 
 DEFAULT_PAYOUT_ADDRESS = "34pRm1LCVwrswvE4Qa6XXta5GYdkxNc9zu"
 LANE_COUNT = 4
@@ -214,75 +214,14 @@ def _coinbase_transaction(
     return full, txid
 
 
-def _scan_lane(
-    header: bytes, target: int, start_nonce: int,
-    lane_id: int, lane_count: int, candidate_count: int, chunk_size: int,
-) -> tuple[Candidate | None, int, int]:
-    """NCSV lane: start+lane+k*lane_count; cached first-64-byte SHA state."""
-    prefix_state = hashlib.sha256()
-    prefix_state.update(header[:64])
-    suffix = header[64:76]
-    attempts = 0
-    k = 0
-    while k < candidate_count:
-        stop = min(k + chunk_size, candidate_count)
-        for ordinal in range(k, stop):
-            nonce = start_nonce + lane_id + ordinal * lane_count
-            state = prefix_state.copy()
-            state.update(suffix)
-            state.update(struct.pack("<I", nonce))
-            first_digest = state.digest()
-            digest = hashlib.sha256(first_digest).digest()
-            attempts += 1
-            value = int.from_bytes(digest, "little")
-            if value <= target:
-                return Candidate(nonce, digest.hex(), value, target), attempts, lane_id
-        k = stop
-    return None, attempts, lane_id
-
-
 def scan_four_lane(
     header: bytes, target: int, start_nonce: int, max_attempts: int,
     *, workers: int = 4, chunk_size: int = 50_000,
 ) -> tuple[Candidate | None, dict[str, Any]]:
-    if len(header) != 80:
-        raise ValueError("bitcoin_header_must_be_80_bytes")
-    if not 0 <= start_nonce < UINT32_LIMIT:
-        raise ValueError("nonce_start_out_of_uint32_range")
-    if not 1 <= max_attempts <= UINT32_LIMIT - start_nonce:
-        raise ValueError("nonce_window_out_of_uint32_range")
-    if workers < 1 or chunk_size < 1:
-        raise ValueError("workers_and_chunk_size_must_be_positive")
-    tasks = []
-    for lane in range(LANE_COUNT):
-        count = max(0, (max_attempts - lane + LANE_COUNT - 1) // LANE_COUNT)
-        if count:
-            tasks.append((header, target, start_nonce, lane, LANE_COUNT, count, chunk_size))
-    started = time.perf_counter()
-    if workers == 1 or len(tasks) == 1:
-        results = [_scan_lane(*task) for task in tasks]
-        used_workers = 1
-    else:
-        with ProcessPoolExecutor(max_workers=min(workers, LANE_COUNT)) as pool:
-            results = list(pool.map(_scan_lane, *zip(*tasks)))
-        used_workers = min(workers, LANE_COUNT)
-    elapsed = max(time.perf_counter() - started, 1e-12)
-    hits = [row for row in results if row[0] is not None]
-    winner = min(hits, key=lambda row: row[0].nonce) if hits else None
-    attempts = sum(row[1] for row in results)
-    stats = {
-        "lane_count": LANE_COUNT,
-        "lane_attempts": {str(row[2]): row[1] for row in results},
-        "attempts": attempts,
-        "elapsed_seconds": elapsed,
-        "hashes_per_second": attempts / elapsed,
-        "workers": used_workers,
-        "nonce_start": start_nonce,
-        "nonce_stop_exclusive": start_nonce + max_attempts,
-        "midstate_prefix_bytes": 64,
-        "midstate_reused_per_lane": True,
-    }
-    return (winner[0] if winner else None), stats
+    return scan_nonce_lanes(
+        header, target, start_nonce, max_attempts,
+        lane_count=LANE_COUNT, workers=workers, chunk_size=chunk_size,
+    )
 
 
 @dataclass(frozen=True)

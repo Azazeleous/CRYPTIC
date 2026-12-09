@@ -273,6 +273,88 @@ def scan_nonce_range(
     )
 
 
+
+def _scan_nonce_lane(
+    header: bytes, target: int, start_nonce: int,
+    lane_id: int, lane_count: int, candidate_count: int, chunk_size: int,
+) -> tuple[Candidate | None, int, int]:
+    """Scan one disjoint NCSV lane while reusing its 64-byte SHA-256 prefix."""
+    prefix_state = hashlib.sha256()
+    prefix_state.update(header[:64])
+    suffix = header[64:76]
+    attempts = 0
+    cursor = 0
+    while cursor < candidate_count:
+        stop = min(cursor + chunk_size, candidate_count)
+        for ordinal in range(cursor, stop):
+            nonce = start_nonce + lane_id + ordinal * lane_count
+            state = prefix_state.copy()
+            state.update(suffix)
+            state.update(struct.pack("<I", nonce))
+            digest = hashlib.sha256(state.digest()).digest()
+            value = int.from_bytes(digest, "little")
+            attempts += 1
+            if value <= target:
+                return Candidate(nonce, digest.hex(), value, target), attempts, lane_id
+        cursor = stop
+    return None, attempts, lane_id
+
+
+def scan_nonce_lanes(
+    header: bytes, target: int, start_nonce: int, max_attempts: int,
+    *, lane_count: int = 4, workers: int = 4, chunk_size: int = 50_000,
+) -> tuple[Candidate | None, dict]:
+    """Search a finite Bitcoin nonce window over disjoint interleaved lanes.
+
+    Lane i owns n0+i+k*lane_count. Each lane caches SHA256(header[:64]); the
+    Bitcoin 80-byte header and SHA256d consensus operation are unchanged.
+    """
+    header = _validate_header(header)
+    target = _validate_target(target)
+    if isinstance(start_nonce, bool) or not isinstance(start_nonce, int):
+        raise TypeError("start_nonce must be an integer")
+    if isinstance(max_attempts, bool) or not isinstance(max_attempts, int):
+        raise TypeError("max_attempts must be an integer")
+    if isinstance(lane_count, bool) or not isinstance(lane_count, int) or lane_count < 1:
+        raise ValueError("lane_count must be positive")
+    if isinstance(workers, bool) or not isinstance(workers, int) or workers < 1:
+        raise ValueError("workers must be positive")
+    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size < 1:
+        raise ValueError("chunk_size must be positive")
+    if max_attempts < 1 or not 0 <= start_nonce < UINT32_LIMIT:
+        raise ValueError("nonce_window_invalid")
+    if start_nonce + max_attempts > UINT32_LIMIT:
+        raise ValueError("nonce_window_exceeds_uint32")
+    tasks = []
+    for lane in range(lane_count):
+        count = max(0, (max_attempts - lane + lane_count - 1) // lane_count)
+        if count:
+            tasks.append((header, target, start_nonce, lane, lane_count, count, chunk_size))
+    started = time.perf_counter()
+    worker_count = min(workers, len(tasks))
+    if worker_count <= 1:
+        results = [_scan_nonce_lane(*task) for task in tasks]
+    else:
+        with ProcessPoolExecutor(max_workers=worker_count) as pool:
+            results = list(pool.map(_scan_nonce_lane, *zip(*tasks)))
+    elapsed = max(time.perf_counter() - started, 1e-12)
+    hits = [row for row in results if row[0] is not None]
+    winner = min(hits, key=lambda row: row[0].nonce) if hits else None
+    attempts = sum(row[1] for row in results)
+    stats = {
+        "lane_count": lane_count,
+        "lane_attempts": {str(row[2]): row[1] for row in results},
+        "attempts": attempts,
+        "elapsed_seconds": elapsed,
+        "hashes_per_second": attempts / elapsed,
+        "workers": worker_count,
+        "nonce_start": start_nonce,
+        "nonce_stop_exclusive": start_nonce + max_attempts,
+        "midstate_prefix_bytes": 64,
+        "midstate_reused_per_lane": True,
+    }
+    return (winner[0] if winner else None), stats
+
 def _parse_int(value: str) -> int:
     return int(value, 0)
 

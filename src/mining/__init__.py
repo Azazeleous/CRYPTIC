@@ -1,6 +1,6 @@
 """CRYPTIC mining primitives and GAIA/NEXUS local trophy solver."""
 
-from .sha256d import Candidate, ScanResult, double_sha256, scan_nonce_range, verify_candidate
+from .sha256d import Candidate, ScanResult, double_sha256, scan_nonce_range, scan_nonce_lanes, verify_candidate
 from .gaia_fabric import (
     build_lane_plan,
     compute_difficulty_stratified_guarantees,
@@ -53,6 +53,7 @@ __all__ = [
     "ScanResult",
     "double_sha256",
     "scan_nonce_range",
+    "scan_nonce_lanes",
     "verify_candidate",
     "build_lane_plan",
     "compute_difficulty_stratified_guarantees",
