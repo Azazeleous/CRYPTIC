@@ -63,3 +63,7 @@ The current cross-repository merge receipt and source/function pathing map are r
 ## Portfolio status update
 
 See [CRYPTIC Portfolio Stage v1.2](portfolio/CRYPTIC_PORTFOLIO_STAGE_V1_2.json) and [validation follow-up](docs/CRYPTIC_VALIDATION_UPDATE_20261203.md) for merge SHAs, canonical paths, feature mappings, and the three branches still awaiting verified checks.
+
+## NEXUS NCBRE Integration
+
+NEXUS NCBRE adds a Bitcoin-specific work-verification and provenance boundary. This is an additive, contract-first integration; it does not imply that a remote NCBRE service or worker is deployed. See the [NCBRE contract](integrations/NCBRE_CONTRACT_V1.md).
