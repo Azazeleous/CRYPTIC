@@ -66,4 +66,4 @@ See [CRYPTIC Portfolio Stage v1.2](portfolio/CRYPTIC_PORTFOLIO_STAGE_V1_2.json) 
 
 ## NEXUS NCBRE Integration
 
-NEXUS NCBRE adds a Bitcoin-specific work-verification and provenance boundary. This is an additive, contract-first integration; it does not imply that a remote NCBRE service or worker is deployed. See the [NCBRE contract](integrations/NCBRE_CONTRACT_V1.md).
+NEXUS NCBRE adds a Bitcoin-specific work-verification and provenance boundary. This is an additive, contract-first integration; it does not imply that a remote NCBRE service or worker is deployed. See the [NCBRE contract](docs/integrations/NCBRE_CONTRACT_V1.md).
