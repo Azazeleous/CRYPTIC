@@ -129,6 +129,15 @@ class ReceiptLedger:
                 return False
             prev, expected_seq = recorded, expected_seq + 1
         return True
+    def find_job(self, job_id: str):
+        with self._db() as db:
+            rows = db.execute("SELECT seq,prev,body,digest FROM receipts ORDER BY seq DESC").fetchall()
+        for seq, previous, body, digest in rows:
+            event = json.loads(bytes(body))
+            if event.get("job_id") == job_id:
+                event["persistence"] = {"sequence":seq,"previous_hash":previous,"event_hash":digest}
+                return event
+        return None
 
 class UsbSha256dController:
     def __init__(self, adapters: Mapping[str, UsbSha256dAdapter], ledger: ReceiptLedger):
@@ -144,6 +153,9 @@ class UsbSha256dController:
                 for item in adapter.device_inventory()]
     def execute(self, raw_job: Mapping[str, Any]) -> dict[str, Any]:
         job = validate_job(raw_job)
+        prior = self.ledger.find_job(job["job_id"])
+        if prior is not None:
+            return prior
         adapter = self.adapters.get(job["adapter_id"])
         if adapter is None:
             raise GatewayError("requested_adapter_not_registered")
