@@ -175,7 +175,8 @@ class UsbSha256dController:
         safe = {k:result[k] for k in ("device_serial","firmware_version","started_at","finished_at","telemetry_sha256","attestation_reference") if k in result}
         receipt = {
             "schema":RECEIPT_SCHEMA,"receipt_id":str(uuid.uuid4()),"job_id":job["job_id"],
-            "network_id":job["network_id"],"adapter_id":job["adapter_id"],"header_hex":header.hex(),
+            "network_id":job["network_id"],"adapter_id":job["adapter_id"],
+            "nonce_start":job["nonce_start"],"nonce_end_exclusive":job["nonce_end_exclusive"],"header_hex":header.hex(),
             "nonce":nonce,"block_hash_display_order":block_hash,"pow_value_hex":f"{pow_value:064x}",
             "share_target_hex":job["share_target_hex"],"network_target_hex":job["network_target_hex"],
             "status":status,"attempts_reported_by_driver":attempts,"gateway_started_at":started,
