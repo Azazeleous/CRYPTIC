@@ -267,7 +267,10 @@ async function agent(req, env, path) {
       if (!env.MINING_RECEIPTS) return json({ error: "mining_receipt_archive_not_configured" }, 503);
       if (typeof storedResult.receipt_id !== "string" || typeof storedResult.job_id !== "string" ||
           typeof storedResult.network_id !== "string" || typeof storedResult.adapter_id !== "string" ||
-          typeof storedResult.block_hash_display_order !== "string" || typeof storedResult.status !== "string") {
+          typeof storedResult.block_hash_display_order !== "string" || typeof storedResult.status !== "string" ||
+          !Number.isSafeInteger(storedResult.nonce_start) || !Number.isSafeInteger(storedResult.nonce_end_exclusive) ||
+          storedResult.nonce_start < 0 || storedResult.nonce_start >= storedResult.nonce_end_exclusive ||
+          storedResult.nonce_end_exclusive > 4294967296) {
         return json({ error: "mining_receipt_fields_invalid" }, 400);
       }
       const serialized = JSON.stringify(storedResult);
@@ -278,11 +281,11 @@ async function agent(req, env, path) {
         httpMetadata: { contentType: "application/json" },
         customMetadata: { sha256: digestHex, receipt_id: storedResult.receipt_id, job_id: storedResult.job_id }
       });
-      await env.DB.prepare("INSERT OR IGNORE INTO mining_receipts(receipt_sha256,receipt_id,job_id,network_id,adapter_id,status,r2_key,nonce,block_hash,local_ledger_sequence,local_previous_hash,local_event_hash,received_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      await env.DB.prepare("INSERT OR IGNORE INTO mining_receipts(receipt_sha256,receipt_id,job_id,network_id,adapter_id,status,r2_key,nonce,nonce_start,nonce_end_exclusive,block_hash,local_ledger_sequence,local_previous_hash,local_event_hash,received_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
         .bind(digestHex, storedResult.receipt_id, storedResult.job_id, storedResult.network_id, storedResult.adapter_id,
-          storedResult.status, objectKey, storedResult.nonce, storedResult.block_hash_display_order,
-          storedResult.persistence?.sequence ?? null, storedResult.persistence?.previous_hash ?? null,
-          storedResult.persistence?.event_hash ?? null, now()).run();
+          storedResult.status, objectKey, storedResult.nonce, storedResult.nonce_start, storedResult.nonce_end_exclusive,
+          storedResult.block_hash_display_order, storedResult.persistence?.sequence ?? null,
+          storedResult.persistence?.previous_hash ?? null, storedResult.persistence?.event_hash ?? null, now()).run();
       storedResult = { schema: "cryptic.receipt-archive-reference.v1", receipt_id: storedResult.receipt_id,
         job_id: storedResult.job_id, receipt_sha256: digestHex, r2_key: objectKey, status: storedResult.status };
     }
