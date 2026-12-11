@@ -1,0 +1,25 @@
+{
+  // Integration example only. Reconcile against live settings before deploying.
+  // Do not replace production settings or secret bindings from this template.
+  "name": "cryptic-sos-mesh",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-13",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cryptic-sos-mesh",
+      "database_id": "8f945ddf-dcc4-4f16-a28b-6b5db39ba685",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MINING_RECEIPTS",
+      "bucket_name": "cryptics"
+    }
+  ],
+  "vars": {
+    "MINING_DISPATCH_ENABLED": "false",
+    "MINING_DISPATCH_EMAILS": ""
+  }
+}
