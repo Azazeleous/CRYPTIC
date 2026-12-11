@@ -163,6 +163,8 @@ async function issue(req, env) {
   if (!(await rateLimit(env, "exchange:" + await sha(email), 8))) return json({ error: "rate_limited" }, 429);
   const issued = now(), exp = issued + 600, jti = id();
   const scopes = ["mesh:read", "mesh:dispatch", "portal:read"];
+  const miningEmails = new Set((env.MINING_DISPATCH_EMAILS || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean));
+  if (env.MINING_DISPATCH_ENABLED === "true" && miningEmails.has(email)) scopes.push("mining:dispatch");
   const claims = { iss: "cryptic-mesh", aud: "cryptic-mesh", sub: portal.sub, email, google_sub: google.sub, scope: scopes.join(" "), iat: issued, nbf: issued - 5, exp, jti };
   const access = await signBridge(claims, env.MESH_SIGNING_SECRET);
   await env.DB.prepare("INSERT INTO mesh_tokens(jti_hash,subject,google_sub,email,scopes,expires_at,created_at) VALUES(?,?,?,?,?,?,?)")
@@ -182,14 +184,34 @@ async function rotate(req, env) {
   await audit(env, "auth.rotate", old.sub, "success");
   return json({ access_token: access, token_type: "Bearer", expires_in: 600, scope: String(old.scope).split(" ") });
 }
+function validMiningJob(job) {
+  if (!job || typeof job !== "object" || Array.isArray(job)) return false;
+  const required = ["schema","job_id","network_id","adapter_id","header_prefix_hex","share_target_hex","network_target_hex","nonce_start","nonce_end_exclusive","expires_at"];
+  if (Object.keys(job).sort().join(",") !== required.sort().join(",")) return false;
+  if (job.schema !== "cryptic.usb-sha256d-job.v1") return false;
+  if (![job.job_id,job.network_id,job.adapter_id].every(x => typeof x === "string" && x.length > 0 && x.length <= 256)) return false;
+  if (!/^[0-9a-fA-F]{152}$/.test(job.header_prefix_hex)) return false;
+  if (!/^[0-9a-fA-F]{64}$/.test(job.share_target_hex) || !/^[0-9a-fA-F]{64}$/.test(job.network_target_hex)) return false;
+  if (!Number.isSafeInteger(job.nonce_start) || !Number.isSafeInteger(job.nonce_end_exclusive) ||
+      job.nonce_start < 0 || job.nonce_start >= job.nonce_end_exclusive || job.nonce_end_exclusive > 4294967296) return false;
+  if (!Number.isSafeInteger(job.expires_at) || job.expires_at <= now() || job.expires_at > now() + 300) return false;
+  try { if (BigInt("0x" + job.network_target_hex) > BigInt("0x" + job.share_target_hex)) return false; }
+  catch { return false; }
+  return true;
+}
+
 async function dispatch(req, env) {
   const claims = await verifyBridge(bearer(req), env);
   if (!String(claims.scope).split(" ").includes("mesh:dispatch")) return json({ error: "insufficient_scope" }, 403);
   const { data } = await readBody(req);
   if (typeof data.action !== "string" || !/^[a-z][a-z0-9_.-]{0,63}$/.test(data.action)) return json({ error: "invalid_action" }, 400);
-  const allowedActions = new Set(["nexus.health", "nexus.echo", "sos.mesh.status"]);
+  const allowedActions = new Set(["nexus.health", "nexus.echo", "sos.mesh.status", "cryptic.mining.job"]);
   if (!allowedActions.has(data.action)) return json({ error: "action_not_allowlisted" }, 403);
   const args = data.arguments ?? {};
+  if (data.action === "cryptic.mining.job") {
+    if (!String(claims.scope).split(" ").includes("mining:dispatch") || env.MINING_DISPATCH_ENABLED !== "true") return json({ error: "mining_dispatch_not_authorized" }, 403);
+    if (!validMiningJob(args.job)) return json({ error: "invalid_mining_job_envelope" }, 400);
+  }
   const payload = JSON.stringify({ action: data.action, arguments: args });
   if (te.encode(payload).length > 10000) return json({ error: "payload_too_large" }, 413);
   const created = now(), jobId = id(), correlation = data.correlation_id || id();
@@ -198,7 +220,7 @@ async function dispatch(req, env) {
     message_id: jobId,
     correlation_id: String(correlation).slice(0, 100),
     origin: "sos-aistudio",
-    destination: "nexus-local",
+    destination: env.AGENT_ID || "nexus-local",
     issued_at: created,
     expires_at: created + 90,
     nonce: id(),
@@ -240,7 +262,31 @@ async function agent(req, env, path) {
   }
   if (path === "/v1/mesh/agent/result") {
     if (typeof data.message_id !== "string" || !["completed", "failed"].includes(data.status)) return json({ error: "invalid_result" }, 400);
-    const result = JSON.stringify(data.result ?? null).slice(0, 12000);
+    let storedResult = data.result ?? null;
+    if (data.status === "completed" && storedResult?.schema === "cryptic.usb-sha256d-receipt.v1") {
+      if (!env.MINING_RECEIPTS) return json({ error: "mining_receipt_archive_not_configured" }, 503);
+      if (typeof storedResult.receipt_id !== "string" || typeof storedResult.job_id !== "string" ||
+          typeof storedResult.network_id !== "string" || typeof storedResult.adapter_id !== "string" ||
+          typeof storedResult.block_hash_display_order !== "string" || typeof storedResult.status !== "string") {
+        return json({ error: "mining_receipt_fields_invalid" }, 400);
+      }
+      const serialized = JSON.stringify(storedResult);
+      const digestBytes = new Uint8Array(await crypto.subtle.digest("SHA-256", te.encode(serialized)));
+      const digestHex = Array.from(digestBytes, b => b.toString(16).padStart(2, "0")).join("");
+      const objectKey = "mining-receipts/v1/" + digestHex + ".json";
+      await env.MINING_RECEIPTS.put(objectKey, serialized, {
+        httpMetadata: { contentType: "application/json" },
+        customMetadata: { sha256: digestHex, receipt_id: storedResult.receipt_id, job_id: storedResult.job_id }
+      });
+      await env.DB.prepare("INSERT OR IGNORE INTO mining_receipts(receipt_sha256,receipt_id,job_id,network_id,adapter_id,status,r2_key,nonce,block_hash,local_ledger_sequence,local_previous_hash,local_event_hash,received_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(digestHex, storedResult.receipt_id, storedResult.job_id, storedResult.network_id, storedResult.adapter_id,
+          storedResult.status, objectKey, storedResult.nonce, storedResult.block_hash_display_order,
+          storedResult.persistence?.sequence ?? null, storedResult.persistence?.previous_hash ?? null,
+          storedResult.persistence?.event_hash ?? null, now()).run();
+      storedResult = { schema: "cryptic.receipt-archive-reference.v1", receipt_id: storedResult.receipt_id,
+        job_id: storedResult.job_id, receipt_sha256: digestHex, r2_key: objectKey, status: storedResult.status };
+    }
+    const result = JSON.stringify(storedResult).slice(0, 12000);
     const saved = await env.DB.prepare("UPDATE mesh_jobs SET status=?,completed_at=?,result=? WHERE id=? AND status='claimed'")
       .bind(data.status, now(), result, data.message_id).run();
     if (!saved.meta.changes) return json({ error: "job_not_claimed" }, 409);
