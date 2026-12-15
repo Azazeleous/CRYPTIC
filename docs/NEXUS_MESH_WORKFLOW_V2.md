@@ -27,9 +27,9 @@ See `docs/GAIA_LATTICE_MESH_V1.md` for the full mapping and invariants.
 
 ## Current targets
 
-The current mesh covers 17 first-party recipient repositories across the connected Azazeleous, Machackabook, and NexusCryptic identities.
+The current mesh covers 24 first-party recipient repositories across the connected Azazeleous, Machackabook, and NexusCryptic identities.
 
-The public inventory lists 11 public recipients by name. Six private recipients are represented only by numeric repository IDs and owner names in `config/nexus-project-scope.json`; their repository names are resolved inside the authenticated workflow and are not written to public logs or documentation.
+The public inventory lists 18 public recipients by name. Six private recipients are represented only by numeric repository IDs and owner names in `config/nexus-project-scope.json`; their repository names are resolved inside the authenticated workflow and are not written to public logs or documentation.
 
 Public recipients:
 
@@ -44,10 +44,17 @@ Public recipients:
 - `Azazeleous/OMNI-KERNEL-The-Oracle-Singularity`
 - `Azazeleous/The-Golden-Atlas-Forge`
 - `Azazeleous/nexus-ncbre-provenance-ledger-`
+- `Azazeleous/-z-m`
+- `machackabook/Welcome-Sentience`
+- `Azazeleous/Geocore-Shepopalopadousard-Tone-Engine`
+- `Azazeleous/Graphing`
+- `Azazeleous/CVC`
+- `Azazeleous/The-Mint`
+- `Azazeleous/A-Space-Above-The-Clouds`
 
 Each target has a receipt-only receiver for `nexus_mesh_update`. The receiver validates the event and publishes a workflow artifact; it does not merge source code, rewrite history, or mutate the target repository.
 
-The inventory pass found 123 accessible repositories across the connected identities. The 17 recipients above are the reviewed first-party project scope for this mesh. Unrelated upstream/tooling copies and demonstration templates are not automatically treated as GAIA/NEXUS project members.
+The inventory pass found 123 accessible repositories across the connected identities. The 24 recipients above are the reviewed first-party project scope, including the master integration spine and its specialist visual, computational, audio, minting, and forensic components. Unrelated upstream/tooling copies and demonstration templates are not automatically treated as GAIA/NEXUS project members.
 
 ## Credential routing
 
