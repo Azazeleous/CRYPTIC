@@ -1,0 +1,38 @@
+name: Import complete miner repositories
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nexus-miner-repository-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout integration branch with history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Git subtree
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git git-subtree
+
+      - name: Verify importer syntax
+        run: bash -n scripts/import-miner-repositories.sh
+
+      - name: Import every miner-related repository
+        env:
+          NEXUS_MERGE_TOKEN: ${{ secrets.NEXUS_MERGE_TOKEN }}
+        run: bash scripts/import-miner-repositories.sh main
+
+      - name: Push complete imports to integration branch
+        run: |
+          git push origin HEAD:${GITHUB_REF_NAME}
