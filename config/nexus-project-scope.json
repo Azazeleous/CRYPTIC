@@ -1,0 +1,85 @@
+{
+  "schema": "gaia-project-scope/v1",
+  "protocol": "nexus-mesh/2",
+  "source": {
+    "repository": "Azazeleous/CRYPTIC",
+    "role": "mesh publisher and canonical project inventory"
+  },
+  "targets": [
+    {
+      "repository": "machackabook/NEXUS",
+      "role": "legacy project surface; mesh participant pending deeper code review"
+    },
+    {
+      "repository": "machackabook/Gaia-The-Nexus-Generation",
+      "role": "GAIA software architecture and project documentation"
+    },
+    {
+      "repository": "machackabook/The-Nexus-Generation",
+      "role": "project identity and umbrella surface"
+    },
+    {
+      "repository": "machackabook/Project-NexusCryptic",
+      "role": "command surface and continuity mesh"
+    },
+    {
+      "repository": "machackabook/NEXUS-SENTINEL-LEDGER",
+      "role": "append-only claims, gates, and provenance"
+    },
+    {
+      "repository": "machackabook/Nexus_Core",
+      "role": "Nexus Core public gateway and Python core"
+    },
+    {
+      "repository": "machackabook/uniomni-singularity",
+      "role": "UNIOMNI integration workspace and adapter contracts"
+    },
+    {
+      "repository": "machackabook/machackabook-nexus",
+      "role": "NEXUS visual remedy and interface surface"
+    },
+    {
+      "repository": "machackabook/nexus-repo-sync",
+      "role": "repository synchronization and cascade controller"
+    },
+    {
+      "repository": "NexusCryptic/NEXUS",
+      "role": "Living System runtime convergence surface"
+    },
+    {
+      "repository": "NexusCryptic/Welcome-Sentience",
+      "role": "public project gateway and mesh manifest surface"
+    },
+    {
+      "repository": "NexusCryptic/NEXUS_Protocol",
+      "role": "NEXUS protocol and interface definitions"
+    },
+    {
+      "repository": "NexusCryptic/Gaia-The-Nexus-Generation",
+      "role": "GAIA Macro Studio and local-first runtime integration"
+    },
+    {
+      "repository": "NexusCryptic/The-Ledger",
+      "role": "historical archive and provenance continuity"
+    },
+    {
+      "repository": "Azazeleous/OMNI-KERNEL-The-Oracle-Singularity",
+      "role": "organized source collection and runtime adapters"
+    },
+    {
+      "repository": "Azazeleous/The-Golden-Atlas-Forge",
+      "role": "discovery, parsing, evaluation, and integration workspace"
+    },
+    {
+      "repository": "Azazeleous/nexus-ncbre-provenance-ledger-",
+      "role": "Bitcoin work observation and model provenance ledger"
+    }
+  ],
+  "policy": {
+    "repositoryHistory": "preserve",
+    "sourceMerges": "explicit reviewed pull requests only",
+    "receiverBehavior": "validate event and publish receipt; do not mutate source code",
+    "credentials": "owner-scoped GitHub Actions secrets; never store token values in this file",
+    "acceptance": "per-repository and per-workflow evidence; no aggregate green status may hide a failing child"
+  }
+}
