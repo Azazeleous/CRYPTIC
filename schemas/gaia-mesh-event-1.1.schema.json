@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gaia.example/schemas/mesh-event-1.1.json",
+  "title": "GAIA Mesh Event 1.1",
+  "type": "object",
+  "required": [
+    "protocol",
+    "event_id",
+    "event_type",
+    "source",
+    "correlation_id",
+    "observed_at",
+    "sequence",
+    "schema_version",
+    "content_type",
+    "payload",
+    "integrity"
+  ],
+  "properties": {
+    "protocol": {
+      "const": "gaia.mesh/1.1"
+    },
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "destination": {
+      "type": [
+        "object",
+        "string",
+        "null"
+      ]
+    },
+    "correlation_id": {
+      "type": "string"
+    },
+    "causation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "beat": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "schema_version": {
+      "type": "string"
+    },
+    "content_type": {
+      "type": "string"
+    },
+    "payload": {
+      "type": [
+        "object",
+        "array",
+        "string",
+        "number",
+        "integer",
+        "boolean",
+        "null"
+      ]
+    },
+    "integrity": {
+      "type": "object",
+      "required": [
+        "algorithm",
+        "digest"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "sha-256"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "fingerprint": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "fnv1a-32"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}$"
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}
