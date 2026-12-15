@@ -41,11 +41,20 @@ See `docs/GAIA_LATTICE_MESH_V1.md` for the full mapping and invariants.
 
 These are the identified first-party GAIA/NEXUS-related repositories selected from the connected Azazeleous and Machackabook accounts. This is not a claim that every repository in either account is a mesh participant.
 
+## Credential routing
+
+The sender supports owner-scoped secrets:
+- `NEXUS_MESH_TOKEN_AZAZELEOUS`
+- `NEXUS_MESH_TOKEN_MACHACKABOOK`
+- `NEXUS_MESH_TOKEN_NEXUSCRYPTIC`
+
+The legacy `NEXUS_MESH_TOKEN` remains supported as a fallback when one credential legitimately has access to all targets. Prefer owner-scoped credentials. Each token should have only the `Contents: write` repository permission on the selected target repositories. A missing owner token skips only that owner's targets; it does not stop other owners or local CI.
+
 ## Workflow behavior
 
 1. CRYPTIC CI succeeds or an operator manually dispatches the sender.
 2. Sender builds one v2 event and deterministic lattice address.
-3. Sender attempts each target independently.
+3. Sender attempts each target independently using the matching owner-scoped credential.
 4. Receiver validates source metadata, lattice mapping (v2), SHA-256, and FNV-1a diagnostic.
 5. Receiver publishes a receipt artifact; it does not mutate source code or repository state.
 6. A GitHub accepted dispatch is not counted as receiver execution or receipt publication until the receiver run proves it.
@@ -61,6 +70,6 @@ These are the identified first-party GAIA/NEXUS-related repositories selected fr
 
 ## Activation
 
-Add `NEXUS_MESH_TOKEN` as a GitHub Actions secret in `Azazeleous/CRYPTIC`. Use a narrowly scoped token with dispatch permission for the listed target repositories. Do not paste the token into chat, commit it, or include it in event payloads.
+Add the owner-scoped secrets in the GitHub Actions secrets for `Azazeleous/CRYPTIC`. Do not paste tokens into chat, commit them, or include them in event payloads.
 
-Until that secret is configured and a live sender run produces receiver runs and receipt artifacts, the end-to-end mesh remains unverified.
+Until the required secrets are configured and a live sender run produces receiver runs and receipt artifacts, the end-to-end mesh remains unverified.
