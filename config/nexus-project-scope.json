@@ -7,79 +7,70 @@
   },
   "targets": [
     {
-      "repository": "machackabook/NEXUS",
-      "role": "legacy project surface; mesh participant pending deeper code review"
+      "repository": "machackabook/Gaia-The-Nexus-Generation"
     },
     {
-      "repository": "machackabook/Gaia-The-Nexus-Generation",
-      "role": "GAIA software architecture and project documentation"
+      "repository": "machackabook/The-Nexus-Generation"
     },
     {
-      "repository": "machackabook/The-Nexus-Generation",
-      "role": "project identity and umbrella surface"
+      "repository": "machackabook/Nexus_Core"
     },
     {
-      "repository": "machackabook/Project-NexusCryptic",
-      "role": "command surface and continuity mesh"
+      "repository": "machackabook/nexus-repo-sync"
     },
     {
-      "repository": "machackabook/NEXUS-SENTINEL-LEDGER",
-      "role": "append-only claims, gates, and provenance"
+      "repository": "NexusCryptic/NEXUS"
     },
     {
-      "repository": "machackabook/Nexus_Core",
-      "role": "Nexus Core public gateway and Python core"
+      "repository": "NexusCryptic/Welcome-Sentience"
     },
     {
-      "repository": "machackabook/uniomni-singularity",
-      "role": "UNIOMNI integration workspace and adapter contracts"
+      "repository": "NexusCryptic/NEXUS_Protocol"
     },
     {
-      "repository": "machackabook/machackabook-nexus",
-      "role": "NEXUS visual remedy and interface surface"
+      "repository": "NexusCryptic/The-Ledger"
     },
     {
-      "repository": "machackabook/nexus-repo-sync",
-      "role": "repository synchronization and cascade controller"
+      "repository": "Azazeleous/OMNI-KERNEL-The-Oracle-Singularity"
     },
     {
-      "repository": "NexusCryptic/NEXUS",
-      "role": "Living System runtime convergence surface"
+      "repository": "Azazeleous/The-Golden-Atlas-Forge"
     },
     {
-      "repository": "NexusCryptic/Welcome-Sentience",
-      "role": "public project gateway and mesh manifest surface"
+      "repository": "Azazeleous/nexus-ncbre-provenance-ledger-"
+    }
+  ],
+  "private_targets": [
+    {
+      "owner": "machackabook",
+      "repository_id": 1015178007
     },
     {
-      "repository": "NexusCryptic/NEXUS_Protocol",
-      "role": "NEXUS protocol and interface definitions"
+      "owner": "machackabook",
+      "repository_id": 1033432218
     },
     {
-      "repository": "NexusCryptic/Gaia-The-Nexus-Generation",
-      "role": "GAIA Macro Studio and local-first runtime integration"
+      "owner": "machackabook",
+      "repository_id": 1166355992
     },
     {
-      "repository": "NexusCryptic/The-Ledger",
-      "role": "historical archive and provenance continuity"
+      "owner": "machackabook",
+      "repository_id": 1201072063
     },
     {
-      "repository": "Azazeleous/OMNI-KERNEL-The-Oracle-Singularity",
-      "role": "organized source collection and runtime adapters"
+      "owner": "machackabook",
+      "repository_id": 1177877360
     },
     {
-      "repository": "Azazeleous/The-Golden-Atlas-Forge",
-      "role": "discovery, parsing, evaluation, and integration workspace"
-    },
-    {
-      "repository": "Azazeleous/nexus-ncbre-provenance-ledger-",
-      "role": "Bitcoin work observation and model provenance ledger"
+      "owner": "NexusCryptic",
+      "repository_id": 1027411113
     }
   ],
   "policy": {
     "repositoryHistory": "preserve",
     "sourceMerges": "explicit reviewed pull requests only",
     "receiverBehavior": "validate event and publish receipt; do not mutate source code",
-    "credentials": "owner-scoped GitHub Actions secrets; never store token values in this file",
+    "credentials": "owner-scoped GitHub Actions secrets; private repository names resolved only inside authenticated workflow execution",
     "acceptance": "per-repository and per-workflow evidence; no aggregate green status may hide a failing child"
   }
 }
