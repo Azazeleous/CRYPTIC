@@ -31,6 +31,7 @@ jobs:
             const targets = [
               "machackabook/NEXUS",
               "machackabook/Gaia-The-Nexus-Generation",
+              "machackabook/Nexus_Core",
               "NexusCryptic/NEXUS_Protocol",
               "NexusCryptic/Gaia-The-Nexus-Generation",
               "NexusCryptic/The-Ledger"
