@@ -54,17 +54,20 @@ jobs:
               core.setFailed("Project scope manifest failed schema validation.");
               return;
             }
-            const publicTargets = manifest.targets.map(target => target.repository);
-            const privateTargets = manifest.private_targets || [];
             if (
               manifest.schema !== "gaia-project-scope/v1" ||
               manifest.protocol !== "nexus-mesh/2" ||
               manifest.source?.repository !== `${context.repo.owner}/${context.repo.repo}` ||
               !Array.isArray(manifest.targets) ||
-              publicTargets.length === 0 ||
-              !Array.isArray(privateTargets)
+              !Array.isArray(manifest.private_targets || [])
             ) {
               core.setFailed("Project scope manifest failed schema validation.");
+              return;
+            }
+            const publicTargets = manifest.targets.map(target => target.repository);
+            const privateTargets = manifest.private_targets || [];
+            if (publicTargets.length === 0) {
+              core.setFailed("Project scope manifest has no public recipients.");
               return;
             }
             if (
