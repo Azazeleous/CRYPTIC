@@ -1,0 +1,2 @@
+# Optional CCPP AES-GCM chunk encryption provider.
+cryptography>=42
