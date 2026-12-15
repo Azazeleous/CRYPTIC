@@ -25,8 +25,11 @@ jobs:
         uses: actions/github-script@v7
         env:
           NEXUS_MESH_TOKEN: ${{ secrets.NEXUS_MESH_TOKEN }}
+          NEXUS_MESH_TOKEN_AZAZELEOUS: ${{ secrets.NEXUS_MESH_TOKEN_AZAZELEOUS }}
+          NEXUS_MESH_TOKEN_MACHACKABOOK: ${{ secrets.NEXUS_MESH_TOKEN_MACHACKABOOK }}
+          NEXUS_MESH_TOKEN_NEXUSCRYPTIC: ${{ secrets.NEXUS_MESH_TOKEN_NEXUSCRYPTIC }}
         with:
-          github-token: ${{ secrets.NEXUS_MESH_TOKEN || github.token }}
+          github-token: ${{ github.token }}
           script: |
             const targets = [
               "machackabook/NEXUS",
@@ -42,11 +45,17 @@ jobs:
               "Azazeleous/nexus-ncbre-provenance-ledger-"
             ];
 
-            if (!process.env.NEXUS_MESH_TOKEN) {
-              core.notice("NEXUS_MESH_TOKEN is not configured. Cross-repository dispatch skipped; local CI remains independent.");
+            const tokens = {
+              Azazeleous: process.env.NEXUS_MESH_TOKEN_AZAZELEOUS || process.env.NEXUS_MESH_TOKEN || "",
+              machackabook: process.env.NEXUS_MESH_TOKEN_MACHACKABOOK || process.env.NEXUS_MESH_TOKEN || "",
+              NexusCryptic: process.env.NEXUS_MESH_TOKEN_NEXUSCRYPTIC || process.env.NEXUS_MESH_TOKEN || ""
+            };
+
+            if (!Object.values(tokens).some(Boolean)) {
+              core.notice("No NEXUS mesh dispatch credential is configured. Cross-repository dispatch skipped; local CI remains independent.");
               await core.summary
                 .addHeading("NEXUS Mesh")
-                .addList(["Local workflow completed", "Cross-repository dispatch: skipped (secret not configured)", "No target was modified"])
+                .addList(["Local workflow completed", "Cross-repository dispatch: skipped (no mesh token configured)", "No target was modified"])
                 .write();
               return;
             }
@@ -110,13 +119,26 @@ jobs:
             const results = [];
             for (const fullName of targets) {
               const [owner, repo] = fullName.split("/");
+              const token = tokens[owner] || "";
+              if (!token) {
+                results.push({ target: fullName, status: "skipped-no-owner-token" });
+                continue;
+              }
               try {
-                await github.rest.repos.createDispatchEvent({
-                  owner,
-                  repo,
-                  event_type: "nexus_mesh_update",
-                  client_payload: body
+                const response = await fetch(`https://api.github.com/repos/${owner}/${repo}/dispatches`, {
+                  method: "POST",
+                  headers: {
+                    Authorization: `Bearer ${token}`,
+                    Accept: "application/vnd.github+json",
+                    "X-GitHub-Api-Version": "2022-11-28",
+                    "Content-Type": "application/json"
+                  },
+                  body: JSON.stringify({ event_type: "nexus_mesh_update", client_payload: body })
                 });
+                if (!response.ok) {
+                  const detail = (await response.text()).slice(0, 240);
+                  throw new Error(`HTTP ${response.status}: ${detail}`);
+                }
                 results.push({ target: fullName, status: "accepted" });
               } catch (error) {
                 results.push({
@@ -137,4 +159,4 @@ jobs:
               .addRaw(`\nProtocol: nexus-mesh/2\nSource: ${sourceRepo}@${sourceCommit}\nLattice node: ${nodeId} (${x},${y},${z},${t})\nSHA-256: ${sha256}\nFNV-1a-32 (diagnostic only): ${body.integrity.fnv1a32}\n`)
               .write();
 
-            core.notice(`GitHub accepted ${results.filter(r => r.status === "accepted").length}/${results.length} dispatch events. Receiver execution and receipt publication are separate evidence.`);
+            core.notice(`Dispatch accepted: ${results.filter(r => r.status === "accepted").length}; failed: ${results.filter(r => r.status === "failed").length}; skipped: ${results.filter(r => r.status.startsWith("skipped")).length}. Receiver execution is not implied.`);
