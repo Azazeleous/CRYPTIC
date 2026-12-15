@@ -57,8 +57,8 @@ class NexusProjectScopeTests(unittest.TestCase):
         self.assertIn("https://api.github.com/repositories/", self.workflow)
         self.assertIn("private-target-", self.workflow)
         self.assertIn("failed-private-target-resolution", self.workflow)
-        self.assertNotIn("machackabook/Project-NexusCryptic", self.workflow)
-        self.assertNotIn("machackabook/NEXUS-SENTINEL-LEDGER", self.workflow)
+        self.assertNotIn("machackabook/", self.workflow)
+        self.assertNotIn("NexusCryptic/", self.workflow)
 
 
 if __name__ == "__main__":
