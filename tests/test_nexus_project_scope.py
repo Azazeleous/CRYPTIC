@@ -26,7 +26,7 @@ class NexusProjectScopeTests(unittest.TestCase):
 
     def test_public_targets_are_valid_and_unique(self):
         targets = [item["repository"] for item in self.manifest["targets"]]
-        self.assertEqual(len(targets), 11)
+        self.assertEqual(len(targets), 18)
         self.assertEqual(len(targets), len(set(targets)))
         for repository in targets:
             self.assertRegex(
@@ -49,7 +49,7 @@ class NexusProjectScopeTests(unittest.TestCase):
         total = len(self.manifest["targets"]) + len(
             self.manifest["private_targets"]
         )
-        self.assertEqual(total, 17)
+        self.assertEqual(total, 24)
 
     def test_sender_uses_manifest_and_resolves_private_targets_without_names(self):
         self.assertIn("config/nexus-project-scope.json", self.workflow)
