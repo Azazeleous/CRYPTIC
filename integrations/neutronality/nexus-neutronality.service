@@ -1,0 +1,20 @@
+[Unit]
+Description=CRYPTIC Neutronality Local Mesh Gateway
+After=network.target
+
+[Service]
+Type=simple
+User=nexus-mesh
+Group=nexus-mesh
+WorkingDirectory=/opt/cryptic
+ExecStart=/usr/bin/python3 /opt/cryptic/integrations/neutronality/mesh_runtime.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/cryptic/integrations/neutronality/data /opt/cryptic/integrations/neutronality/archive
+
+[Install]
+WantedBy=multi-user.target

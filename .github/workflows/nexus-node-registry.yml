@@ -1,0 +1,29 @@
+name: NEXUS Node Registry CI
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "integrations/neutronality/**"
+      - ".github/workflows/nexus-node-registry.yml"
+  push:
+    branches: ["neutronality/unified-mesh-v1-20261203"]
+    paths:
+      - "integrations/neutronality/**"
+      - ".github/workflows/nexus-node-registry.yml"
+permissions:
+  contents: read
+jobs:
+  node-registry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install mesh runtime dependency
+        run: python -m pip install -r integrations/neutronality/requirements.txt
+      - name: Compile mesh runtime and tests
+        run: python -m py_compile integrations/neutronality/mesh_runtime.py integrations/neutronality/tests/test_mesh_runtime.py
+      - name: Run node registry, ledger and event tests
+        run: python -m unittest integrations.neutronality.tests.test_mesh_runtime -v

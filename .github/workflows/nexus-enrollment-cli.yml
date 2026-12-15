@@ -1,0 +1,29 @@
+name: NEXUS Enrollment CLI CI
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "integrations/neutronality/enroll_node.py"
+      - "integrations/neutronality/tests/test_enroll_node.py"
+      - ".github/workflows/nexus-enrollment-cli.yml"
+  push:
+    branches: ["neutronality/unified-mesh-v1-20261203"]
+    paths:
+      - "integrations/neutronality/enroll_node.py"
+      - "integrations/neutronality/tests/test_enroll_node.py"
+      - ".github/workflows/nexus-enrollment-cli.yml"
+permissions:
+  contents: read
+jobs:
+  enrollment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile gateway enrollment CLI and tests
+        run: python -m py_compile integrations/neutronality/enroll_node.py integrations/neutronality/tests/test_enroll_node.py
+      - name: Run gateway enrollment CLI contract tests
+        run: python -m unittest integrations.neutronality.tests.test_enroll_node -v
