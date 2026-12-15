@@ -54,15 +54,33 @@ jobs:
               core.setFailed("Project scope manifest failed schema validation.");
               return;
             }
-            const targets = manifest.targets.map(target => target.repository);
+            const publicTargets = manifest.targets.map(target => target.repository);
+            const privateTargets = manifest.private_targets || [];
             if (
-              targets.some(repo => typeof repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) ||
-              new Set(targets).size !== targets.length
+              manifest.schema !== "gaia-project-scope/v1" ||
+              manifest.protocol !== "nexus-mesh/2" ||
+              manifest.source?.repository !== `${context.repo.owner}/${context.repo.repo}` ||
+              !Array.isArray(manifest.targets) ||
+              publicTargets.length === 0 ||
+              !Array.isArray(privateTargets)
             ) {
-              core.setFailed("Project scope manifest contains an invalid or duplicate repository.");
+              core.setFailed("Project scope manifest failed schema validation.");
               return;
             }
-
+            if (
+              publicTargets.some(repo => typeof repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) ||
+              new Set(publicTargets).size !== publicTargets.length ||
+              privateTargets.some(target =>
+                !target ||
+                !["machackabook", "NexusCryptic"].includes(target.owner) ||
+                !Number.isSafeInteger(target.repository_id) ||
+                target.repository_id <= 0
+              ) ||
+              new Set(privateTargets.map(target => target.repository_id)).size !== privateTargets.length
+            ) {
+              core.setFailed("Project scope manifest contains an invalid or duplicate repository reference.");
+              return;
+            }
             const tokens = {
               Azazeleous: process.env.NEXUS_MESH_TOKEN_AZAZELEOUS || process.env.NEXUS_MESH_TOKEN || "",
               machackabook: process.env.NEXUS_MESH_TOKEN_MACHACKABOOK || process.env.NEXUS_MESH_TOKEN || "",
@@ -76,6 +94,37 @@ jobs:
                 .addList(["Local workflow completed", "Cross-repository dispatch: skipped (no mesh token configured)", "No target was modified"])
                 .write();
               return;
+            }
+
+            const targets = publicTargets.map(fullName => ({ fullName, label: fullName }));
+            const privateResolutionResults = [];
+            let privateIndex = 0;
+            for (const privateTarget of privateTargets) {
+              privateIndex += 1;
+              const label = `private-target-${privateIndex}`;
+              const token = tokens[privateTarget.owner] || "";
+              if (!token) {
+                privateResolutionResults.push({ target: label, status: "skipped-no-owner-token" });
+                continue;
+              }
+              try {
+                const response = await fetch(`https://api.github.com/repositories/${privateTarget.repository_id}`, {
+                  headers: {
+                    Authorization: `Bearer ${token}`,
+                    Accept: "application/vnd.github+json",
+                    "X-GitHub-Api-Version": "2022-11-28"
+                  }
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const metadata = await response.json();
+                if (metadata.owner?.login !== privateTarget.owner || typeof metadata.full_name !== "string") {
+                  throw new Error("Repository identity did not match the scoped owner.");
+                }
+                targets.push({ fullName: metadata.full_name, label });
+              } catch (error) {
+                privateResolutionResults.push({ target: label, status: "failed-private-target-resolution" });
+                core.warning(`Could not resolve ${label}; skipping that private target.`);
+              }
             }
 
             const sourceRepo = context.repo.owner + "/" + context.repo.repo;
@@ -134,12 +183,12 @@ jobs:
               fnv1a32: hash.toString(16).padStart(8, "0")
             };
 
-            const results = [];
-            for (const fullName of targets) {
-              const [owner, repo] = fullName.split("/");
+            const results = privateResolutionResults;
+            for (const target of targets) {
+              const [owner, repo] = target.fullName.split("/");
               const token = tokens[owner] || "";
               if (!token) {
-                results.push({ target: fullName, status: "skipped-no-owner-token" });
+                results.push({ target: target.label, status: "skipped-no-owner-token" });
                 continue;
               }
               try {
@@ -157,14 +206,14 @@ jobs:
                   const detail = (await response.text()).slice(0, 240);
                   throw new Error(`HTTP ${response.status}: ${detail}`);
                 }
-                results.push({ target: fullName, status: "accepted" });
+                results.push({ target: target.label, status: "accepted" });
               } catch (error) {
                 results.push({
-                  target: fullName,
+                  target: target.label,
                   status: "failed",
                   detail: String(error.message || error).slice(0, 240)
                 });
-                core.warning(`Dispatch to ${fullName} failed; continuing to remaining targets.`);
+                core.warning(`Dispatch to ${target.label} failed; continuing to remaining targets.`);
               }
             }
 
