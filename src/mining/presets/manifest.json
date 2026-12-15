@@ -1,0 +1,27 @@
+{
+  "schema": "CRYPTIC-MINING-PRESET-CATALOG/1",
+  "version": "1.0.0",
+  "presets": [
+    "bitcoin",
+    "bitcoin-cash",
+    "litecoin",
+    "dogecoin",
+    "monero",
+    "kaspa",
+    "ethereum-classic",
+    "zcash",
+    "ravencoin",
+    "ethereum",
+    "solana"
+  ],
+  "provider_protocols": [
+    "stratum-v1"
+  ],
+  "external_protocols": [
+    "stratum-v2",
+    "getblocktemplate-rpc"
+  ],
+  "secrets": "environment-only",
+  "default_tls": true,
+  "default_enabled": false
+}
