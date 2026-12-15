@@ -282,5 +282,67 @@ class VirtualComputerTests(unittest.TestCase):
             self.computer.run("demo.notes", "a" * 32, ["write", "docs/two.txt", "two"])
 
 
+    def test_sos_operations_require_action_bound_ccpp_receipts_when_enabled(self):
+        from src.cryptic_policy.policy import (
+            CCPPReceiptVerifier, append_policy_receipt, make_receipt_reference,
+        )
+
+        ledger = Path(self.temp.name) / "sos-ccpp.jsonl"
+        ledger_id = "sos-test-ledger"
+
+        def reference(action, resource):
+            import time
+            now = int(time.time())
+            purposes = {
+                "sos.extension.install": "sos-extension-install",
+                "sos.capability.grant": "sos-capability-grant",
+                "sos.capability.revoke": "sos-capability-revocation",
+                "sos.command": "sos-command-execution",
+            }
+            committed = append_policy_receipt(ledger, {
+                "schema": "CRYPTIC-CCPP-SOS-OPERATION-ADMISSION/1",
+                "action": action, "purpose": purposes[action], "resource": resource,
+                "issued_at": now - 1, "expires_at": now + 120,
+                "consent_granted": True, "authorized": True,
+            })
+            return make_receipt_reference(committed, ledger_id=ledger_id)
+
+        verifier = CCPPReceiptVerifier(ledger, ledger_id=ledger_id)
+        governed = VirtualComputer(
+            Path(self.temp.name) / "sos-ccpp.sqlite3",
+            publisher_trust={"publisher-test": self.publisher_public},
+            authority_trust={"operator-root": self.operator_public},
+            clock=lambda: self.now,
+            ccpp_receipt_verifier=verifier,
+            require_ccpp=True,
+        )
+        governed.install_extension(
+            self.manifest, self.artifact,
+            ccpp_receipt=reference("sos.extension.install", "demo.notes"),
+        )
+        governed.activate_grant(
+            self.grant,
+            ccpp_receipt=reference("sos.capability.grant", "demo.notes"),
+        )
+        accepted = governed.run(
+            "demo.notes", "a" * 32, ["help"],
+            ccpp_receipt=reference("sos.command", "help"),
+        )
+        self.assertEqual(accepted.status, "completed", accepted.stderr)
+
+        missing = governed.run("demo.notes", "a" * 32, ["help"])
+        self.assertEqual(missing.status, "denied")
+        self.assertIn("ccpp_receipt_required", missing.stderr)
+
+        wrong_scope = governed.run(
+            "demo.notes", "a" * 32, ["help"],
+            ccpp_receipt=reference("sos.command", "write"),
+        )
+        self.assertEqual(wrong_scope.status, "denied")
+        self.assertIn("ccpp_receipt_rejected", wrong_scope.stderr)
+        self.assertTrue(governed.verify_audit_chain())
+
+
+
 if __name__ == "__main__":
     unittest.main()
