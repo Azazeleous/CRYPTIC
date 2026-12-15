@@ -19,6 +19,22 @@ class Sha256dMinerTests(unittest.TestCase):
             "5df6e0e2761359d30a8275058e299fcc0381534545f55cf43e41983f5d4c9456",
         )
 
+    def test_cross_runtime_miner_fabric_known_answer_vector(self):
+        # Shared with Defi-/src/engine/mining/bitcoinSha256d.test.ts.
+        header = bytes(80)
+        raw_digest = double_sha256(serialize_header_with_nonce(header, 0))
+        target_hex = "14508459b221041eab257d2baaa7459775ba748246c8403609eb708f0e57e74b"
+        candidate = Candidate(
+            nonce=0,
+            digest_hex="4be7570e8f70eb093640c8468274ba759745a7aa2b7d25ab1e0421b259845014",
+            hash_value=int(target_hex, 16),
+            target=int(target_hex, 16),
+        )
+        self.assertEqual(raw_digest.hex(), candidate.digest_hex)
+        self.assertEqual(raw_digest[::-1].hex(), target_hex)
+        self.assertEqual(int.from_bytes(raw_digest, "little"), candidate.hash_value)
+        self.assertTrue(verify_candidate(header, candidate))
+
     def test_nonce_serialization_is_little_endian(self):
         encoded = serialize_header_with_nonce(self.header, 0x12345678)
         self.assertEqual(encoded[76:80], bytes.fromhex("78563412"))
