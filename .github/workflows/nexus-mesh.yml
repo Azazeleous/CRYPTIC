@@ -31,25 +31,37 @@ jobs:
         with:
           github-token: ${{ github.token }}
           script: |
-            const targets = [
-              "machackabook/NEXUS",
-              "machackabook/Gaia-The-Nexus-Generation",
-              "machackabook/The-Nexus-Generation",
-              "machackabook/Project-NexusCryptic",
-              "machackabook/NEXUS-SENTINEL-LEDGER",
-              "machackabook/Nexus_Core",
-              "machackabook/uniomni-singularity",
-              "machackabook/machackabook-nexus",
-              "machackabook/nexus-repo-sync",
-              "NexusCryptic/NEXUS",
-              "NexusCryptic/Welcome-Sentience",
-              "NexusCryptic/NEXUS_Protocol",
-              "NexusCryptic/Gaia-The-Nexus-Generation",
-              "NexusCryptic/The-Ledger",
-              "Azazeleous/OMNI-KERNEL-The-Oracle-Singularity",
-              "Azazeleous/The-Golden-Atlas-Forge",
-              "Azazeleous/nexus-ncbre-provenance-ledger-"
-            ];
+            const manifestResponse = await github.rest.repos.getContent({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              path: "config/nexus-project-scope.json",
+              ref: context.sha
+            });
+            if (Array.isArray(manifestResponse.data) || !manifestResponse.data.content) {
+              core.setFailed("Project scope manifest is missing or is not a file.");
+              return;
+            }
+            const manifest = JSON.parse(
+              Buffer.from(manifestResponse.data.content, "base64").toString("utf8")
+            );
+            if (
+              manifest.schema !== "gaia-project-scope/v1" ||
+              manifest.protocol !== "nexus-mesh/2" ||
+              manifest.source?.repository !== `${context.repo.owner}/${context.repo.repo}` ||
+              !Array.isArray(manifest.targets) ||
+              manifest.targets.length === 0
+            ) {
+              core.setFailed("Project scope manifest failed schema validation.");
+              return;
+            }
+            const targets = manifest.targets.map(target => target.repository);
+            if (
+              targets.some(repo => typeof repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) ||
+              new Set(targets).size !== targets.length
+            ) {
+              core.setFailed("Project scope manifest contains an invalid or duplicate repository.");
+              return;
+            }
 
             const tokens = {
               Azazeleous: process.env.NEXUS_MESH_TOKEN_AZAZELEOUS || process.env.NEXUS_MESH_TOKEN || "",
