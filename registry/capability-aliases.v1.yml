@@ -1,0 +1,30 @@
+# Capability Alias Registry v1
+# This file is a lookup registry, not an executable command language.
+# Preserve every source phrase exactly; normalized keys are lookup-only.
+
+aliases:
+  "gaia": ["system.coordination", "render.base-values", "coordinates.unified"]
+  "nexus": ["workflow.orchestration", "service.discovery", "event.exchange"]
+  "adam": ["provenance.receipts", "state.accounting"]
+  "anima": ["history.lineage", "event.replay"]
+  "cryptic": ["crypto.hashing", "crypto.verification", "compute.services"]
+  "minerva": ["transform.reversible", "recovery.candidate-search"]
+  "axs": ["language.parse", "language.translate"]
+  "hccgn": ["geometry.compute", "graph.compute", "convergence.measure"]
+  "raveneyte": ["telemetry.transport", "event.stream"]
+  "raven/eyte": ["telemetry.transport", "event.stream"]
+  "atpoint": ["time.anchor", "observation.timestamp"]
+  "pluto": ["visualization.planetarium", "state.render"]
+  "nextbenchup": ["pulse.schedule", "adaptive.render"]
+  "openwrt": ["gateway.registry", "network.observe"]
+  "ncbre": ["mining.work-accounting", "work.receipt"]
+  "orchbench": ["orchestration.test"]
+  "archbenchshop": ["release.evidence", "promotion.workspace"]
+  "apeximal piscapal": ["continuity.maximum", "autonomy.non-captive"]
+
+resolution:
+  preserve_original: true
+  normalize_lookup_copy_only: true
+  unknown_phrase_result: "UNRESOLVED"
+  auto_execute_unknown: false
+  silent_identifier_correction: false
