@@ -1,0 +1,38 @@
+{
+  "repository": "Azazeleous/CRYPTIC",
+  "component_id": "cryptic.protocol.security",
+  "role": "contract-authority-and-security-adapter",
+  "mesh_required": true,
+  "adapter_entrypoint": "cryptic_nexus_adapter:handshake",
+  "contract": {
+    "id": "nexus.mesh.contract",
+    "version": "104.0.0",
+    "handshake": "nexus.mesh.handshake.v1",
+    "repository": "Azazeleous/CRYPTIC",
+    "ref": "nexus/v104-dependency-mesh",
+    "path": "contracts/nexus-mesh-v104.json"
+  },
+  "dependencies": [],
+  "required_capabilities": [
+    "identity.provenance",
+    "cryptography.authenticated-envelopes",
+    "encoding.reversible",
+    "error-correction",
+    "mesh.contract-validation"
+  ],
+  "external_dependencies": [],
+  "fault_policy": {
+    "isolate_unhealthy_dependency": true,
+    "preserve_last_known_good": true,
+    "circuit_breaker": true,
+    "exponential_backoff": true,
+    "jitter": true,
+    "no_silent_fallback": true
+  },
+  "promotion_gates": [
+    "observe",
+    "propose",
+    "validate",
+    "promote"
+  ]
+}
