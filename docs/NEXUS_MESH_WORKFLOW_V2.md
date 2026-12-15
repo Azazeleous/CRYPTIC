@@ -27,21 +27,19 @@ See `docs/GAIA_LATTICE_MESH_V1.md` for the full mapping and invariants.
 
 ## Current targets
 
-The current mesh includes 17 first-party project repositories across the connected Azazeleous, Machackabook, and NexusCryptic identities:
+The current mesh covers 17 first-party recipient repositories across the connected Azazeleous, Machackabook, and NexusCryptic identities.
 
-- `machackabook/NEXUS`
+The public inventory lists 11 public recipients by name. Six private recipients are represented only by numeric repository IDs and owner names in `config/nexus-project-scope.json`; their repository names are resolved inside the authenticated workflow and are not written to public logs or documentation.
+
+Public recipients:
+
 - `machackabook/Gaia-The-Nexus-Generation`
 - `machackabook/The-Nexus-Generation`
-- `machackabook/Project-NexusCryptic`
-- `machackabook/NEXUS-SENTINEL-LEDGER`
 - `machackabook/Nexus_Core`
-- `machackabook/uniomni-singularity`
-- `machackabook/machackabook-nexus`
 - `machackabook/nexus-repo-sync`
 - `NexusCryptic/NEXUS`
 - `NexusCryptic/Welcome-Sentience`
 - `NexusCryptic/NEXUS_Protocol`
-- `NexusCryptic/Gaia-The-Nexus-Generation`
 - `NexusCryptic/The-Ledger`
 - `Azazeleous/OMNI-KERNEL-The-Oracle-Singularity`
 - `Azazeleous/The-Golden-Atlas-Forge`
@@ -49,7 +47,7 @@ The current mesh includes 17 first-party project repositories across the connect
 
 Each target has a receipt-only receiver for `nexus_mesh_update`. The receiver validates the event and publishes a workflow artifact; it does not merge source code, rewrite history, or mutate the target repository.
 
-The inventory pass found 123 accessible repositories across the connected identities. The 17 listed above are the reviewed first-party project scope for this mesh. Repositories that are upstream/tooling copies, unrelated projects, or demonstration templates are not automatically treated as GAIA/NEXUS project members.
+The inventory pass found 123 accessible repositories across the connected identities. The 17 recipients above are the reviewed first-party project scope for this mesh. Unrelated upstream/tooling copies and demonstration templates are not automatically treated as GAIA/NEXUS project members.
 
 ## Credential routing
 
