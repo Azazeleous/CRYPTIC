@@ -432,25 +432,25 @@ amplitude-amplification result:
 For a 16-state search space, one marked state `0101`, and three Grover
 iterations:
 
-[
+\\[
 P_{target} = \sin^2\left(7\arcsin\left(\frac14\right)\right)
 = \frac{63001}{65536}
 = 0.9613189697265625
-]
+\\]
 
 The exact complement is:
 
-[
+\\[
 P_{unmarked,total} = \frac{2535}{65536}
 = 0.0386810302734375
-]
+\\]
 
 Each of the fifteen unmarked states has probability:
 
-[
+\\[
 P_{each\ unmarked} = \frac{169}{65536}
 = 0.0025787353515625
-]
+\\]
 
 The displayed target percentage is 96.131897% (rounded to six decimal
 places). Preserve exact fractions in machine-readable records.
