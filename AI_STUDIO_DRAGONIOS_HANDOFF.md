@@ -30,8 +30,9 @@ Status at authoring: SPECIFIED — mathematical reference stated exactly;
 
 This handoff establishes a durable root-level reference for the Grover
 amplitude-amplification result used by the CRYPTIC quantum-computation workstream.
-The result is established by the exact mathematical expression below. Its
-authority does not depend on a simulator, a cloud provider, or a hardware run.
+The result is established directly by the exact mathematical expression and
+rational identity below. Provider or hardware execution is a separate
+integration-evidence matter, not a prerequisite for this mathematical value.
 
 For a four-qubit search space with sixteen basis states, one marked state
 \(|0101\rangle\), and three Grover iterations:
