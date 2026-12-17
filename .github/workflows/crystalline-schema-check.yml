@@ -4,14 +4,18 @@ on:
   pull_request:
     paths:
       - "schemas/crystalline/v1/**"
+      - "schemas/crystalline/v2/**"
       - "tests/unit/test_crystalline_schemas.py"
+      - "tests/unit/test_crystalline_decision_v2.py"
       - ".github/workflows/crystalline-schema-check.yml"
   push:
     branches:
       - main
     paths:
       - "schemas/crystalline/v1/**"
+      - "schemas/crystalline/v2/**"
       - "tests/unit/test_crystalline_schemas.py"
+      - "tests/unit/test_crystalline_decision_v2.py"
       - ".github/workflows/crystalline-schema-check.yml"
 
 permissions:
@@ -32,4 +36,4 @@ jobs:
       - name: Validate schemas and run unit suite
         run: python -m unittest discover -s tests -v
       - name: Compile Python sources
-        run: python -m py_compile scripts/cryptic-seed-ledger.py tests/unit/test_seed_ledger.py tests/unit/test_crystalline_schemas.py
+        run: python -m py_compile scripts/cryptic-seed-ledger.py tests/unit/test_seed_ledger.py tests/unit/test_crystalline_schemas.py tests/unit/test_crystalline_decision_v2.py
