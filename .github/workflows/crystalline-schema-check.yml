@@ -4,7 +4,9 @@ on:
   pull_request:
     paths:
       - "schemas/crystalline/v1/**"
+      - "schemas/crystalline/v2/**"
       - "tests/unit/test_crystalline_schemas.py"
+      - "tests/unit/test_crystalline_decision_v2.py"
       - ".github/workflows/crystalline-schema-check.yml"
   push:
     branches:
