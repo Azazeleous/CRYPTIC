@@ -41,7 +41,7 @@ def valid_decision(decision="ALLOW"):
         "signature": {
             "algorithm": "Ed25519",
             "key_id": "adam-test-key-v1",
-            "value": "A" * 88,
+            "value": "A" * 86 + "==",
         },
     }
     return data
@@ -99,6 +99,12 @@ class CrystallineDecisionV2Tests(unittest.TestCase):
 
         data = valid_decision("ALLOW")
         del data["environment_profile"]["manifest_digest"]
+        self.assertTrue(list(VALIDATOR.iter_errors(data)))
+
+    def test_signature_uses_ed25519_64_byte_base64_shape(self):
+        data = valid_decision("ALLOW")
+        self.assertEqual(list(VALIDATOR.iter_errors(data)), [])
+        data["signature"]["value"] = "A" * 88
         self.assertTrue(list(VALIDATOR.iter_errors(data)))
 
     def test_schema_rejects_unknown_properties(self):
