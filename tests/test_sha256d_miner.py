@@ -74,6 +74,35 @@ class Sha256dMinerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             scan_nonce_range(self.header, 0, 10, 1)
 
+    def test_header_requires_bytes_like_input(self):
+        with self.assertRaises(TypeError):
+            scan_nonce_range(80, 0, 0, 1)
+
+    def test_verifier_rejects_boolean_and_coerced_dictionary_fields(self):
+        result = scan_nonce_range(self.header, (1 << 256) - 1, 7, 8)
+        candidate = result.candidates[0]
+        base = {
+            "nonce": candidate.nonce,
+            "digest_hex": candidate.digest_hex,
+            "hash_value": candidate.hash_value,
+            "target": candidate.target,
+        }
+        for field, bad_value in (
+            ("nonce", True),
+            ("hash_value", True),
+            ("target", True),
+            ("digest_hex", 123),
+        ):
+            altered = dict(base)
+            altered[field] = bad_value
+            self.assertFalse(verify_candidate(self.header, altered))
+        self.assertFalse(verify_candidate(self.header, {"nonce": candidate.nonce}))
+
+    def test_target_chunk_seconds_must_be_finite_positive_non_boolean(self):
+        for value in (True, False, 0, -1, float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                scan_nonce_range(self.header, 0, 0, 1, target_chunk_seconds=value)
+
 
 if __name__ == "__main__":
     unittest.main()

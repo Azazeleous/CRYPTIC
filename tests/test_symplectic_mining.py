@@ -97,6 +97,31 @@ class SymplecticPhaseSpaceTests(unittest.TestCase):
         errors = [abs(system.energy(state) - initial_energy) for state in states]
         self.assertLess(max(errors), 1e-4)
 
+    def test_continuous_inputs_reject_boolean_and_string_coercion(self):
+        with self.assertRaises(ValueError):
+            PhaseState(("1.0",), (0.0,))
+        with self.assertRaises(ValueError):
+            PhaseState((0.0,), (0.0,), time=True)
+        with self.assertRaises(ValueError):
+            PhaseState((10 ** 1000,), (0.0,))
+        with self.assertRaises(ValueError):
+            SeparableHamiltonian(lambda q: 0.0, lambda q: (0.0,), ("1.0",))
+        system = SeparableHamiltonian(lambda q: 0.0, lambda q: (0.0,), (1.0,))
+        state = PhaseState((0.0,), (0.0,))
+        for step in (True, "0.1"):
+            with self.assertRaises(ValueError):
+                leapfrog_step(system, state, step)
+
+    def test_continuous_trajectory_output_and_dimension_are_bounded(self):
+        with self.assertRaisesRegex(ValueError, "dimension_exceeds_limit"):
+            PhaseState((0.0,) * 65, (0.0,) * 65)
+        system = SeparableHamiltonian(lambda q: 0.0, lambda q: (0.0,) * 64, (1.0,) * 64)
+        state = PhaseState((0.0,) * 64, (0.0,) * 64)
+        with self.assertRaisesRegex(ValueError, "trajectory_output_size_exceeded"):
+            integrate_trajectory(system, state, step_size=0.01, steps=20_000)
+        with self.assertRaisesRegex(ValueError, "modulus_out_of_bounds"):
+            DiscreteSymplecticMap(1_000_001, 1, 1)
+
     def test_boolean_and_noninteger_schedule_parameters_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "drift_must_be_integer"):
             phase_space_parameters(8, drift=True, kick=5)
