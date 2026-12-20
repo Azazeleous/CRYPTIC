@@ -16,13 +16,50 @@ class ParquetReceiptError(RuntimeError):
     pass
 
 
-def write_receipt_partition(records: Iterable[Mapping], output_dir: str | os.PathLike,
-                            *, partition_key: str = "date") -> dict:
+PARQUET_CODECS = {"snappy", "zstd", "gzip", "lz4", "none"}
+PARQUET_COLUMN_ENCODINGS = {
+    "PLAIN",
+    "BYTE_STREAM_SPLIT",
+    "DELTA_BINARY_PACKED",
+    "DELTA_LENGTH_BYTE_ARRAY",
+    "DELTA_BYTE_ARRAY",
+}
+
+
+def write_receipt_partition(
+    records: Iterable[Mapping],
+    output_dir: str | os.PathLike,
+    *,
+    partition_key: str = "date",
+    compression: str = "zstd",
+    use_dictionary: bool = True,
+    column_encoding: Mapping[str, str] | None = None,
+    row_group_size: int | None = None,
+) -> dict:
     rows = [dict(row) for row in records]
     if not rows:
         raise ParquetReceiptError("receipt_batch_empty")
-    if any(not isinstance(row, dict) for row in rows):
-        raise ParquetReceiptError("receipt_rows_must_be_mappings")
+    if not isinstance(compression, str) or compression.lower() not in PARQUET_CODECS:
+        raise ParquetReceiptError("parquet_compression_unsupported")
+    compression = compression.lower()
+    if not isinstance(use_dictionary, bool):
+        raise ParquetReceiptError("use_dictionary_must_be_boolean")
+    if column_encoding is not None:
+        if not isinstance(column_encoding, Mapping) or not column_encoding:
+            raise ParquetReceiptError("column_encoding_must_be_nonempty_mapping")
+        if use_dictionary:
+            raise ParquetReceiptError("column_encoding_requires_dictionary_disabled")
+        for column, encoding in column_encoding.items():
+            if not isinstance(column, str) or not column:
+                raise ParquetReceiptError("column_encoding_name_invalid")
+            if not isinstance(encoding, str) or encoding.upper() not in PARQUET_COLUMN_ENCODINGS:
+                raise ParquetReceiptError("column_encoding_value_unsupported")
+        column_encoding = {key: value.upper() for key, value in column_encoding.items()}
+    if row_group_size is not None and (
+        isinstance(row_group_size, bool) or not isinstance(row_group_size, int) or row_group_size < 1
+    ):
+        raise ParquetReceiptError("row_group_size_must_be_positive_integer")
+
     try:
         import pyarrow as pa
         import pyarrow.parquet as pq
@@ -31,28 +68,59 @@ def write_receipt_partition(records: Iterable[Mapping], output_dir: str | os.Pat
 
     canonical = json.dumps(rows, sort_keys=True, separators=(",", ":"), allow_nan=False, default=str).encode()
     batch_hash = hashlib.sha256(canonical).hexdigest()
+    writer_profile = {
+        "compression": compression,
+        "use_dictionary": use_dictionary,
+        "column_encoding": dict(sorted((column_encoding or {}).items())),
+        "row_group_size": row_group_size,
+        "parquet_version": "2.6",
+    }
+    profile_hash = hashlib.sha256(
+        json.dumps(writer_profile, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    ).hexdigest()
+    partition_hash = hashlib.sha256(canonical + bytes.fromhex(profile_hash)).hexdigest()
+
     root = Path(output_dir)
     root.mkdir(parents=True, exist_ok=True)
-    # Hash-derived name makes retries idempotent without overwriting an existing part.
-    destination = root / f"receipts-{batch_hash[:20]}.parquet"
+    destination = root / f"receipts-{partition_hash[:20]}.parquet"
     if destination.exists():
         existing_hash = hashlib.sha256(destination.read_bytes()).hexdigest()
-        return {"path": str(destination), "sha256": existing_hash, "batch_sha256": batch_hash,
-                "rows": len(rows), "status": "already_present"}
+        return {
+            "path": str(destination),
+            "sha256": existing_hash,
+            "batch_sha256": batch_hash,
+            "writer_profile_sha256": profile_hash,
+            "rows": len(rows),
+            "compression": compression,
+            "status": "already_present",
+        }
 
     table = pa.Table.from_pylist(rows)
     metadata = dict(table.schema.metadata or {})
     metadata.update({
-        b"cryptic.schema": b"CRYPTIC-PARQUET-RECEIPTS/1",
+        b"cryptic.schema": b"CRYPTIC-PARQUET-RECEIPTS/2",
         b"cryptic.role": b"derived_analytics_projection",
         b"cryptic.canonical_source": b"append_only_receipt_ledger",
         b"cryptic.batch_sha256": batch_hash.encode(),
+        b"cryptic.writer_profile_sha256": profile_hash.encode(),
+        b"cryptic.compression": compression.encode(),
+        b"cryptic.encoding_profile": json.dumps(
+            writer_profile, sort_keys=True, separators=(",", ":")
+        ).encode(),
     })
     table = table.replace_schema_metadata(metadata)
     temp = root / f".{destination.name}.{os.getpid()}.tmp"
     try:
-        pq.write_table(table, temp, compression="zstd", version="2.6")
-        # O_EXCL prevents replacing an artifact created by another writer.
+        pq.write_table(
+            table,
+            temp,
+            compression=None if compression == "none" else compression,
+            version="2.6",
+            use_dictionary=use_dictionary,
+            column_encoding=column_encoding,
+            row_group_size=row_group_size,
+            write_statistics=True,
+        )
         with open(temp, "rb") as handle:
             os.fsync(handle.fileno())
         try:
@@ -67,5 +135,12 @@ def write_receipt_partition(records: Iterable[Mapping], output_dir: str | os.Pat
         except FileNotFoundError:
             pass
     digest = hashlib.sha256(destination.read_bytes()).hexdigest()
-    return {"path": str(destination), "sha256": digest, "batch_sha256": batch_hash,
-            "rows": len(rows), "status": "written"}
+    return {
+        "path": str(destination),
+        "sha256": digest,
+        "batch_sha256": batch_hash,
+        "writer_profile_sha256": profile_hash,
+        "rows": len(rows),
+        "compression": compression,
+        "status": "written",
+    }

@@ -1,0 +1,88 @@
+name: I/O-KOMPRESS conformance
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/io-kompress-conformance.yml"
+      - "scripts/io_kompress_producer.ts"
+      - "src/ingestion/io_kompress_pipeline.py"
+      - "src/mining/parquet_receipts.py"
+      - "src/mining/energy_harvesting.py"
+      - "tests/test_io_kompress_pipeline.py"
+      - "tests/test_parquet_receipts_config.py"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  bun-uv-python-parquet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+      - name: Create binary fixture
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          payload = bytes(range(256)) * 4096 + b"\x00GAIA\xffNEXUS" + os.urandom(4096)
+          Path("/tmp/cryptic-io-kompress.bin").write_bytes(payload)
+          PY
+      - name: Execute Bun to uv/Python streaming pipeline
+        run: bun run scripts/io_kompress_producer.ts /tmp/cryptic-io-kompress.bin > /tmp/io-kompress-receipt.json
+      - name: Verify emitted receipt
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+          payload = Path("/tmp/cryptic-io-kompress.bin").read_bytes()
+          result = json.loads(Path("/tmp/io-kompress-receipt.json").read_text())
+          receipt = result["receipt"]
+          assert receipt["integrity_verified"] is True
+          assert receipt["sha256"] == hashlib.sha256(payload).hexdigest()
+          assert receipt["uncompressed_bytes"] == len(payload)
+          assert receipt["digest_format"]["sha256"]["length"] == 64
+          assert receipt["digest_format"]["md5"]["length"] == 32
+          PY
+      - name: Install optional Parquet provider
+        run: python -m pip install "pyarrow>=17"
+      - name: Exercise supported Parquet codecs and delta encoding
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          import pyarrow.parquet as pq
+          from src.mining.parquet_receipts import write_receipt_partition
+
+          rows = [
+              {"sequence": i, "worker": i % 3, "hashes": 1000 + i, "status": "verified"}
+              for i in range(128)
+          ]
+          with TemporaryDirectory() as root:
+              for codec in ("snappy", "zstd", "gzip", "lz4", "none"):
+                  out = write_receipt_partition(rows, Path(root) / codec, compression=codec)
+                  table = pq.read_table(out["path"])
+                  assert table.num_rows == len(rows)
+                  assert out["compression"] == codec
+              delta = write_receipt_partition(
+                  rows,
+                  Path(root) / "delta",
+                  compression="zstd",
+                  use_dictionary=False,
+                  column_encoding={"sequence": "DELTA_BINARY_PACKED"},
+              )
+              assert pq.read_table(delta["path"]).num_rows == len(rows)
+          PY

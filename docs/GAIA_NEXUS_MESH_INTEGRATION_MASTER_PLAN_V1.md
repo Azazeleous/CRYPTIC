@@ -1024,3 +1024,18 @@ A pull is a documentation/source refresh. It is not permission to execute host c
 ---
 
 **The Architect / Nexus / Cryptic News LLC / Project: The Nexus Generation: GaiaSSoul / SERIES: The Nexus of Gaia / ID: 137451921129154222|040592|433855274**
+
+## Workstream update — I/O-KOMPRESS, Bellman energy scheduling, and RF telemetry
+
+**Candidate implementation:** [CRYPTIC PR #75](https://github.com/Azazeleous/CRYPTIC/pull/75)  
+**Implementation paths:** `src/ingestion/io_kompress_pipeline.py`, `scripts/io_kompress_producer.ts`, `src/mining/parquet_receipts.py`, and `src/mining/energy_harvesting.py`.
+
+The new path is Bun → uv/Python, using bounded independently compressed chunks, per-chunk SHA-256 checks, a whole-stream SHA-256 footer, and a deterministic receipt. The receiver rejects truncated, oversized, malformed, or trailing frame data. Frame digests establish integrity against corruption, not sender authenticity; signed provenance and device capability grants remain mandatory across untrusted networks.
+
+The Parquet receipt projection now exposes Snappy, ZSTD, Gzip, LZ4, and uncompressed profiles, dictionary encoding, optional explicit delta encodings, and row-group sizing. Parquet remains a rebuildable analytics projection; the append-only ledger remains authoritative.
+
+The energy adapter reuses the existing stationary empirical Bellman controller. It keys decisions on measured battery, queue, and channel state; separates harvested power, RF output power (P_{out}), and output frequency (f_{out}); and returns only predeclared advisory resource profiles. No RF device actuation, live sensor read, perpetual-energy guarantee, continuous-time HJB solver, or real-options stopping solver is claimed.
+
+Related work remains separately gated: PR #47 contains the reversible ARX diagnostic boundary, and PR #65 contains measured-power mining admission. Neither is silently merged by PR #75. A reversible ARX state permutation or crossover display is not a SHA-256 collision search.
+
+The dedicated Bun/uv/Python/Parquet conformance workflow passed on PR #75's initial validation head; the repository-wide unit, mining, and production-gate suites remain separate ADAM evidence requirements. Target-device telemetry remains pending while enrolled remote devices are offline. No production promotion occurs until the full checks and independent admission gates pass.
