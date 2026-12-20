@@ -59,8 +59,10 @@ class RFPowerTelemetry:
         if quality > 1:
             raise EnergyPolicyError("channel_quality_must_be_in_[0,1]")
 
-    @property
-    def state_key(self) -> str:
+    def state_key(self, power_quantum_w: float = 0.1) -> str:
+        quantum = _finite_nonnegative("power_quantum_w", power_quantum_w)
+        if quantum <= 0:
+            raise EnergyPolicyError("power_quantum_w_must_be_positive")
         battery_fraction = self.battery_energy_j / self.battery_capacity_j
         battery_bin = min(9, int(battery_fraction * 10))
         queue_bin = 0 if self.queue_bytes == 0 else (
@@ -68,7 +70,13 @@ class RFPowerTelemetry:
             2 if self.queue_bytes <= 1048576 else 3
         )
         channel_bin = min(4, int(self.channel_quality * 5))
-        return f"battery={battery_bin}|queue={queue_bin}|channel={channel_bin}"
+        harvest_bin = int(round(self.harvested_power_w / quantum))
+        output_bin = int(round(self.p_out_w / quantum))
+        frequency_bin = -1 if self.f_out_hz is None else int(self.f_out_hz // 1_000_000)
+        return (
+            f"battery={battery_bin}|queue={queue_bin}|channel={channel_bin}"
+            f"|harvest={harvest_bin}|Pout={output_bin}|fout_MHz={frequency_bin}"
+        )
 
 
 @dataclass(frozen=True)
@@ -95,10 +103,14 @@ class PerpetualEnergyScheduler:
         *,
         gamma: float = 0.99,
         dissipation_price: float = 0.0,
+        power_quantum_w: float = 0.1,
     ) -> None:
         self.controller = EmpiricalBellmanController(
             samples, gamma=gamma, dissipation_price=dissipation_price
         )
+        self.power_quantum_w = _finite_nonnegative("power_quantum_w", power_quantum_w)
+        if self.power_quantum_w <= 0:
+            raise EnergyPolicyError("power_quantum_w_must_be_positive")
         self.profiles = dict(profiles)
         actions = {action for available in self.controller.actions.values() for action in available}
         if actions - self.profiles.keys():
@@ -107,7 +119,7 @@ class PerpetualEnergyScheduler:
     def decide(self, telemetry: RFPowerTelemetry) -> dict[str, object]:
         if not isinstance(telemetry, RFPowerTelemetry):
             raise EnergyPolicyError("rf_power_telemetry_required")
-        decision = self.controller.decide(telemetry.state_key)
+        decision = self.controller.decide(telemetry.state_key(self.power_quantum_w))
         profile = self.profiles[decision.action]
         return {
             "schema": "CRYPTIC-PERPETUAL-ENERGY-DECISION/1",

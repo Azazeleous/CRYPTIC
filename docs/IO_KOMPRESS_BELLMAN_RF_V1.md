@@ -78,7 +78,7 @@ The existing `EmpiricalBellmanController` solves a stationary, discounted empiri
 V(s)=\max_a\left\{\bar r(s,a)+\gamma\sum_{s'}\hat P(s'|s,a)V(s')\right\},\quad 0\leq\gamma<1.
 \]
 
-`src/mining/energy_harvesting.py` adds a telemetry adapter over that controller. It discretizes measured battery fraction, queue size, and channel quality into a stable state key. Training transitions must come from observed data; every selectable action must map to a predeclared resource profile. Unknown states and missing action profiles fail closed.
+`src/mining/energy_harvesting.py` adds a telemetry adapter over that controller. It discretizes measured battery fraction, queue size, channel quality, harvested input power, RF output power, and output-frequency band into a stable state key. Power quantization is configurable (0.1 W by default). Training transitions must come from observed data; every selectable action must map to a predeclared resource profile. Unknown states and missing action profiles fail closed.
 
 The decision records separate:
 - harvested input power \(P_{\mathrm{harvest}}\) in watts;

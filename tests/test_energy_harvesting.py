@@ -26,10 +26,12 @@ class EnergyHarvestingTests(unittest.TestCase):
     def test_rf_power_and_frequency_are_separate_measured_fields(self):
         self.assertEqual(self.telemetry.p_out_w, 0.12)
         self.assertEqual(self.telemetry.f_out_hz, 915_000_000.0)
-        self.assertIn("battery=", self.telemetry.state_key)
+        self.assertIn("battery=", self.telemetry.state_key())
+        higher_harvest = RFPowerTelemetry("node", 2, 720, 1200, 0.9, 0.12, 915e6, 4096, 0.8)
+        self.assertNotEqual(self.telemetry.state_key(), higher_harvest.state_key())
 
     def test_stationary_empirical_bellman_policy_selects_low_dissipation_action(self):
-        state = self.telemetry.state_key
+        state = self.telemetry.state_key()
         samples = [
             TransitionSample(state, "high_power", state, 10.0, 5.0),
             TransitionSample(state, "efficient", state, 8.0, 0.5),
@@ -63,7 +65,7 @@ class EnergyHarvestingTests(unittest.TestCase):
             scheduler.decide(self.telemetry)
 
     def test_missing_action_profile_is_rejected(self):
-        state = self.telemetry.state_key
+        state = self.telemetry.state_key()
         samples = [TransitionSample(state, "sleep", state, 1.0, 0.0)]
         with self.assertRaises(EnergyPolicyError):
             PerpetualEnergyScheduler(samples, {})
