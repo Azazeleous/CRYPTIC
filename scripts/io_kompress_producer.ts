@@ -37,6 +37,7 @@ async function main() {
   frameHeader.writeUInt8(CODEC_DEFLATE, 5);
   frameHeader.writeUInt32BE(CHUNK_BYTES, 6);
   worker.stdin.write(frameHeader);
+  worker.stdin.flush();
 
   const wholeHash = createHash("sha256");
   let chunkCount = 0;
@@ -54,6 +55,7 @@ async function main() {
 
     worker.stdin.write(record);
     worker.stdin.write(compressed);
+    worker.stdin.flush();
     wholeHash.update(raw);
     chunkCount += 1;
     compressedBytes += compressed.byteLength;
@@ -64,6 +66,7 @@ async function main() {
 
   const footer = Buffer.concat([END_MAGIC, wholeHash.digest()]);
   worker.stdin.write(footer);
+  worker.stdin.flush();
   worker.stdin.end();
 
   const [exitCode, output] = await Promise.all([

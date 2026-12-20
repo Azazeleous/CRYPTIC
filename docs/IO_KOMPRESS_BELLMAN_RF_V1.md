@@ -38,7 +38,7 @@ The Bun script starts:
 uv run --no-project python -m src.ingestion.io_kompress_pipeline
 ```
 
-The worker emits a JSON receipt to stdout and a structured rejection to stderr. The Python `receive_frame(source, sink=...)` API can also stream verified uncompressed bytes to a caller-provided binary sink. The CLI currently computes and reports the receipt without persisting a copy of the input.
+The worker emits a JSON receipt to stdout and a structured rejection to stderr. The Python `receive_frame(source, sink=...)` API can also stream chunk-verified uncompressed bytes to a caller-provided binary sink. Since the whole-stream footer is checked at EOF, all-or-nothing callers must use a staging sink and promote it only after the function returns successfully. The CLI currently computes and reports the receipt without persisting a copy of the input.
 
 Receipt fields include whole-stream SHA-256, legacy MD5 identifier, per-chunk SHA-256, byte counts, compression ratio, elapsed time, bytes/second, SHA-256 digest-operation count/rate, and a deterministic receipt digest. Timing fields are deliberately excluded from the stable receipt commitment.
 
