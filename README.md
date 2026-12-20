@@ -67,3 +67,7 @@ See [CRYPTIC Portfolio Stage v1.2](portfolio/CRYPTIC_PORTFOLIO_STAGE_V1_2.json) 
 ## NEXUS NCBRE Integration
 
 NEXUS NCBRE adds a Bitcoin-specific work-verification and provenance boundary. This is an additive, contract-first integration; it does not imply that a remote NCBRE service or worker is deployed. See the [NCBRE contract](docs/integrations/NCBRE_CONTRACT_V1.md).
+
+## I/O-KOMPRESS and energy-aware scheduling
+
+The additive I/O-KOMPRESS stream receiver, Bun → uv/Python producer, configurable Parquet projection, and measured-telemetry stationary Bellman adapter are documented in [docs/IO_KOMPRESS_BELLMAN_RF_V1.md](docs/IO_KOMPRESS_BELLMAN_RF_V1.md). The implementation remains subject to branch CI, optional PyArrow codec verification, and target-device evidence; no RF hardware actuation or perpetual-power guarantee is claimed.
