@@ -1,4 +1,5 @@
 name: Hyperlink Mesh edge runtime validation
+# Validates the versioned read-only Cloudflare edge source before merge.
 
 on:
   pull_request:
