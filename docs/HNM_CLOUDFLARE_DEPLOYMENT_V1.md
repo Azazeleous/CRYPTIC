@@ -9,7 +9,7 @@
 - Worker version ID: `cf6f1f83-79d6-43c9-a122-d55cb9c4516c`
 - Deployed: `2026-12-23T04:13:49.231242Z`
 - Workers.dev URL: https://gaia-nexus-hyperlink-mesh.saytyarnornglorei.workers.dev
-- Script upload and 100% deployment assignment were confirmed through the Cloudflare API.
+- Script upload, 100% deployment assignment, and workers.dev exposure were confirmed through the Cloudflare API.
 - Service bindings were read back and confirmed for the capability gateway, message bus, and SOS mesh.
 
 ## Read-only API
