@@ -35,6 +35,6 @@ jobs:
       - name: Validate manifest schema and HNM contracts
         run: |
           python -c "import json; from jsonschema import Draft202012Validator, FormatChecker; s=json.load(open('schemas/hyperlink-mesh-node-manifest-v1.schema.json', encoding='utf-8')); Draft202012Validator.check_schema(s); Draft202012Validator(s, format_checker=FormatChecker())"
-          python -m unittest tests.unit.test_hyperlink_mesh -v
+          python -m unittest discover -s tests/unit -p "test_hyperlink_mesh.py" -v
       - name: Compile HNM module and tests
         run: python -m py_compile src/hyperlink_mesh.py tests/unit/test_hyperlink_mesh.py
