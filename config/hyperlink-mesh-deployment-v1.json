@@ -38,5 +38,7 @@
       "CRYPTIC CI"
     ],
     "commit": "6dfa1bf51c72adb4c0a761ecb8c52a9e89b7ff72"
-  }
+  },
+  "smokeVerificationWorkflow": ".github/workflows/hyperlink-mesh-smoke.yml",
+  "smokeVerificationContract": "health+registry+three-upstream-status"
 }
