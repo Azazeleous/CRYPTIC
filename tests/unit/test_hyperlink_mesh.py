@@ -1,4 +1,6 @@
+import json
 import unittest
+from pathlib import Path
 
 from src.hyperlink_mesh import (
     MeshContractError,
@@ -8,28 +10,27 @@ from src.hyperlink_mesh import (
     validate_manifest,
 )
 
+ROOT = Path(__file__).resolve().parents[2]
+SCHEMA_PATH = ROOT / "schemas" / "hyperlink-mesh-node-manifest-v1.schema.json"
 
-SCHEMA = {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "type": "object",
-    "additionalProperties": False,
-    "required": ["schemaVersion", "nodeId", "nodeType", "repository", "owner",
-                 "moduleVersion", "apiVersion", "capabilities", "lifecycle",
-                 "verification"],
-    "properties": {
-        "schemaVersion": {"const": "hyperlink-mesh-node/1"},
-        "nodeId": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]{2,127}$"},
-        "nodeType": {"enum": ["repository", "module", "service", "device", "capability"]},
-        "repository": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"},
-        "owner": {"type": "string", "minLength": 1},
-        "moduleVersion": {"type": "string"},
-        "apiVersion": {"type": "string"},
-        "capabilities": {"type": "array"},
-        "lifecycle": {"enum": ["discovered", "manifest-pending", "registered",
-                               "degraded", "unavailable", "revoked", "retired"]},
-        "verification": {"type": "object"},
-    },
-}
+
+def manifest_schema():
+    return json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+
+
+def valid_manifest():
+    return {
+        "schemaVersion": "hyperlink-mesh-node/1",
+        "nodeId": "cryptic.core",
+        "nodeType": "repository",
+        "repository": "Azazeleous/CRYPTIC",
+        "owner": "Azazeleous",
+        "moduleVersion": "1.0.0",
+        "apiVersion": "v1",
+        "capabilities": [],
+        "lifecycle": "registered",
+        "verification": {"status": "integration-tested", "evidence": []},
+    }
 
 
 def route_registry():
@@ -55,37 +56,21 @@ def route_registry():
 
 
 class HyperlinkMeshTests(unittest.TestCase):
-    def test_manifest_schema_accepts_valid_manifest(self):
-        manifest = {
-            "schemaVersion": "hyperlink-mesh-node/1",
-            "nodeId": "cryptic.core",
-            "nodeType": "repository",
-            "repository": "Azazeleous/CRYPTIC",
-            "owner": "Azazeleous",
-            "moduleVersion": "1.0.0",
-            "apiVersion": "v1",
-            "capabilities": [],
-            "lifecycle": "registered",
-            "verification": {"status": "integration-tested", "evidence": []},
-        }
-        validate_manifest(manifest, SCHEMA)
+    def test_manifest_schema_is_valid_and_accepts_manifest(self):
+        schema = manifest_schema()
+        validate_manifest(valid_manifest(), schema)
 
     def test_manifest_rejects_unknown_properties(self):
-        manifest = {
-            "schemaVersion": "hyperlink-mesh-node/1",
-            "nodeId": "cryptic.core",
-            "nodeType": "repository",
-            "repository": "Azazeleous/CRYPTIC",
-            "owner": "Azazeleous",
-            "moduleVersion": "1.0.0",
-            "apiVersion": "v1",
-            "capabilities": [],
-            "lifecycle": "registered",
-            "verification": {"status": "integration-tested", "evidence": []},
-            "secret": "must-not-be-here",
-        }
+        manifest = valid_manifest()
+        manifest["secret"] = "must-not-be-here"
         with self.assertRaises(MeshContractError):
-            validate_manifest(manifest, SCHEMA)
+            validate_manifest(manifest, manifest_schema())
+
+    def test_manifest_rejects_invalid_semver(self):
+        manifest = valid_manifest()
+        manifest["moduleVersion"] = "version-latest"
+        with self.assertRaises(MeshContractError):
+            validate_manifest(manifest, manifest_schema())
 
     def test_adam_gate_is_default_deny(self):
         gates = {
