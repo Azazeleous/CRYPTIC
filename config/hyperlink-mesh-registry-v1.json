@@ -1,7 +1,7 @@
 {
   "schemaVersion": "hyperlink-mesh-registry/1",
   "meshId": "gaia-nexus-hyperlink-mesh",
-  "meshVersion": "1.0.0",
+  "meshVersion": "1.0.1",
   "canonicalSource": "Azazeleous/CRYPTIC",
   "transport": {
     "currentProtocol": "nexus-mesh/2",
@@ -22,12 +22,11 @@
     "privateDispatchTargetIds": 6,
     "completeness": "connected-owner-inventory-enumerated; scope reconciliation partial",
     "notes": [
-      "The Machackabook owner-affiliation listing returned 100 repositories on page offset 0 and no additional repositories at offset 100.",
-      "The Azazeleous owner-affiliation listing returned 14 repositories.",
-      "The IAMCrypticNexus owner-affiliation listing returned 2 repositories.",
-      "The Crypticmetaverse account did not expose an eligible repository-listing connection in this pass.",
-      "The configured dispatch scope remains the existing 18 public targets and 6 private repository IDs; newly discovered repositories were not added to dispatch.",
-      "Six manifest-only node registration pull requests were opened; all nodes remain discovered, unverified, with empty capability and endpoint lists."
+      "Six node identity manifests are merged into their respective repositories; all six advertise no callable capabilities or endpoints.",
+      "Five repositories passed the dedicated HNM manifest-validation workflow before merge.",
+      "machackabook/NEXUS manifest passed manual validation against the pinned schema; GitHub Actions jobs could not acquire a hosted runner (runner_id 0, no steps), so repository CI remains an operational issue.",
+      "The configured dispatch scope remains the existing 18 public targets and 6 private repository IDs; no new dispatch targets were added.",
+      "The connected-owner inventory is enumerated for available Azazeleous, Machackabook, and IAMCrypticNexus accounts; private scope and full technical inventory remain partial."
     ]
   },
   "configuredNodes": [
@@ -108,32 +107,7 @@
       "inspection": "fetched-and-read"
     }
   ],
-  "discoveredNotYetRegistered": [
-    {
-      "repository": "Azazeleous/Cryptic-Core-Computation",
-      "reason": "manifest-only registration proposed; draft PR https://github.com/Azazeleous/Cryptic-Core-Computation/pull/1"
-    },
-    {
-      "repository": "IAMCrypticNexus/QuantumFramework",
-      "reason": "manifest-only registration proposed; draft PR https://github.com/IAMCrypticNexus/QuantumFramework/pull/1"
-    },
-    {
-      "repository": "IAMCrypticNexus/Gaia_The_Nexus_Generation",
-      "reason": "manifest-only registration proposed; draft PR https://github.com/IAMCrypticNexus/Gaia_The_Nexus_Generation/pull/1"
-    },
-    {
-      "repository": "machackabook/NEXUS",
-      "reason": "node manifest proposed; draft PR https://github.com/machackabook/NEXUS/pull/19"
-    },
-    {
-      "repository": "NexusCryptic/NEXUS_Protocol",
-      "reason": "node manifest proposed; draft PR https://github.com/NexusCryptic/NEXUS_Protocol/pull/4"
-    },
-    {
-      "repository": "NexusCryptic/The-Ledger",
-      "reason": "node manifest proposed; draft PR https://github.com/NexusCryptic/The-Ledger/pull/12"
-    }
-  ],
+  "discoveredNotYetRegistered": [],
   "nodeCapabilities": "not-yet-inspected",
   "runtimeDelivery": "not-verified",
   "capabilityExchange": "not-implemented",
@@ -150,7 +124,44 @@
     ],
     "remoteExecution": false,
     "endpointInvocation": false,
-    "ciHead": "29ccab08d108ceb988629377a83d2f9faf397bbd",
-    "ciStatus": "all-five-workflows-success"
-  }
+    "ciHead": "63e0e083073a7beb41bd03024e0a48370d842607",
+    "ciStatus": "post-merge-main-ci-success",
+    "edgeRuntime": "gaia-nexus-hyperlink-mesh",
+    "edgeRuntimeDeployment": "2d34bafd-04c1-4c99-9ca4-0e831ecfba2d",
+    "edgeRuntimeVerification": "Cloudflare deployment v1.0.0 and service bindings confirmed; external health checks pending",
+    "edgeRuntimeVersion": "1.0.1"
+  },
+  "runtimeServices": [
+    {
+      "serviceId": "hnm.edge",
+      "provider": "cloudflare-workers",
+      "worker": "gaia-nexus-hyperlink-mesh",
+      "version": "1.0.1",
+      "deploymentId": "2d34bafd-04c1-4c99-9ca4-0e831ecfba2d",
+      "workerVersionId": "cf6f1f83-79d6-43c9-a122-d55cb9c4516c",
+      "deployedAt": "2026-12-23T04:13:49.231242Z",
+      "url": "https://gaia-nexus-hyperlink-mesh.saytyarnornglorei.workers.dev",
+      "trafficPercentage": 100,
+      "serviceBindings": [
+        "cryptic-capability-gateway",
+        "cryptic-message-bus",
+        "cryptic-sos-mesh"
+      ],
+      "capabilities": [
+        "registry.read",
+        "upstream.health"
+      ],
+      "remoteCodeExecution": false,
+      "customDomainRouteAdded": false,
+      "status": "v1.0.0-deployed; v1.0.1-source-refresh-pending"
+    }
+  ],
+  "registeredNodes": [
+    "machackabook/NEXUS",
+    "NexusCryptic/NEXUS_Protocol",
+    "NexusCryptic/The-Ledger",
+    "Azazeleous/Cryptic-Core-Computation",
+    "IAMCrypticNexus/QuantumFramework",
+    "IAMCrypticNexus/Gaia_The_Nexus_Generation"
+  ]
 }

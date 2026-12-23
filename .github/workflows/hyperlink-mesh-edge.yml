@@ -1,0 +1,29 @@
+name: Hyperlink Mesh edge runtime validation
+# Validates the versioned read-only Cloudflare edge source before merge.
+
+on:
+  pull_request:
+    paths:
+      - "cloudflare/hyperlink-mesh/**"
+      - ".github/workflows/hyperlink-mesh-edge.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "cloudflare/hyperlink-mesh/**"
+      - ".github/workflows/hyperlink-mesh-edge.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  worker-syntax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Worker JavaScript syntax
+        run: node --check cloudflare/hyperlink-mesh/worker.js
