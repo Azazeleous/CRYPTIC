@@ -1,4 +1,4 @@
-const VERSION = "1.0.1";
+const VERSION = "1.0.2";
 const SERVICE = "gaia-nexus-hyperlink-mesh";
 const REGISTRY = {
   schemaVersion: "hyperlink-mesh-registry/1",
@@ -42,6 +42,9 @@ const REGISTRY = {
     publicRoutesReadOnly: true,
     remoteExecution: false,
     secretMaterialExposed: false,
+    dispatchEnabled: false,
+    capabilityExchange: "blocked-pending-workload-authentication-hardening",
+    authenticationBoundary: "origin-allowlist-is-not-workload-authentication",
     routePromotion: "ADAM-gated",
     nodeActivation: "owner-approval-required"
   }
