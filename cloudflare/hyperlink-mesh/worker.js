@@ -1,4 +1,4 @@
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 const SERVICE = "gaia-nexus-hyperlink-mesh";
 const REGISTRY = {
   schemaVersion: "hyperlink-mesh-registry/1",
@@ -21,11 +21,11 @@ const REGISTRY = {
     {nodeId:"cryptic.sequence-anchor",kind:"runtime-service",provider:"cloudflare-workers",state:"dormant-no-public-route",capabilities:[]},
     {nodeId:"cryptic.core",kind:"repository",repository:"Azazeleous/CRYPTIC",state:"main-merged-ci-verified",capabilities:[]},
     {nodeId:"nexus.core",kind:"repository",repository:"machackabook/NEXUS",state:"registration-pr-open-ci-failed",pullRequest:"https://github.com/machackabook/NEXUS/pull/19",capabilities:[]},
-    {nodeId:"nexus.protocol",kind:"repository",repository:"NexusCryptic/NEXUS_Protocol",state:"registration-pr-open-no-checks",pullRequest:"https://github.com/NexusCryptic/NEXUS_Protocol/pull/4",capabilities:[]},
-    {nodeId:"nexus.ledger",kind:"repository",repository:"NexusCryptic/The-Ledger",state:"registration-pr-open-no-checks",pullRequest:"https://github.com/NexusCryptic/The-Ledger/pull/12",capabilities:[]},
-    {nodeId:"cryptic.core-computation",kind:"repository",repository:"Azazeleous/Cryptic-Core-Computation",state:"registration-pr-open-no-checks",pullRequest:"https://github.com/Azazeleous/Cryptic-Core-Computation/pull/1",capabilities:[]},
-    {nodeId:"quantum.framework",kind:"repository",repository:"IAMCrypticNexus/QuantumFramework",state:"registration-pr-open-no-checks",pullRequest:"https://github.com/IAMCrypticNexus/QuantumFramework/pull/1",capabilities:[]},
-    {nodeId:"gaia.nexus-generation",kind:"repository",repository:"IAMCrypticNexus/Gaia_The_Nexus_Generation",state:"registration-pr-open-no-checks",pullRequest:"https://github.com/IAMCrypticNexus/Gaia_The_Nexus_Generation/pull/1",capabilities:[]}
+    {nodeId:"nexus.protocol",kind:"repository",repository:"NexusCryptic/NEXUS_Protocol",state:"registered-ci-verified",capabilities:[]},
+    {nodeId:"nexus.ledger",kind:"repository",repository:"NexusCryptic/The-Ledger",state:"registered-ci-verified",capabilities:[]},
+    {nodeId:"cryptic.core-computation",kind:"repository",repository:"Azazeleous/Cryptic-Core-Computation",state:"registered-ci-verified",capabilities:[]},
+    {nodeId:"quantum.framework",kind:"repository",repository:"IAMCrypticNexus/QuantumFramework",state:"registered-ci-verified",capabilities:[]},
+    {nodeId:"gaia.nexus-generation",kind:"repository",repository:"IAMCrypticNexus/Gaia_The_Nexus_Generation",state:"registered-ci-verified",capabilities:[]}
   ],
   edges: [
     {from:"hnm.edge",to:"cryptic.capability-gateway",type:"cloudflare-service-binding",state:"configured"},
