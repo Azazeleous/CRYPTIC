@@ -16,14 +16,16 @@
     "scriptUpload": "confirmed",
     "deploymentAssignment": "100-percent-confirmed",
     "bindings": "read-back-confirmed",
-    "externalHealthCheck": "pending",
-    "upstreamHealthCheck": "pending",
-    "productionVerified": false
+    "externalHealthCheck": "pending-external-client",
+    "upstreamHealthCheck": "pending-external-client",
+    "productionVerified": false,
+    "workersDevSubdomain": "enabled-confirmed-by-cloudflare-api"
   },
   "policy": {
     "readOnly": true,
     "remoteCodeExecution": false,
     "secretMaterialExposed": false,
     "customDomainRouteAdded": false
-  }
+  },
+  "workersDevEnabled": true
 }
