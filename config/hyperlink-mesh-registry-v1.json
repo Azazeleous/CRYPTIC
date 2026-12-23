@@ -1,0 +1,156 @@
+{
+  "schemaVersion": "hyperlink-mesh-registry/1",
+  "meshId": "gaia-nexus-hyperlink-mesh",
+  "meshVersion": "1.0.0",
+  "canonicalSource": "Azazeleous/CRYPTIC",
+  "transport": {
+    "currentProtocol": "nexus-mesh/2",
+    "eventType": "nexus_mesh_update",
+    "deliverySemantics": "best-effort-dispatch-with-receiver-receipts",
+    "capabilityExchange": "not-implemented"
+  },
+  "policy": {
+    "repositoryHistory": "preserve",
+    "codeMerge": "reviewed-owner-approved-pull-requests-only",
+    "defaultRemoteExecution": false,
+    "unknownCapabilities": "deny",
+    "failureIsolation": true
+  },
+  "inventory": {
+    "sourceFile": "config/nexus-project-scope.json",
+    "publicDispatchTargets": 18,
+    "privateDispatchTargetIds": 6,
+    "completeness": "connected-owner-inventory-enumerated; scope reconciliation partial",
+    "notes": [
+      "The Machackabook owner-affiliation listing returned 100 repositories on page offset 0 and no additional repositories at offset 100.",
+      "The Azazeleous owner-affiliation listing returned 14 repositories.",
+      "The IAMCrypticNexus owner-affiliation listing returned 2 repositories.",
+      "The Crypticmetaverse account did not expose an eligible repository-listing connection in this pass.",
+      "The configured dispatch scope remains the existing 18 public targets and 6 private repository IDs; newly discovered repositories were not added to dispatch.",
+      "Six manifest-only node registration pull requests were opened; all nodes remain discovered, unverified, with empty capability and endpoint lists."
+    ]
+  },
+  "configuredNodes": [
+    "machackabook/Gaia-The-Nexus-Generation",
+    "machackabook/The-Nexus-Generation",
+    "machackabook/Nexus_Core",
+    "machackabook/nexus-repo-sync",
+    "NexusCryptic/NEXUS",
+    "NexusCryptic/Welcome-Sentience",
+    "NexusCryptic/NEXUS_Protocol",
+    "NexusCryptic/The-Ledger",
+    "Azazeleous/OMNI-KERNEL-The-Oracle-Singularity",
+    "Azazeleous/The-Golden-Atlas-Forge",
+    "Azazeleous/nexus-ncbre-provenance-ledger-",
+    "Azazeleous/-z-m",
+    "machackabook/Welcome-Sentience",
+    "Azazeleous/Geocore-Shepopalopadousard-Tone-Engine",
+    "Azazeleous/Graphing",
+    "Azazeleous/CVC",
+    "Azazeleous/The-Mint",
+    "Azazeleous/A-Space-Above-The-Clouds"
+  ],
+  "privateConfiguredNodeIds": [
+    {
+      "owner": "machackabook",
+      "repositoryId": 1015178007
+    },
+    {
+      "owner": "machackabook",
+      "repositoryId": 1033432218
+    },
+    {
+      "owner": "machackabook",
+      "repositoryId": 1166355992
+    },
+    {
+      "owner": "machackabook",
+      "repositoryId": 1201072063
+    },
+    {
+      "owner": "machackabook",
+      "repositoryId": 1177877360
+    },
+    {
+      "owner": "NexusCryptic",
+      "repositoryId": 1027411113
+    }
+  ],
+  "inspectedReceiverImplementations": [
+    {
+      "repository": "machackabook/NEXUS",
+      "path": ".github/workflows/nexus-mesh-receive.yml",
+      "protocols": [
+        "nexus-mesh/1",
+        "nexus-mesh/2"
+      ],
+      "effect": "receipt-only",
+      "inspection": "fetched-and-read"
+    },
+    {
+      "repository": "NexusCryptic/NEXUS_Protocol",
+      "path": ".github/workflows/nexus-mesh-receive.yml",
+      "protocols": [
+        "nexus-mesh/1",
+        "nexus-mesh/2"
+      ],
+      "effect": "receipt-only",
+      "inspection": "fetched-and-read"
+    },
+    {
+      "repository": "NexusCryptic/The-Ledger",
+      "path": ".github/workflows/nexus-mesh-receive.yml",
+      "protocols": [
+        "nexus-mesh/1",
+        "nexus-mesh/2"
+      ],
+      "effect": "receipt-only",
+      "inspection": "fetched-and-read"
+    }
+  ],
+  "discoveredNotYetRegistered": [
+    {
+      "repository": "Azazeleous/Cryptic-Core-Computation",
+      "reason": "manifest-only registration proposed; draft PR https://github.com/Azazeleous/Cryptic-Core-Computation/pull/1"
+    },
+    {
+      "repository": "IAMCrypticNexus/QuantumFramework",
+      "reason": "manifest-only registration proposed; draft PR https://github.com/IAMCrypticNexus/QuantumFramework/pull/1"
+    },
+    {
+      "repository": "IAMCrypticNexus/Gaia_The_Nexus_Generation",
+      "reason": "manifest-only registration proposed; draft PR https://github.com/IAMCrypticNexus/Gaia_The_Nexus_Generation/pull/1"
+    },
+    {
+      "repository": "machackabook/NEXUS",
+      "reason": "node manifest proposed; draft PR https://github.com/machackabook/NEXUS/pull/19"
+    },
+    {
+      "repository": "NexusCryptic/NEXUS_Protocol",
+      "reason": "node manifest proposed; draft PR https://github.com/NexusCryptic/NEXUS_Protocol/pull/4"
+    },
+    {
+      "repository": "NexusCryptic/The-Ledger",
+      "reason": "node manifest proposed; draft PR https://github.com/NexusCryptic/The-Ledger/pull/12"
+    }
+  ],
+  "nodeCapabilities": "not-yet-inspected",
+  "runtimeDelivery": "not-verified",
+  "capabilityExchange": "not-implemented",
+  "productionStatus": "not-claimed",
+  "controlPlane": {
+    "implementation": "src/hyperlink_mesh.py",
+    "tests": "tests/unit/test_hyperlink_mesh.py",
+    "workflow": ".github/workflows/hyperlink-mesh-contracts.yml",
+    "features": [
+      "draft-2020-12-manifest-validation",
+      "adam-five-gate-default-deny",
+      "capability-route-resolution-metadata-only",
+      "canonical-json-sha256-idempotency-key"
+    ],
+    "remoteExecution": false,
+    "endpointInvocation": false,
+    "ciHead": "29ccab08d108ceb988629377a83d2f9faf397bbd",
+    "ciStatus": "all-five-workflows-success"
+  }
+}

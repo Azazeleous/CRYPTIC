@@ -1,73 +1,116 @@
-# NEXUS Mesh Workflow Contract v1
+# NEXUS Mesh Transport Contract
+## Legacy v1 compatibility and current v2 sender/receiver
 
-Status: RECEIVER_IMPLEMENTATIONS_VERIFIED / END_TO_END_DISPATCH_NOT_YET_VERIFIED.
+**Current sender protocol:** `nexus-mesh/2`  
+**Event type:** `nexus_mesh_update`  
+**Canonical publisher:** `Azazeleous/CRYPTIC`  
+**Current implementation status:** receiver code inspected in selected repositories; end-to-end delivery and capability exchange are not verified.
 
-## Purpose
+This document supersedes the earlier v1-only description. Protocol v1 remains accepted by legacy-compatible receivers, but the CRYPTIC sender currently emits v2.
 
-Connect related GAIA/NEXUS repositories through GitHub Actions events without making any repository depend on another repository's availability.
+## 1. Purpose and boundary
 
-## Current known targets
+Connect related GAIA/NEXUS repositories through owner-scoped GitHub Actions events without making any repository depend on another repository's availability.
 
-- `machackabook/NEXUS`
-- `machackabook/Gaia-The-Nexus-Generation`
-- `NexusCryptic/NEXUS_Protocol`
-- `NexusCryptic/Gaia-The-Nexus-Generation`
-- `NexusCryptic/The-Ledger`
+The current transport is a repository lifecycle notification and receipt mechanism. It is not remote function invocation, capability negotiation, source-code synchronization, a shared filesystem, or an automatic merge system.
 
-The list is intentionally explicit. It is not a claim that every connected account or repository has been inventoried. The Crypticmetaverse account currently exposes no repositories through the connected GitHub integration.
+## 2. Configured destination scope
 
-## Event contract
+The authoritative current dispatch list is `config/nexus-project-scope.json`:
+- 18 public repository targets.
+- 6 private repository IDs resolved at workflow runtime using owner-scoped credentials.
+
+The registry is intentionally explicit. Repository discovery outside this scope does not automatically authorize dispatch. Newly discovered repositories require owner, purpose, visibility, and receiver review before enrollment.
+
+## 3. Current v2 event envelope
 
 Event type: `nexus_mesh_update`
 
-Payload fields:
-
-- `protocol`: `nexus-mesh/1`
+The sender emits:
+- `protocol`: `nexus-mesh/2`
 - `source.repository`: source repository full name
 - `source.commit`: source commit SHA
 - `source.workflow_run_id`: originating workflow run ID
 - `source.workflow_run_url`: originating workflow URL
 - `observed_at`: UTC ISO-8601 timestamp
 - `beat`: originating workflow run number
+- `lattice`: deterministic 4D address using the 625-node `[-2,2]^4` lattice
 - `integrity.sha256`: SHA-256 of the canonical event body before integrity fields
 - `integrity.fnv1a32`: FNV-1a-32 diagnostic fingerprint of the same canonical event body
 
-SHA-256 is the integrity digest. FNV-1a-32 is a non-cryptographic diagnostic fingerprint only; it is not authentication, a signature, or a security boundary.
+The lattice address is a deterministic routing coordinate only. It does not claim network topology, physical location, trust, or computational priority.
 
-## Workflow behavior
+SHA-256 detects changes to the canonical body but does not authenticate the sender by itself. FNV-1a-32 is non-cryptographic and diagnostic only. Authentication currently depends on GitHub's repository-dispatch credential and receiver-side source allowlisting.
+
+## 4. Legacy v1 compatibility
+
+Protocol `nexus-mesh/1` used the same source/workflow metadata and integrity fields without the v2 lattice object. Receivers may accept v1 for compatibility, but new publisher implementations should emit v2 unless a documented migration requires otherwise.
+
+Do not silently reinterpret v1 fields as v2 fields. Version selection must be explicit.
+
+## 5. Sender behavior
 
 1. The source repository completes its existing `CRYPTIC CI` workflow successfully, or an operator starts the mesh workflow manually.
-2. The sender emits one `repository_dispatch` event per configured target.
-3. Each target is attempted independently. One unavailable target does not cancel delivery attempts to other targets.
-4. If `NEXUS_MESH_TOKEN` is absent, the sender records a clear skip and exits successfully. Local CI and repository work remain unaffected.
-5. Five registered downstream repositories currently contain `repository_dispatch` receivers for `nexus_mesh_update`; each validates the envelope and integrity fields and publishes a receipt-only artifact. Receiver execution and successful end-to-end delivery still require independent run evidence.
+2. The sender reads and validates `config/nexus-project-scope.json`.
+3. It resolves public targets from the manifest and private targets by repository ID using the appropriate owner-scoped token.
+4. It builds the v2 event envelope and integrity values.
+5. Each target is attempted independently. One unavailable target does not cancel delivery attempts to other targets.
+6. If no suitable mesh token is configured, cross-repository dispatch is skipped with a clear summary; local CI remains independent.
+7. Dispatch acceptance is recorded separately from receiver execution.
 
+## 6. Receiver behavior
 
-## Verified receiver implementations
+The inspected `.github/workflows/nexus-mesh-receive.yml` implementation:
+- Accepts v1 and v2.
+- Validates the approved source, commit SHA, workflow metadata, timestamp, and v2 lattice derivation.
+- Recomputes SHA-256 and FNV-1a-32.
+- Publishes a `nexus-mesh-receipt/2` artifact.
+- Does not modify source code or repository state.
 
-The following repositories contain `.github/workflows/nexus-mesh-receive.yml` with the same blob SHA `eb2f25034350111845e1cd1a119214d01cf6f9df`:
-
+The receiver implementation was directly fetched and inspected in:
 - `machackabook/NEXUS`
-- `machackabook/Gaia-The-Nexus-Generation`
 - `NexusCryptic/NEXUS_Protocol`
-- `NexusCryptic/Gaia-The-Nexus-Generation`
 - `NexusCryptic/The-Ledger`
 
-The receiver validates protocol `nexus-mesh/1`, the approved source repository, source commit, workflow run metadata, SHA-256, and FNV-1a-32 diagnostic fingerprint. It then uploads a `nexus-mesh-receipt/1` artifact. This is receipt-only; it does not merge code, mutate repository state, or establish computational capability exchange.
+Historical project records identify two additional receiver repositories. Their current receiver files and runtime status must be rechecked before counting them as currently verified.
 
-The sender currently requires `NEXUS_MESH_TOKEN` to be configured in the CRYPTIC repository Actions secrets. Without it, dispatch is skipped. The missing-token summary path was corrected to use the supported Actions summary list method; an execution after this correction is still required to verify the fix.
+## 7. Delivery states
 
-## Non-captivity guarantees
+Keep these states distinct:
+- `configured`: repository appears in the scope manifest.
+- `dispatch-skipped`: no suitable owner credential was available.
+- `dispatch-accepted`: GitHub accepted the dispatch request.
+- `receiver-executed`: a receiver workflow run exists.
+- `receipt-published`: the receiver artifact exists and can be fetched.
+- `capability-exchanged`: a separately versioned capability contract was negotiated and used.
+- `integration-tested`: real producer and consumer behavior passed a defined test.
+- `production-verified`: deployed behavior and independent evidence prove the claim.
+
+A successful dispatch is not proof of receiver execution, artifact publication, capability execution, or production integration.
+
+## 8. Non-captivity and security
 
 - No target repository is a runtime dependency of CRYPTIC.
 - No target is cloned, overwritten, merged, or granted write access by this workflow.
 - Dispatch failure does not fail local CI.
-- The sender does not silently retry or claim delivery when GitHub rejects a dispatch.
-- Each repository remains independently buildable and operable.
-- Cross-repository changes remain separate, reviewable commits in their respective repositories.
+- Credentials remain in owner-scoped GitHub Actions secrets and never enter event payloads.
+- SHA-256 is integrity evidence, not sender authentication.
+- FNV-1a-32 is diagnostic only.
+- Code changes remain separate, reviewable commits in each owning repository.
+- Cross-repository code merges require explicit reviewed pull requests and owner approval.
 
-## Activation requirement
+## 9. Activation requirements and open work
 
-Configure `NEXUS_MESH_TOKEN` as a repository Actions secret. It must be a narrowly scoped GitHub token or GitHub App installation token with permission to create repository dispatches in the listed targets. Do not place credentials in this file or in workflow payloads.
+- Configure the required owner-scoped mesh dispatch secrets in CRYPTIC Actions. The workflow currently skips external dispatch when no suitable token exists.
+- Capture a real sender run, receiver run, and published receipt for each target before claiming end-to-end delivery.
+- Add a separately versioned capability-manifest exchange protocol; v2 repository notifications do not provide callable capabilities.
+- Add replay/idempotency controls and authenticated result receipts before enabling remote execution.
+- Reconcile the connected repository inventory and pagination before claiming complete coverage.
 
-Downstream repositories must add a receiver workflow for `repository_dispatch.types: [nexus_mesh_update]`. Until that receiver exists, a successful dispatch means only that GitHub accepted the event—not that the target processed or integrated it.
+## 10. Relationship to the Hyperlink Mesh
+
+The broader GAIA–NEXUS Hyperlink Mesh architecture is specified in `docs/HYPERLINK_MESH_UNIFICATION_V1.md`, with its node manifest schema and registry in:
+- `schemas/hyperlink-mesh-node-manifest-v1.schema.json`
+- `config/hyperlink-mesh-registry-v1.json`
+
+The transport remains one adapter in that architecture. It is not the whole mesh.
