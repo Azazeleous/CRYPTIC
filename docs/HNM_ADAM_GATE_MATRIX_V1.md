@@ -2,33 +2,33 @@
 
 ## Operating rule
 
-A repository's presence in this matrix is discovery, not authorization. A node cannot become callable by appearing in a registry or manifest. All route resolution is deny-by-default and the current HNM route resolver is metadata-only.
+Repository presence and manifest merge establish identity only. They do not authorize callable capabilities or remote execution. All capability routing remains deny-by-default.
 
 ```
 DISCOVERED
    |
    v
-MANIFEST REVIEW --> CONTRACT VALIDATION --> OWNER APPROVAL
-   |                     |                      |
-   +---------------------+----------------------+
-                         v
-                 ADAM FIVE-GATE CHECK
-                         |
-              +----------+----------+
-              |                     |
-             DENY                  ADMIT
-              |                     |
-          QUARANTINE          INTEGRATION TEST
-                                    |
-                              RECEIPT VERIFY
-                                    |
-                              OWNER PR REVIEW
-                                    |
-                              POST-MERGE CI
-                                    |
-                              RUNTIME PROOF
-                                    |
-                         PRODUCTION VERIFIED
+MANIFEST VALIDATION --> OWNER-APPROVED MERGE
+   |                         |
+   +-------------------------+
+              v
+       ADAM FIVE-GATE CHECK
+              |
+      +-------+-------+
+      |               |
+     DENY            ADMIT
+      |               |
+ QUARANTINE      INTEGRATION TEST
+                      |
+                 RECEIPT VERIFY
+                      |
+                 OWNER REVIEW
+                      |
+                 POST-MERGE CI
+                      |
+                 RUNTIME PROOF
+                      |
+              PRODUCTION VERIFIED
 ```
 
 ## ADAM predicates
@@ -45,38 +45,44 @@ MANIFEST REVIEW --> CONTRACT VALIDATION --> OWNER APPROVAL
 
 Missing, false, stale, or unverifiable evidence is DENY. The parent node inherits the strictest required child state.
 
-## Current node states
+## Repository node status
 
-| Node | Evidence | State | Callable capabilities |
+| Node | Manifest state | Verification | Callable capabilities |
 |---|---|---|---|
-| Azazeleous/CRYPTIC | HNM schema/runtime CI passes on `29ccab08d108ceb988629377a83d2f9faf397bbd` | Implemented; unit-tested; metadata route resolver only | None exposed by HNM |
-| machackabook/NEXUS | Receiver workflow inspected; manifest PR #19 | Discovered; receipt-only transport | None |
-| NexusCryptic/NEXUS_Protocol | Receiver workflow inspected; manifest PR #4 | Discovered; receipt-only transport | None |
-| NexusCryptic/The-Ledger | Receiver workflow inspected; manifest PR #12 | Discovered; receipt-only transport | None |
-| Azazeleous/Cryptic-Core-Computation | README and package metadata inspected; manifest PR #1 | Discovered; capability contracts pending | None |
-| IAMCrypticNexus/QuantumFramework | README and repository tree inspected; manifest PR #1 | Discovered; Wolfram paclet, no HNM adapter | None |
-| IAMCrypticNexus/Gaia_The_Nexus_Generation | README and tree inspected; manifest PR #1 | Discovered; technical inventory incomplete | None |
+| Azazeleous/CRYPTIC | Canonical HNM control plane merged | Post-merge CI passed | Metadata-only route resolver; no remote invocation |
+| machackabook/NEXUS | Manifest merged | Manual schema validation passed; Actions runner unavailable | None |
+| NexusCryptic/NEXUS_Protocol | Manifest merged | Dedicated HNM manifest CI passed | None |
+| NexusCryptic/The-Ledger | Manifest merged | Dedicated HNM manifest CI passed | None |
+| Azazeleous/Cryptic-Core-Computation | Manifest merged | Dedicated HNM manifest CI passed | None |
+| IAMCrypticNexus/QuantumFramework | Manifest merged | Dedicated HNM manifest CI passed | None |
+| IAMCrypticNexus/Gaia_The_Nexus_Generation | Manifest merged | Dedicated HNM manifest CI passed | None |
 
-## Verified CI evidence
+All six node manifests remain `lifecycle=discovered`, `verification=unknown`, with empty capabilities and endpoints. They are identity registrations, not runtime activation.
 
-On HNM branch head `29ccab08d108ceb988629377a83d2f9faf397bbd`, all five workflow runs passed:
-- Hyperlink Mesh contract validation
-- CRYPTIC CI (Linux and Windows)
-- CRYPTIC production-gate contracts (Linux and Windows)
-- Mining engine tests
-- GAIA local trophy mining
+## Cloudflare edge runtime
 
-The HNM workflow validated the Draft 2020-12 manifest schema, ran the focused unit tests, and compiled the module and tests.
+- Worker: `gaia-nexus-hyperlink-mesh`
+- v1.0.0 deployed with 100% traffic assignment.
+- Cloudflare API read-back confirmed service bindings to `cryptic-capability-gateway`, `cryptic-message-bus`, and `cryptic-sos-mesh`.
+- Read-only endpoints expose health, registry, nodes, graph, and sanitized upstream status.
+- v1.0.1 registry refresh is pending source PR and redeployment.
+- External HTTP smoke checks and upstream response checks remain pending.
+
+## CI evidence
+
+- CRYPTIC HNM control-plane PR passed all five workflows before merge.
+- CRYPTIC main post-merge CI passed: CRYPTIC CI, HNM contract validation, I/O-KOMPRESS conformance, and production-gate contracts.
+- Five child repository manifest PRs passed their dedicated HNM manifest-validation workflows.
+- NEXUS manifest PR merged only after manual schema validation because GitHub could not provision a runner for its Actions jobs; this exception is documented and does not certify NEXUS application CI.
 
 ## Still blocked
 
-- Complete technical inventory of every discovered repository and project artifact.
-- Owner review and merge of each node-manifest PR.
-- Per-capability input/output schemas, version ranges, permissions, and dependency contracts.
-- Authenticated capability exchange and replay-safe transport.
-- Live end-to-end delivery and receiver artifact receipts.
-- Capacity, failure isolation, recovery, observability, and revocation evidence.
-- Independent ADAM evidence for every node and capability.
-- Production deployment and post-deployment verification.
+- External smoke checks for the Cloudflare edge Worker and its upstream service bindings.
+- NEXUS Actions runner availability and full repository CI.
+- Complete technical inventory and private repository/project reconciliation.
+- Per-capability input/output schemas, version ranges, permissions, and dependencies.
+- Authenticated capability exchange, replay protection, bounded retries, receiver receipts, and independent receipt verification.
+- Live cross-repository end-to-end delivery and per-node ADAM evidence.
+- Deployment targets and owner approvals for each executable project component.
 
-The current sender's target list and secrets were not changed. No live dispatch or production integration is claimed.
+No node is marked `PRODUCTION_VERIFIED` by this matrix.
