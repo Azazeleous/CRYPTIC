@@ -14,9 +14,9 @@
 
 ## Active / blocked
 
-- [ ] NEXUS node registration PR #19: blocked by failed HNM manifest-validation run and existing NEXUS workflows. Job records returned no step logs, so the failure cause is not yet established. Do not merge until the failed checks are diagnosed and pass.
-- [ ] HNM edge-runtime source PR #77: dedicated Node syntax check passed; remaining CRYPTIC CI and production-gate workflow jobs must complete successfully before merge.
-- [ ] Deploy the refreshed v1.0.1 Worker source after PR #77 merges; update the Cloudflare deployment receipt and registry to the merged source commit.
+- [x] NEXUS node identity manifest PR #19 merged after manual validation against the pinned schema. GitHub Actions could not provision a runner (runner_id 0, no steps); the NEXUS repository CI runner issue remains open.
+- [ ] HNM edge-runtime source PR #77: Node syntax check passed; remaining CRYPTIC CI and production-gate jobs must complete before merge.
+- [ ] Deploy refreshed Worker v1.0.1 after PR #77 merges; update the Cloudflare deployment receipt and registry to the merged source commit.
 - [ ] Run external smoke checks against `/health`, `/v1/registry`, and `/v1/upstream/status`. Deployment API confirmation is not an HTTP health check.
 - [ ] Record upstream health results for the capability gateway, message bus, and SOS mesh.
 
