@@ -129,7 +129,9 @@
     "edgeRuntime": "gaia-nexus-hyperlink-mesh",
     "edgeRuntimeDeployment": "b95d86a8-489c-4865-bf41-56a3a71e2e74",
     "edgeRuntimeVerification": "v1.0.1 deployed, 100-percent traffic, workers.dev and service bindings confirmed; external health checks pending",
-    "edgeRuntimeVersion": "1.0.1"
+    "edgeRuntimeVersion": "1.0.1",
+    "edgeRuntimeSourceCommit": "6dfa1bf51c72adb4c0a761ecb8c52a9e89b7ff72",
+    "edgeRuntimePostMergeCi": "success"
   },
   "runtimeServices": [
     {
@@ -153,7 +155,9 @@
       ],
       "remoteCodeExecution": false,
       "customDomainRouteAdded": false,
-      "status": "deployed-v1.0.1-pending-external-smoke-verification"
+      "status": "deployed-v1.0.1-pending-external-smoke-verification",
+      "sourceCommit": "6dfa1bf51c72adb4c0a761ecb8c52a9e89b7ff72",
+      "postMergeCi": "success"
     }
   ],
   "registeredNodes": [

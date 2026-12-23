@@ -19,7 +19,7 @@
 
 - [ ] Run external smoke checks against `/health`, `/v1/registry`, and `/v1/upstream/status`.
 - [ ] Record upstream health results for the capability gateway, message bus, and SOS mesh.
-- [ ] Verify post-merge main CI for edge-runtime source PR #77.
+- [x] Post-merge main CI for edge-runtime source PR #77 passed: edge syntax validation, production-gate contracts, I/O-KOMPRESS conformance, and CRYPTIC CI.
 - [ ] Restore NEXUS GitHub Actions runner availability and rerun full repository CI.
 
 ## Remaining integration milestones
