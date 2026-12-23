@@ -1,0 +1,31 @@
+name = "gaia-nexus-hyperlink-mesh"
+main = "worker.js"
+compatibility_date = "2026-12-22"
+workers_dev = true
+send_metrics = false
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+persist = true
+head_sampling_rate = 1
+
+[[services]]
+binding = "CAPABILITY_GATEWAY"
+service = "cryptic-capability-gateway"
+
+[[services]]
+binding = "MESSAGE_BUS"
+service = "cryptic-message-bus"
+
+[[services]]
+binding = "SOS_MESH"
+service = "cryptic-sos-mesh"
