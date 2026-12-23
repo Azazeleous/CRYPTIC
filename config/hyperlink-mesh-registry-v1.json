@@ -131,7 +131,7 @@
     "edgeRuntimeVerification": "v1.0.2 deployed at 100-percent traffic; workers.dev enabled; health, registry, and all three upstream probes passed; full capability mesh remains gated",
     "edgeRuntimeVersion": "1.0.2",
     "edgeRuntimeSourceCommit": "1b51f128a9d75e2aa3db43b1bb19802058dce588",
-    "edgeRuntimePostMergeCi": "smoke-workflow-passed; remaining main CI runs pending",
+    "edgeRuntimePostMergeCi": "all-six-workflows-success",
     "edgeRuntimeSecurityPolicy": "dispatch-disabled-until-workload-authentication-and-replay-protection-pass"
   },
   "runtimeServices": [
@@ -158,7 +158,7 @@
       "customDomainRouteAdded": false,
       "status": "deployed-read-only-smoke-verified",
       "sourceCommit": "1b51f128a9d75e2aa3db43b1bb19802058dce588",
-      "postMergeCi": "success",
+      "postMergeCi": "all-six-workflows-success",
       "dispatchEnabled": false,
       "capabilityExchange": "blocked-pending-workload-authentication-hardening"
     }
