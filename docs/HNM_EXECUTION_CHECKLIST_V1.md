@@ -15,6 +15,7 @@
 - [x] Existing Cloudflare Workers and route inventory inspected; no existing production route or secret was modified.
 - [x] HNM edge-runtime source PR #77 merged after all five PR workflows passed.
 - [x] HNM edge v1.0.2 smoke workflow passed health, registry, and all three upstream probes.
+- [x] Post-merge main CI for v1.0.2 passed all six workflows: production smoke, upstream health, edge syntax, I/O-KOMPRESS, CRYPTIC CI, and production-gate contracts.
 
 ## Active / blocked
 

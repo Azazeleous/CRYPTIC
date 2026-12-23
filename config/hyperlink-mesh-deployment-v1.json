@@ -37,13 +37,15 @@
   "sourceCommit": "1b51f128a9d75e2aa3db43b1bb19802058dce588",
   "postMergeCi": {
     "status": "success",
+    "commit": "1b51f128a9d75e2aa3db43b1bb19802058dce588",
     "workflows": [
+      "Hyperlink Mesh production smoke verification",
+      "HNM upstream health verification",
       "Hyperlink Mesh edge runtime validation",
-      "CRYPTIC production gate contracts",
       "I/O-KOMPRESS conformance",
-      "CRYPTIC CI"
-    ],
-    "commit": "6dfa1bf51c72adb4c0a761ecb8c52a9e89b7ff72"
+      "CRYPTIC CI",
+      "CRYPTIC production gate contracts"
+    ]
   },
   "smokeVerificationWorkflow": ".github/workflows/hyperlink-mesh-smoke.yml",
   "smokeVerificationContract": "health+registry+three-upstream-status"

@@ -45,7 +45,7 @@ All six node manifests remain `lifecycle=discovered`, `verification=unknown`, wi
 
 - CRYPTIC HNM control-plane PR passed all five workflows before merge.
 - CRYPTIC main post-merge CI passed for the control-plane baseline.
-- Edge-runtime source PR #77 passed all five PR workflows before merge, including Node syntax validation and Linux/Windows checks; post-merge main CI also passed for edge validation, production-gate contracts, I/O-KOMPRESS, and CRYPTIC CI.
+- Edge-runtime source PR #77 passed all five PR workflows before merge; post-merge main CI for v1.0.2 passed all six workflows, including public smoke and all upstream health probes.
 - Five child repository manifest PRs passed their dedicated HNM manifest-validation workflows.
 - NEXUS manifest PR merged after manual schema validation because GitHub could not provision a runner for its Actions jobs; this exception does not certify NEXUS application CI.
 
