@@ -20,7 +20,7 @@ const REGISTRY = {
     {nodeId:"cryptic.sos-mesh",kind:"runtime-service",provider:"cloudflare-workers",state:"existing-deployment",capabilities:[],serviceBinding:"SOS_MESH"},
     {nodeId:"cryptic.sequence-anchor",kind:"runtime-service",provider:"cloudflare-workers",state:"dormant-no-public-route",capabilities:[]},
     {nodeId:"cryptic.core",kind:"repository",repository:"Azazeleous/CRYPTIC",state:"main-merged-ci-verified",capabilities:[]},
-    {nodeId:"nexus.core",kind:"repository",repository:"machackabook/NEXUS",state:"registration-pr-open-ci-failed",pullRequest:"https://github.com/machackabook/NEXUS/pull/19",capabilities:[]},
+    {nodeId:"nexus.core",kind:"repository",repository:"machackabook/NEXUS",state:"registered-manual-schema-verified-ci-runner-unavailable",capabilities:[]},
     {nodeId:"nexus.protocol",kind:"repository",repository:"NexusCryptic/NEXUS_Protocol",state:"registered-ci-verified",capabilities:[]},
     {nodeId:"nexus.ledger",kind:"repository",repository:"NexusCryptic/The-Ledger",state:"registered-ci-verified",capabilities:[]},
     {nodeId:"cryptic.core-computation",kind:"repository",repository:"Azazeleous/Cryptic-Core-Computation",state:"registered-ci-verified",capabilities:[]},
