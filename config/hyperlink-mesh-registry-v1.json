@@ -111,7 +111,7 @@
   "nodeCapabilities": "not-yet-inspected",
   "runtimeDelivery": "edge registry and upstream-health facade deployed; cross-repository capability delivery not verified",
   "capabilityExchange": "not-implemented",
-  "productionStatus": "edge-runtime-deployed; full-network-production-verification-pending",
+  "productionStatus": "edge-read-only-service-smoke-verified; full-network-production-verification-pending",
   "controlPlane": {
     "implementation": "src/hyperlink_mesh.py",
     "tests": "tests/unit/test_hyperlink_mesh.py",
@@ -127,11 +127,11 @@
     "ciHead": "63e0e083073a7beb41bd03024e0a48370d842607",
     "ciStatus": "post-merge-main-ci-success",
     "edgeRuntime": "gaia-nexus-hyperlink-mesh",
-    "edgeRuntimeDeployment": "b95d86a8-489c-4865-bf41-56a3a71e2e74",
-    "edgeRuntimeVerification": "v1.0.1 deployed, 100-percent traffic, workers.dev and service bindings confirmed; external health checks pending",
+    "edgeRuntimeDeployment": "a0771178-f6f0-4c7a-a658-e053b60b9dc0",
+    "edgeRuntimeVerification": "v1.0.2 deployed at 100-percent traffic; workers.dev enabled; health, registry, and all three upstream probes passed; full capability mesh remains gated",
     "edgeRuntimeVersion": "1.0.2",
-    "edgeRuntimeSourceCommit": "6dfa1bf51c72adb4c0a761ecb8c52a9e89b7ff72",
-    "edgeRuntimePostMergeCi": "success",
+    "edgeRuntimeSourceCommit": "1b51f128a9d75e2aa3db43b1bb19802058dce588",
+    "edgeRuntimePostMergeCi": "smoke-workflow-passed; remaining main CI runs pending",
     "edgeRuntimeSecurityPolicy": "dispatch-disabled-until-workload-authentication-and-replay-protection-pass"
   },
   "runtimeServices": [
@@ -139,10 +139,10 @@
       "serviceId": "hnm.edge",
       "provider": "cloudflare-workers",
       "worker": "gaia-nexus-hyperlink-mesh",
-      "version": "1.0.1",
-      "deploymentId": "b95d86a8-489c-4865-bf41-56a3a71e2e74",
-      "workerVersionId": "e62447c8-b7e9-47c2-883d-6d927e30376f",
-      "deployedAt": "2026-12-23T04:21:02.496166Z",
+      "version": "1.0.2",
+      "deploymentId": "a0771178-f6f0-4c7a-a658-e053b60b9dc0",
+      "workerVersionId": "dc11cc5b-6223-46ba-9291-b92d4788b1a7",
+      "deployedAt": "2026-12-23T04:27:22.362329Z",
       "url": "https://gaia-nexus-hyperlink-mesh.saytyarnornglorei.workers.dev",
       "trafficPercentage": 100,
       "serviceBindings": [
@@ -156,9 +156,11 @@
       ],
       "remoteCodeExecution": false,
       "customDomainRouteAdded": false,
-      "status": "deployed-v1.0.1-pending-external-smoke-verification",
-      "sourceCommit": "6dfa1bf51c72adb4c0a761ecb8c52a9e89b7ff72",
-      "postMergeCi": "success"
+      "status": "deployed-read-only-smoke-verified",
+      "sourceCommit": "1b51f128a9d75e2aa3db43b1bb19802058dce588",
+      "postMergeCi": "success",
+      "dispatchEnabled": false,
+      "capabilityExchange": "blocked-pending-workload-authentication-hardening"
     }
   ],
   "registeredNodes": [

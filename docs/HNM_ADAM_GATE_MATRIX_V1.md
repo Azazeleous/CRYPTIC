@@ -35,11 +35,11 @@ All six node manifests remain `lifecycle=discovered`, `verification=unknown`, wi
 ## Cloudflare edge runtime
 
 - Worker: `gaia-nexus-hyperlink-mesh`
-- Version: `1.0.1`, deployed with 100% traffic assignment.
+- Version: `1.0.2`, deployed with 100% traffic assignment.
 - workers.dev exposure enabled; preview URLs disabled.
 - Cloudflare API read-back confirmed service bindings to the capability gateway, message bus, and SOS mesh.
 - Read-only endpoints expose health, registry, nodes, graph, and sanitized upstream status.
-- External HTTP smoke checks and upstream response checks remain pending.
+- External health, registry, and all three upstream smoke probes passed in GitHub Actions run `51247055643`.
 
 ## CI evidence
 
@@ -59,7 +59,7 @@ All six node manifests remain `lifecycle=discovered`, `verification=unknown`, wi
 - Live cross-repository end-to-end delivery and per-node ADAM evidence.
 - Deployment targets and owner approvals for each executable project component.
 
-No node is marked `PRODUCTION_VERIFIED` by this matrix.
+The read-only HNM edge service is deployed and smoke-verified; no repository node or full capability network is marked `PRODUCTION_VERIFIED` by this matrix.
 
 
 ## Security finding blocking dispatch

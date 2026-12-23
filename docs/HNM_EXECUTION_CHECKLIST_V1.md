@@ -10,15 +10,16 @@
 - [x] Six repository node identity manifests merged: NEXUS, NEXUS_Protocol, The-Ledger, Cryptic-Core-Computation, QuantumFramework, Gaia_The_Nexus_Generation.
 - [x] Five child repositories passed dedicated HNM manifest-validation workflows.
 - [x] NEXUS manifest manually validated against the pinned schema and merged; its GitHub Actions jobs could not acquire hosted runners (runner_id 0, no steps). NEXUS application CI runner issue remains open.
-- [x] Cloudflare Worker `gaia-nexus-hyperlink-mesh` deployed as v1.0.1 with 100% traffic assignment.
-- [x] Cloudflare API read-back confirmed deployment ID, worker version ID, three service bindings, and workers.dev enabled.
+- [x] Cloudflare Worker `gaia-nexus-hyperlink-mesh` deployed as v1.0.2 with 100% traffic assignment and workers.dev enabled.
+- [x] Cloudflare API read-back confirmed v1.0.2 deployment ID, worker version ID, three service bindings, and workers.dev enabled.
 - [x] Existing Cloudflare Workers and route inventory inspected; no existing production route or secret was modified.
 - [x] HNM edge-runtime source PR #77 merged after all five PR workflows passed.
+- [x] HNM edge v1.0.2 smoke workflow passed health, registry, and all three upstream probes.
 
 ## Active / blocked
 
-- [ ] Run external smoke checks against `/health`, `/v1/registry`, and `/v1/upstream/status`.
-- [ ] Record upstream health results for the capability gateway, message bus, and SOS mesh.
+- [x] External smoke checks passed for `/health`, `/v1/registry`, and `/v1/upstream/status` on HNM Worker v1.0.2.
+- [x] All three upstream health probes passed: capability gateway, message bus, and SOS mesh.
 - [x] Post-merge main CI for edge-runtime source PR #77 passed: edge syntax validation, production-gate contracts, I/O-KOMPRESS conformance, and CRYPTIC CI.
 - [ ] Restore NEXUS GitHub Actions runner availability and rerun full repository CI.
 
