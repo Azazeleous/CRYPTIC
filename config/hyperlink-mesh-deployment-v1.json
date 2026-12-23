@@ -1,10 +1,10 @@
 {
   "schemaVersion": "hnm-cloudflare-deployment-receipt/1",
   "worker": "gaia-nexus-hyperlink-mesh",
-  "version": "1.0.0",
-  "deploymentId": "2d34bafd-04c1-4c99-9ca4-0e831ecfba2d",
-  "workerVersionId": "cf6f1f83-79d6-43c9-a122-d55cb9c4516c",
-  "deployedAt": "2026-12-23T04:13:49.231242Z",
+  "version": "1.0.1",
+  "deploymentId": "b95d86a8-489c-4865-bf41-56a3a71e2e74",
+  "workerVersionId": "e62447c8-b7e9-47c2-883d-6d927e30376f",
+  "deployedAt": "2026-12-23T04:21:02.496166Z",
   "workersDevUrl": "https://gaia-nexus-hyperlink-mesh.saytyarnornglorei.workers.dev",
   "trafficPercentage": 100,
   "serviceBindings": [
@@ -16,10 +16,10 @@
     "scriptUpload": "confirmed",
     "deploymentAssignment": "100-percent-confirmed",
     "bindings": "read-back-confirmed",
+    "workersDevSubdomain": "enabled-confirmed-by-cloudflare-api",
     "externalHealthCheck": "pending-external-client",
     "upstreamHealthCheck": "pending-external-client",
-    "productionVerified": false,
-    "workersDevSubdomain": "enabled-confirmed-by-cloudflare-api"
+    "productionVerified": false
   },
   "policy": {
     "readOnly": true,

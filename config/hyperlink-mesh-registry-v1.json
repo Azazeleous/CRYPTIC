@@ -109,9 +109,9 @@
   ],
   "discoveredNotYetRegistered": [],
   "nodeCapabilities": "not-yet-inspected",
-  "runtimeDelivery": "not-verified",
+  "runtimeDelivery": "edge registry and upstream-health facade deployed; cross-repository capability delivery not verified",
   "capabilityExchange": "not-implemented",
-  "productionStatus": "not-claimed",
+  "productionStatus": "edge-runtime-deployed; full-network-production-verification-pending",
   "controlPlane": {
     "implementation": "src/hyperlink_mesh.py",
     "tests": "tests/unit/test_hyperlink_mesh.py",
@@ -127,8 +127,8 @@
     "ciHead": "63e0e083073a7beb41bd03024e0a48370d842607",
     "ciStatus": "post-merge-main-ci-success",
     "edgeRuntime": "gaia-nexus-hyperlink-mesh",
-    "edgeRuntimeDeployment": "2d34bafd-04c1-4c99-9ca4-0e831ecfba2d",
-    "edgeRuntimeVerification": "Cloudflare deployment v1.0.0 and service bindings confirmed; external health checks pending",
+    "edgeRuntimeDeployment": "b95d86a8-489c-4865-bf41-56a3a71e2e74",
+    "edgeRuntimeVerification": "v1.0.1 deployed, 100-percent traffic, workers.dev and service bindings confirmed; external health checks pending",
     "edgeRuntimeVersion": "1.0.1"
   },
   "runtimeServices": [
@@ -137,9 +137,9 @@
       "provider": "cloudflare-workers",
       "worker": "gaia-nexus-hyperlink-mesh",
       "version": "1.0.1",
-      "deploymentId": "2d34bafd-04c1-4c99-9ca4-0e831ecfba2d",
-      "workerVersionId": "cf6f1f83-79d6-43c9-a122-d55cb9c4516c",
-      "deployedAt": "2026-12-23T04:13:49.231242Z",
+      "deploymentId": "b95d86a8-489c-4865-bf41-56a3a71e2e74",
+      "workerVersionId": "e62447c8-b7e9-47c2-883d-6d927e30376f",
+      "deployedAt": "2026-12-23T04:21:02.496166Z",
       "url": "https://gaia-nexus-hyperlink-mesh.saytyarnornglorei.workers.dev",
       "trafficPercentage": 100,
       "serviceBindings": [
@@ -153,7 +153,7 @@
       ],
       "remoteCodeExecution": false,
       "customDomainRouteAdded": false,
-      "status": "v1.0.0-deployed; v1.0.1-source-refresh-pending"
+      "status": "deployed-v1.0.1-pending-external-smoke-verification"
     }
   ],
   "registeredNodes": [

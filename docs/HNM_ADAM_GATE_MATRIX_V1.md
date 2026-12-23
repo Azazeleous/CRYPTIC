@@ -4,33 +4,6 @@
 
 Repository presence and manifest merge establish identity only. They do not authorize callable capabilities or remote execution. All capability routing remains deny-by-default.
 
-```
-DISCOVERED
-   |
-   v
-MANIFEST VALIDATION --> OWNER-APPROVED MERGE
-   |                         |
-   +-------------------------+
-              v
-       ADAM FIVE-GATE CHECK
-              |
-      +-------+-------+
-      |               |
-     DENY            ADMIT
-      |               |
- QUARANTINE      INTEGRATION TEST
-                      |
-                 RECEIPT VERIFY
-                      |
-                 OWNER REVIEW
-                      |
-                 POST-MERGE CI
-                      |
-                 RUNTIME PROOF
-                      |
-              PRODUCTION VERIFIED
-```
-
 ## ADAM predicates
 
 `ADMIT(x) = A(x) AND C(x) AND V(x) AND B(x) AND P(x)`
@@ -43,14 +16,14 @@ MANIFEST VALIDATION --> OWNER-APPROVED MERGE
 | Boundary | No arbitrary code execution, no secret propagation, least privilege, sandbox boundary, and explicit network policy |
 | Provenance/privacy | Source repository, commit, manifest digest, event ID, receipt ID, timestamps, retention policy, and data minimization |
 
-Missing, false, stale, or unverifiable evidence is DENY. The parent node inherits the strictest required child state.
+Missing, false, stale, or unverifiable evidence is DENY.
 
 ## Repository node status
 
 | Node | Manifest state | Verification | Callable capabilities |
 |---|---|---|---|
 | Azazeleous/CRYPTIC | Canonical HNM control plane merged | Post-merge CI passed | Metadata-only route resolver; no remote invocation |
-| machackabook/NEXUS | Manifest merged | Manual schema validation passed; Actions runner unavailable | None |
+| machackabook/NEXUS | Manifest merged | Manual schema validation; Actions runner unavailable | None |
 | NexusCryptic/NEXUS_Protocol | Manifest merged | Dedicated HNM manifest CI passed | None |
 | NexusCryptic/The-Ledger | Manifest merged | Dedicated HNM manifest CI passed | None |
 | Azazeleous/Cryptic-Core-Computation | Manifest merged | Dedicated HNM manifest CI passed | None |
@@ -62,18 +35,19 @@ All six node manifests remain `lifecycle=discovered`, `verification=unknown`, wi
 ## Cloudflare edge runtime
 
 - Worker: `gaia-nexus-hyperlink-mesh`
-- v1.0.0 deployed with 100% traffic assignment.
-- Cloudflare API read-back confirmed service bindings to `cryptic-capability-gateway`, `cryptic-message-bus`, and `cryptic-sos-mesh`.
+- Version: `1.0.1`, deployed with 100% traffic assignment.
+- workers.dev exposure enabled; preview URLs disabled.
+- Cloudflare API read-back confirmed service bindings to the capability gateway, message bus, and SOS mesh.
 - Read-only endpoints expose health, registry, nodes, graph, and sanitized upstream status.
-- v1.0.1 registry refresh is pending source PR and redeployment.
 - External HTTP smoke checks and upstream response checks remain pending.
 
 ## CI evidence
 
 - CRYPTIC HNM control-plane PR passed all five workflows before merge.
-- CRYPTIC main post-merge CI passed: CRYPTIC CI, HNM contract validation, I/O-KOMPRESS conformance, and production-gate contracts.
+- CRYPTIC main post-merge CI passed for the control-plane baseline.
+- Edge-runtime source PR #77 passed all five PR workflows before merge, including Node syntax validation and Linux/Windows checks.
 - Five child repository manifest PRs passed their dedicated HNM manifest-validation workflows.
-- NEXUS manifest PR merged only after manual schema validation because GitHub could not provision a runner for its Actions jobs; this exception is documented and does not certify NEXUS application CI.
+- NEXUS manifest PR merged after manual schema validation because GitHub could not provision a runner for its Actions jobs; this exception does not certify NEXUS application CI.
 
 ## Still blocked
 
