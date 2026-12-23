@@ -27,6 +27,7 @@
 - [ ] Complete paginated repository and project inventory, including inaccessible/private scopes and project ownership reconciliation.
 - [ ] Inspect each registered repository's real API and dependency contracts before advertising callable capabilities.
 - [ ] Define per-capability request/response schemas, API compatibility, permissions, limits, and data classification.
+- [ ] Remediate the Origin-only token-mint boundary in the existing gateway and bus; Origin is not workload authentication. Add Access service tokens, mTLS, or a rotated secret-backed service identity before HNM can dispatch.
 - [ ] Implement authenticated capability exchange, replay protection, idempotent event delivery, bounded retries, dead-letter handling, and signed receiver receipts.
 - [ ] Add independent receipt verification and immutable provenance records.
 - [ ] Run authorized cross-repository end-to-end delivery tests and capture evidence.

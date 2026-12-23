@@ -7,7 +7,7 @@
     "currentProtocol": "nexus-mesh/2",
     "eventType": "nexus_mesh_update",
     "deliverySemantics": "best-effort-dispatch-with-receiver-receipts",
-    "capabilityExchange": "not-implemented"
+    "capabilityExchange": "blocked-pending-workload-authentication-hardening"
   },
   "policy": {
     "repositoryHistory": "preserve",
@@ -163,5 +163,11 @@
     "Azazeleous/Cryptic-Core-Computation",
     "IAMCrypticNexus/QuantumFramework",
     "IAMCrypticNexus/Gaia_The_Nexus_Generation"
-  ]
+  ],
+  "securityFindings": {
+    "tokenMintBoundary": "origin-allowlist-is-not-workload-authentication",
+    "hnmUsage": "read-only-upstream-health-only",
+    "dispatchEnabled": false,
+    "remediationDocument": "docs/HNM_SECURITY_FINDINGS_V1.md"
+  }
 }
