@@ -22,11 +22,11 @@
     "privateDispatchTargetIds": 6,
     "completeness": "connected-owner-inventory-enumerated; scope reconciliation partial",
     "notes": [
-      "Connected owner-affiliation listings were enumerated for the available Azazeleous, Machackabook, and IAMCrypticNexus accounts; full technical inventory and private-project reconciliation remain partial.",
-      "The configured dispatch scope remains the existing 18 public targets and 6 private repository IDs; no new receiver was added to dispatch.",
-      "Five manifest-only node registrations were merged after their dedicated HNM manifest validation workflows passed.",
-      "machackabook/NEXUS registration remains blocked because its HNM manifest workflow and existing repository workflows report failures; no merge was performed.",
-      "The Crypticmetaverse account did not expose an eligible repository-listing connection in this pass."
+      "Six node identity manifests are merged into their respective repositories; all six advertise no callable capabilities or endpoints.",
+      "Five repositories passed the dedicated HNM manifest-validation workflow before merge.",
+      "machackabook/NEXUS manifest passed manual validation against the pinned schema; GitHub Actions jobs could not acquire a hosted runner (runner_id 0, no steps), so repository CI remains an operational issue.",
+      "The configured dispatch scope remains the existing 18 public targets and 6 private repository IDs; no new dispatch targets were added.",
+      "The connected-owner inventory is enumerated for available Azazeleous, Machackabook, and IAMCrypticNexus accounts; private scope and full technical inventory remain partial."
     ]
   },
   "configuredNodes": [
@@ -107,12 +107,7 @@
       "inspection": "fetched-and-read"
     }
   ],
-  "discoveredNotYetRegistered": [
-    {
-      "repository": "machackabook/NEXUS",
-      "reason": "manifest PR #19 blocked by failed HNM manifest validation and existing repository CI; https://github.com/machackabook/NEXUS/pull/19"
-    }
-  ],
+  "discoveredNotYetRegistered": [],
   "nodeCapabilities": "not-yet-inspected",
   "runtimeDelivery": "not-verified",
   "capabilityExchange": "not-implemented",
@@ -158,10 +153,11 @@
       ],
       "remoteCodeExecution": false,
       "customDomainRouteAdded": false,
-      "status": "v1.0.0-deployed; v1.0.1-registry-refresh-pending"
+      "status": "v1.0.0-deployed; v1.0.1-source-refresh-pending"
     }
   ],
   "registeredNodes": [
+    "machackabook/NEXUS",
     "NexusCryptic/NEXUS_Protocol",
     "NexusCryptic/The-Ledger",
     "Azazeleous/Cryptic-Core-Computation",
