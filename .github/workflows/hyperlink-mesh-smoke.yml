@@ -1,0 +1,62 @@
+name: Hyperlink Mesh production smoke verification
+
+on:
+  pull_request:
+    paths:
+      - "cloudflare/hyperlink-mesh/worker.js"
+      - "config/hyperlink-mesh-deployment-v1.json"
+      - ".github/workflows/hyperlink-mesh-smoke.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "cloudflare/hyperlink-mesh/worker.js"
+      - "config/hyperlink-mesh-deployment-v1.json"
+      - ".github/workflows/hyperlink-mesh-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HNM_BASE_URL: https://gaia-nexus-hyperlink-mesh.saytyarnornglorei.workers.dev
+    steps:
+      - name: Verify public HNM health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          body="$(curl --fail --silent --show-error --max-time 20 "$HNM_BASE_URL/health")"
+          python -c 'import json,sys; d=json.loads(sys.argv[1]); assert d.get("status") == "ok", d; assert d.get("service") == "gaia-nexus-hyperlink-mesh", d; print("HNM health: OK")' "$body"
+      - name: Verify public registry contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          body="$(curl --fail --silent --show-error --max-time 20 "$HNM_BASE_URL/v1/registry")"
+          python -c 'import json,sys; d=json.loads(sys.argv[1]); assert d.get("networkId") == "gaia-nexus", d; assert len(d.get("nodes", [])) >= 10, d; assert d.get("security", {}).get("remoteCodeExecution") is False, d; print("HNM registry: OK")' "$body"
+      - name: Verify all bound upstream health probes
+        shell: bash
+        run: |
+          set -euo pipefail
+          body="$(curl --fail --silent --show-error --max-time 30 "$HNM_BASE_URL/v1/upstream/status")"
+          python - <<'PY' "$body"
+          import json, sys
+          data = json.loads(sys.argv[1])
+          upstreams = data.get("upstreams", {})
+          expected = {"capabilityGateway", "messageBus", "sosMesh"}
+          if set(upstreams) != expected:
+              raise SystemExit(f"Unexpected upstream set: {sorted(upstreams)}")
+          failures = {
+              name: result
+              for name, result in upstreams.items()
+              if result.get("reachable") is not True
+              or result.get("httpStatus") != 200
+              or result.get("applicationStatus") != "ok"
+          }
+          if failures:
+              raise SystemExit(f"Upstream health failure: {json.dumps(failures, sort_keys=True)}")
+          print("All three HNM upstream health probes: OK")
+          PY
