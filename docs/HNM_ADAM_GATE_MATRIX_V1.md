@@ -60,3 +60,8 @@ All six node manifests remain `lifecycle=discovered`, `verification=unknown`, wi
 - Deployment targets and owner approvals for each executable project component.
 
 No node is marked `PRODUCTION_VERIFIED` by this matrix.
+
+
+## Security finding blocking dispatch
+
+Source inspection found that the existing capability gateway and message bus token-mint routes rely on an allowed `Origin` header. Origin is caller-controlled by non-browser clients and is not workload authentication. HNM therefore uses service bindings only for read-only status probes and does not mint tokens, publish messages, submit envelopes, or invoke capabilities. Additive service authentication, principal-bound scopes, replay protection, and independent signed receipts are mandatory before dispatch can be enabled. See `docs/HNM_SECURITY_FINDINGS_V1.md`.
