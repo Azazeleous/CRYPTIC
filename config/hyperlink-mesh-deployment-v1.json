@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "hnm-cloudflare-deployment-receipt/1",
+  "worker": "gaia-nexus-hyperlink-mesh",
+  "version": "1.0.0",
+  "deploymentId": "2d34bafd-04c1-4c99-9ca4-0e831ecfba2d",
+  "workerVersionId": "cf6f1f83-79d6-43c9-a122-d55cb9c4516c",
+  "deployedAt": "2026-12-23T04:13:49.231242Z",
+  "workersDevUrl": "https://gaia-nexus-hyperlink-mesh.saytyarnornglorei.workers.dev",
+  "trafficPercentage": 100,
+  "serviceBindings": [
+    "cryptic-capability-gateway",
+    "cryptic-message-bus",
+    "cryptic-sos-mesh"
+  ],
+  "verification": {
+    "scriptUpload": "confirmed",
+    "deploymentAssignment": "100-percent-confirmed",
+    "bindings": "read-back-confirmed",
+    "externalHealthCheck": "pending",
+    "upstreamHealthCheck": "pending",
+    "productionVerified": false
+  },
+  "policy": {
+    "readOnly": true,
+    "remoteCodeExecution": false,
+    "secretMaterialExposed": false,
+    "customDomainRouteAdded": false
+  }
+}
