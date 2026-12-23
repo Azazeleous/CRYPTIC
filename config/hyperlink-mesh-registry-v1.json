@@ -1,7 +1,7 @@
 {
   "schemaVersion": "hyperlink-mesh-registry/1",
   "meshId": "gaia-nexus-hyperlink-mesh",
-  "meshVersion": "1.0.1",
+  "meshVersion": "1.0.2",
   "canonicalSource": "Azazeleous/CRYPTIC",
   "transport": {
     "currentProtocol": "nexus-mesh/2",
@@ -129,9 +129,10 @@
     "edgeRuntime": "gaia-nexus-hyperlink-mesh",
     "edgeRuntimeDeployment": "b95d86a8-489c-4865-bf41-56a3a71e2e74",
     "edgeRuntimeVerification": "v1.0.1 deployed, 100-percent traffic, workers.dev and service bindings confirmed; external health checks pending",
-    "edgeRuntimeVersion": "1.0.1",
+    "edgeRuntimeVersion": "1.0.2",
     "edgeRuntimeSourceCommit": "6dfa1bf51c72adb4c0a761ecb8c52a9e89b7ff72",
-    "edgeRuntimePostMergeCi": "success"
+    "edgeRuntimePostMergeCi": "success",
+    "edgeRuntimeSecurityPolicy": "dispatch-disabled-until-workload-authentication-and-replay-protection-pass"
   },
   "runtimeServices": [
     {
