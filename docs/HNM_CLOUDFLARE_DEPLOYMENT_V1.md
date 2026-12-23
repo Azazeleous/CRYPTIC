@@ -4,10 +4,11 @@
 
 - Worker: `gaia-nexus-hyperlink-mesh`
 - Provider: Cloudflare Workers
-- Version: `1.0.1`
-- Deployment ID: `b95d86a8-489c-4865-bf41-56a3a71e2e74`
-- Worker version ID: `e62447c8-b7e9-47c2-883d-6d927e30376f`
-- Deployed: `2026-12-23T04:21:02.496166Z`
+- Version: `1.0.2`
+- Deployment ID: `a0771178-f6f0-4c7a-a658-e053b60b9dc0`
+- Worker version ID: `dc11cc5b-6223-46ba-9291-b92d4788b1a7`
+- Source merge commit: `1b51f128a9d75e2aa3db43b1bb19802058dce588`
+- Deployed: `2026-12-23T04:27:22.362329Z`
 - Traffic assignment: 100%
 - Workers.dev URL: https://gaia-nexus-hyperlink-mesh.saytyarnornglorei.workers.dev
 - Workers.dev exposure: enabled; preview URLs remain disabled.
@@ -21,17 +22,26 @@
 - `GET /v1/nodes` — node inventory.
 - `GET /v1/upstream/status` — invokes only the three upstream health/status paths through Cloudflare service bindings and returns sanitized status metadata.
 
-All other methods are rejected. This Worker does not expose secrets, execute repository code, invoke project capabilities, or mutate the registry.
+All other methods are rejected. This Worker does not expose secrets, execute repository code, invoke project capabilities, or mutate the registry. The registry explicitly declares dispatch disabled and capability exchange blocked pending workload-authentication hardening.
+
+## Live smoke verification
+
+GitHub Actions workflow `HNM upstream health verification`, run `51247055643`, completed successfully against the deployed workers.dev URL:
+- `GET /health` passed.
+- `GET /v1/registry` passed.
+- Capability gateway health probe passed.
+- Message bus health probe passed.
+- SOS mesh health probe passed.
+
+The smoke run used the deployed v1.0.2 Worker after Cloudflare confirmed the 100% deployment assignment and bindings.
 
 ## Integration boundary
 
-The HNM edge service is deployed and its service bindings are configured. The repository transport remains `nexus-mesh/2` receipt-only. Six repository identity manifests are merged; all six remain non-callable until capability contracts and independent ADAM evidence are complete. The sequence anchor remains dormant because signing and validator trust configuration is not established.
+Six repository identity manifests are merged; all six remain non-callable until capability contracts and independent ADAM evidence are complete. The sequence anchor remains dormant because signing and validator trust configuration is not established. The current repository-dispatch protocol remains receipt-only.
 
-## Verification status
+## Production status
 
-Cloudflare confirmed the Worker script, deployment ID, active version, 100% traffic assignment, workers.dev exposure, and all three service bindings. External HTTP smoke verification and upstream response checks are still pending; therefore this is **deployed, not yet PRODUCTION_VERIFIED**.
-
-The available web/runtime inspection path in this session could not complete an external HTTP request to the workers.dev hostname. A client-side smoke check is required before promoting the service to production-verified.
+The HNM read-only edge service is **deployed and smoke-verified**. The full multi-project capability network is **not yet PRODUCTION_VERIFIED**: workload authentication, principal-bound scopes, replay protection, signed receipts, end-to-end delivery, per-node ADAM evidence, and rollback testing remain required.
 
 ## Reproduction
 
