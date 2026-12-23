@@ -151,6 +151,34 @@
     "remoteExecution": false,
     "endpointInvocation": false,
     "ciHead": "29ccab08d108ceb988629377a83d2f9faf397bbd",
-    "ciStatus": "all-five-workflows-success"
-  }
+    "ciStatus": "all-five-workflows-success",
+    "edgeRuntime": "gaia-nexus-hyperlink-mesh",
+    "edgeRuntimeDeployment": "2d34bafd-04c1-4c99-9ca4-0e831ecfba2d",
+    "edgeRuntimeVerification": "deployment-and-bindings-confirmed; external-health-pending"
+  },
+  "runtimeServices": [
+    {
+      "serviceId": "hnm.edge",
+      "provider": "cloudflare-workers",
+      "worker": "gaia-nexus-hyperlink-mesh",
+      "version": "1.0.0",
+      "deploymentId": "2d34bafd-04c1-4c99-9ca4-0e831ecfba2d",
+      "workerVersionId": "cf6f1f83-79d6-43c9-a122-d55cb9c4516c",
+      "deployedAt": "2026-12-23T04:13:49.231242Z",
+      "url": "https://gaia-nexus-hyperlink-mesh.saytyarnornglorei.workers.dev",
+      "trafficPercentage": 100,
+      "serviceBindings": [
+        "cryptic-capability-gateway",
+        "cryptic-message-bus",
+        "cryptic-sos-mesh"
+      ],
+      "capabilities": [
+        "registry.read",
+        "upstream.health"
+      ],
+      "remoteCodeExecution": false,
+      "customDomainRouteAdded": false,
+      "status": "deployed-pending-external-smoke-verification"
+    }
+  ]
 }
