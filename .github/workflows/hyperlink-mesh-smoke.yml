@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           body="$(curl --fail --silent --show-error --max-time 20 "$HNM_BASE_URL/v1/registry")"
-          python -c 'import json,sys; d=json.loads(sys.argv[1]); assert d.get("networkId") == "gaia-nexus", d; assert len(d.get("nodes", [])) >= 10, d; assert d.get("security", {}).get("remoteCodeExecution") is False, d; print("HNM registry: OK")' "$body"
+          python -c 'import json,sys; d=json.loads(sys.argv[1]); assert d.get("networkId") == "gaia-nexus", d; assert len(d.get("nodes", [])) >= 10, d; assert d.get("controlPlane", {}).get("remoteCodeExecution") is False, d; assert d.get("security", {}).get("publicRoutesReadOnly") is True, d; print("HNM registry: OK")' "$body"
       - name: Verify all bound upstream health probes
         shell: bash
         run: |
