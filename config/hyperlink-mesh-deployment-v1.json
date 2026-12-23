@@ -27,5 +27,16 @@
     "secretMaterialExposed": false,
     "customDomainRouteAdded": false
   },
-  "workersDevEnabled": true
+  "workersDevEnabled": true,
+  "sourceCommit": "6dfa1bf51c72adb4c0a761ecb8c52a9e89b7ff72",
+  "postMergeCi": {
+    "status": "success",
+    "workflows": [
+      "Hyperlink Mesh edge runtime validation",
+      "CRYPTIC production gate contracts",
+      "I/O-KOMPRESS conformance",
+      "CRYPTIC CI"
+    ],
+    "commit": "6dfa1bf51c72adb4c0a761ecb8c52a9e89b7ff72"
+  }
 }
