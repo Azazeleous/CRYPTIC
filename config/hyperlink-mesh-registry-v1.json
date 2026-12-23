@@ -20,11 +20,14 @@
     "sourceFile": "config/nexus-project-scope.json",
     "publicDispatchTargets": 18,
     "privateDispatchTargetIds": 6,
-    "completeness": "partial",
+    "completeness": "connected-owner-inventory-enumerated; scope reconciliation partial",
     "notes": [
-      "Connected GitHub repository discovery returned 100 repositories for the Machackabook account on the first page; pagination remains.",
-      "Crypticmetaverse account returned no accessible repositories through the connected integration.",
-      "Additional discovered repositories not yet included in dispatch scope are listed separately."
+      "The Machackabook owner-affiliation listing returned 100 repositories on page offset 0 and no additional repositories at offset 100.",
+      "The Azazeleous owner-affiliation listing returned 14 repositories.",
+      "The IAMCrypticNexus owner-affiliation listing returned 2 repositories.",
+      "The Crypticmetaverse account did not expose an eligible repository-listing connection in this pass.",
+      "The configured dispatch scope remains the existing 18 public targets and 6 private repository IDs; newly discovered repositories were not added to dispatch.",
+      "Six manifest-only node registration pull requests were opened; all nodes remain discovered, unverified, with empty capability and endpoint lists."
     ]
   },
   "configuredNodes": [
@@ -107,20 +110,47 @@
   ],
   "discoveredNotYetRegistered": [
     {
+      "repository": "Azazeleous/Cryptic-Core-Computation",
+      "reason": "manifest-only registration proposed; draft PR https://github.com/Azazeleous/Cryptic-Core-Computation/pull/1"
+    },
+    {
       "repository": "IAMCrypticNexus/QuantumFramework",
-      "reason": "visible in connected GitHub inventory; not present in current dispatch scope"
+      "reason": "manifest-only registration proposed; draft PR https://github.com/IAMCrypticNexus/QuantumFramework/pull/1"
     },
     {
       "repository": "IAMCrypticNexus/Gaia_The_Nexus_Generation",
-      "reason": "visible in connected GitHub inventory; not present in current dispatch scope"
+      "reason": "manifest-only registration proposed; draft PR https://github.com/IAMCrypticNexus/Gaia_The_Nexus_Generation/pull/1"
     },
     {
-      "repository": "Azazeleous/Cryptic-Core-Computation",
-      "reason": "visible in connected GitHub inventory; not present in current dispatch scope"
+      "repository": "machackabook/NEXUS",
+      "reason": "node manifest proposed; draft PR https://github.com/machackabook/NEXUS/pull/19"
+    },
+    {
+      "repository": "NexusCryptic/NEXUS_Protocol",
+      "reason": "node manifest proposed; draft PR https://github.com/NexusCryptic/NEXUS_Protocol/pull/4"
+    },
+    {
+      "repository": "NexusCryptic/The-Ledger",
+      "reason": "node manifest proposed; draft PR https://github.com/NexusCryptic/The-Ledger/pull/12"
     }
   ],
   "nodeCapabilities": "not-yet-inspected",
   "runtimeDelivery": "not-verified",
   "capabilityExchange": "not-implemented",
-  "productionStatus": "not-claimed"
+  "productionStatus": "not-claimed",
+  "controlPlane": {
+    "implementation": "src/hyperlink_mesh.py",
+    "tests": "tests/unit/test_hyperlink_mesh.py",
+    "workflow": ".github/workflows/hyperlink-mesh-contracts.yml",
+    "features": [
+      "draft-2020-12-manifest-validation",
+      "adam-five-gate-default-deny",
+      "capability-route-resolution-metadata-only",
+      "canonical-json-sha256-idempotency-key"
+    ],
+    "remoteExecution": false,
+    "endpointInvocation": false,
+    "ciHead": "29ccab08d108ceb988629377a83d2f9faf397bbd",
+    "ciStatus": "all-five-workflows-success"
+  }
 }
