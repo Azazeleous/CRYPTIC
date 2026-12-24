@@ -101,3 +101,17 @@ The four-lane plan exposes distinct per-lane tickets, explicit shadow_of
 relationships, disjoint compute ranges, and reversible residue-route metadata.
 verify_lane_plan recomputes the expected plan from the original request and
 rejects altered tickets, route metadata, lane roles, or range boundaries.
+
+
+## CARRYTRACE affine-XOR inverse admission
+
+The additive `src/mining/carrytrace.py` module provides uint32 modular inversion, exact affine-XOR inverse synthesis, sample round-trip receipts, and the four-gate admission predicate:
+
+`ADMIT(F^-1) = B AND P AND D AND V`
+
+- **B:** bijectivity over the declared uint32 domain; for this affine map, the multiplier must be odd.
+- **P:** normalized parameters `a`, `b`, and `k` are retained in the evidence receipt.
+- **D:** inverse operation order is preserved: remove XOR mask, subtract `b`, multiply by `a^-1`.
+- **V:** round-trip samples pass independently.
+
+This is an auxiliary reversible framing/metadata primitive. It MUST NOT modify canonical block headers, nonce bytes, SHA-256d preimages, targets, consensus serialization, or the probability model of proof of work. A CARRYTRACE admission receipt is not a mining result, target hit, block validation, or submission authorization. Tests live in `tests/test_carrytrace_inverse.py`.
