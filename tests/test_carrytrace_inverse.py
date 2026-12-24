@@ -46,10 +46,6 @@ class CarryTraceAffineXorTests(unittest.TestCase):
         self.assertFalse(receipt["passed"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_unified_mining_receipt_attachment(self):
         from mining.unified_engine import MiningReceipt, UnifiedMiningEngine
 
@@ -70,3 +66,7 @@ if __name__ == "__main__":
         attached = UnifiedMiningEngine._attach_carrytrace(base, admission)
         self.assertTrue(attached.metrics["carrytrace_inverse_admission"]["admitted"])
         self.assertEqual(attached.metrics["carrytrace_inverse_admission"]["status"], "ADMITTED")
+
+
+if __name__ == "__main__":
+    unittest.main()
