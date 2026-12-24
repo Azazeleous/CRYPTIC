@@ -84,3 +84,19 @@ __all__ = [
     "phase_space_parameters",
     "verify_symplectic_schedule",
 ]
+
+from .carrytrace import (
+    MASK32 as CARRYTRACE_MASK32,
+    MOD32 as CARRYTRACE_MOD32,
+    inverse32 as carrytrace_inverse32,
+    synthesize_affine_xor_inverse,
+    verify_inverse as verify_carrytrace_inverse,
+    admit_inverse as admit_carrytrace_inverse,
+    admit_affine_xor,
+)
+
+__all__ += [
+    "CARRYTRACE_MASK32", "CARRYTRACE_MOD32", "carrytrace_inverse32",
+    "synthesize_affine_xor_inverse", "verify_carrytrace_inverse",
+    "admit_carrytrace_inverse", "admit_affine_xor",
+]
