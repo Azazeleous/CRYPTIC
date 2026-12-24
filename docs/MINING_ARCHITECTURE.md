@@ -115,3 +115,8 @@ The additive `src/mining/carrytrace.py` module provides uint32 modular inversion
 - **V:** round-trip samples pass independently.
 
 This is an auxiliary reversible framing/metadata primitive. It MUST NOT modify canonical block headers, nonce bytes, SHA-256d preimages, targets, consensus serialization, or the probability model of proof of work. A CARRYTRACE admission receipt is not a mining result, target hit, block validation, or submission authorization. Tests live in `tests/test_carrytrace_inverse.py`.
+
+
+### UnifiedMiningEngine receipt integration
+
+When a caller supplies the optional `carrytrace={a, b, k, samples}` argument to `UnifiedMiningEngine.mine(...)`, the engine synthesizes and verifies the inverse before starting the selected mining profile. A failed admission rejects that optional transform request. A successful four-gate receipt is attached to the returned mining receipt and included in the ledger event's normalized request fingerprint. Omitting `carrytrace` leaves existing mining behavior unchanged.
