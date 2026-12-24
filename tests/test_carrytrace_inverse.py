@@ -48,3 +48,25 @@ class CarryTraceAffineXorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_unified_mining_receipt_attachment(self):
+        from mining.unified_engine import MiningReceipt, UnifiedMiningEngine
+
+        _, _, admission = admit_affine_xor(**self.params, samples=self.samples)
+        base = MiningReceipt(
+            schema="CRYPTIC-MINING-RECEIPT/1",
+            profile_id="sha256d-80-v1",
+            status="no_candidate",
+            verified=True,
+            attempts=1,
+            elapsed_seconds=1.0,
+            hashes_per_second=1.0,
+            workers=1,
+            candidate=None,
+            verification={"valid": True},
+            metrics={},
+        )
+        attached = UnifiedMiningEngine._attach_carrytrace(base, admission)
+        self.assertTrue(attached.metrics["carrytrace_inverse_admission"]["admitted"])
+        self.assertEqual(attached.metrics["carrytrace_inverse_admission"]["status"], "ADMITTED")
