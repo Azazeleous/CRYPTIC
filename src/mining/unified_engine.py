@@ -159,8 +159,22 @@ class UnifiedMiningEngine:
         workers: int = 1,
         chunk_size: int = 50_000,
         schedule_profile: str = SCHEDULE_SEQUENTIAL,
+        carrytrace: Mapping[str, Any] | None = None,
         **inputs: Any,
     ) -> MiningReceipt:
+        carrytrace_receipt = None
+        if carrytrace is not None:
+            if not isinstance(carrytrace, Mapping):
+                raise MiningEngineError("carrytrace_config_must_be_mapping")
+            try:
+                _, _, carrytrace_receipt = admit_affine_xor(
+                    a=carrytrace["a"], b=carrytrace["b"], k=carrytrace["k"],
+                    samples=carrytrace["samples"],
+                )
+            except (KeyError, TypeError, ValueError) as exc:
+                raise MiningEngineError("carrytrace_inverse_admission_failed") from exc
+            if carrytrace_receipt.get("admitted") is not True:
+                raise MiningEngineError("carrytrace_inverse_not_admitted")
         if profile_id not in SUPPORTED_PROFILES:
             raise MiningEngineError("mining_profile_unsupported")
         if schedule_profile not in (SCHEDULE_SEQUENTIAL, SCHEDULE_SYMPLECTIC):
@@ -174,19 +188,32 @@ class UnifiedMiningEngine:
                 max_attempts=bound, workers=worker_count,
                 chunk_size=chunk_size, **inputs,
             )
+            receipt = self._attach_carrytrace(receipt, carrytrace_receipt)
             return self._commit_receipt(receipt, profile_id, bound, worker_count, schedule_profile, inputs)
         if profile_id == PROFILE_FOUR_LANE_SHA256:
             receipt = self._mine_four_lane(
                 max_attempts=bound, workers=min(worker_count, 4), **inputs,
             )
+            receipt = self._attach_carrytrace(receipt, carrytrace_receipt)
             return self._commit_receipt(receipt, profile_id, bound, min(worker_count, 4), schedule_profile, inputs)
         if worker_count != 1:
             raise MiningEngineError("hccgn_work_v1_requires_single_worker")
         receipt = self._mine_hccgn(
             max_attempts=bound, schedule_profile=schedule_profile, **inputs,
         )
+        receipt = self._attach_carrytrace(receipt, carrytrace_receipt)
         return self._commit_receipt(receipt, profile_id, bound, 1, schedule_profile, inputs)
 
+    @staticmethod
+    def _attach_carrytrace(
+        receipt: MiningReceipt, carrytrace_receipt: Mapping[str, Any] | None,
+    ) -> MiningReceipt:
+        """Attach auxiliary inverse evidence without changing consensus inputs."""
+        if carrytrace_receipt is None:
+            return receipt
+        metrics = dict(receipt.metrics)
+        metrics["carrytrace_inverse_admission"] = dict(carrytrace_receipt)
+        return replace(receipt, metrics=metrics)
 
     def _commit_receipt(
         self, receipt: MiningReceipt, profile_id: str, max_attempts: int,
