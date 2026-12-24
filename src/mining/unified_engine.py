@@ -175,6 +175,9 @@ class UnifiedMiningEngine:
                 raise MiningEngineError("carrytrace_inverse_admission_failed") from exc
             if carrytrace_receipt.get("admitted") is not True:
                 raise MiningEngineError("carrytrace_inverse_not_admitted")
+        receipt_inputs = dict(inputs)
+        if carrytrace is not None:
+            receipt_inputs["carrytrace"] = dict(carrytrace)
         if profile_id not in SUPPORTED_PROFILES:
             raise MiningEngineError("mining_profile_unsupported")
         if schedule_profile not in (SCHEDULE_SEQUENTIAL, SCHEDULE_SYMPLECTIC):
@@ -189,7 +192,7 @@ class UnifiedMiningEngine:
                 chunk_size=chunk_size, **inputs,
             )
             receipt = self._attach_carrytrace(receipt, carrytrace_receipt)
-            return self._commit_receipt(receipt, profile_id, bound, worker_count, schedule_profile, inputs)
+            return self._commit_receipt(receipt, profile_id, bound, worker_count, schedule_profile, receipt_inputs)
         if profile_id == PROFILE_FOUR_LANE_SHA256:
             receipt = self._mine_four_lane(
                 max_attempts=bound, workers=min(worker_count, 4), **inputs,
