@@ -1,6 +1,6 @@
 import unittest
 
-from mining.carrytrace import (
+from src.mining.carrytrace import (
     MASK32, admit_affine_xor, admit_inverse, inverse32,
     synthesize_affine_xor_inverse, verify_inverse,
 )
@@ -47,7 +47,7 @@ class CarryTraceAffineXorTests(unittest.TestCase):
 
 
     def test_unified_mining_receipt_attachment(self):
-        from mining.unified_engine import MiningReceipt, UnifiedMiningEngine
+        from src.mining.unified_engine import MiningReceipt, UnifiedMiningEngine
 
         _, _, admission = admit_affine_xor(**self.params, samples=self.samples)
         base = MiningReceipt(
