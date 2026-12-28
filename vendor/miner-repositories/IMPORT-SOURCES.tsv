@@ -1,0 +1,17 @@
+# NEXUS unified miner repository import
+# Target: Azazeleous/CRYPTIC
+# Strategy: full repository snapshots + complete source Git histories via git subtree.
+# Every source is isolated under vendor/miner-repositories/<owner>/<repo>.
+# Private sources require NEXUS_MERGE_TOKEN with read access.
+#
+# owner/repo | branch | visibility
+Azazeleous/The-Mint	main	public
+Azazeleous/Defi-	main	public
+Azazeleous/CVC	main	public
+machackabook/Cryptic	main	public
+machackabook/Cryptic-Nexus-Axis	main	public
+machackabook/Project-NexusCryptic	main	private
+machackabook/Gaia-The-Nexus-Generation	main	public
+machackabook/The-Pearl-of-The-Oasis	main	private
+Azazeleous/Graphing	main	public
+machackabook/Graphing	main	public
