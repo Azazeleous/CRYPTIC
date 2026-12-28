@@ -82,6 +82,7 @@ Required decision fields:
 - `requested_capabilities`
 - `granted_capabilities`
 - `denied_capabilities`
+- `environment_profile` (profile ID, profile version, and exact manifest digest)
 - `required_evidence_levels`
 - `evidence_refs`
 - `decision` (`ALLOW`, `DENY`, or `QUARANTINE`)
@@ -92,6 +93,8 @@ Required decision fields:
 - `policy_signature`
 
 The policy authority signs the policy and the decision. The verifier checks the signing key against an independently provisioned trust store and checks key status, validity interval, revocation, and policy version. A string naming an ADAM version is not a signature.
+
+**Decision schema compatibility:** `cryptic-adam-decision/v1` is retained as historical schema material but is not approved for runtime admission because it did not require evidence levels, evidence references, or an environment binding, and it permitted DENY/QUARANTINE decisions without reason codes. Use `schemas/crystalline/v2/adam-decision.schema.json` (`cryptic-adam-decision/v2`) for new decisions. V2 requires an exact environment manifest digest, required evidence levels, evidence references, and non-empty reason codes for DENY/QUARANTINE. The v2 schema still does not replace the policy evaluator or independent signature verifier.
 
 Permissions are capability-specific and least-privilege. An allow for source inspection does not imply permission to execute shell commands, access devices, mount filesystems, access networks, publish releases, or alter trust policy.
 
