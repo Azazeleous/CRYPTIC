@@ -1,7 +1,7 @@
 # Crystalline-Diamond / Molten-Platinum Security Topology
 
-**Status:** PROPOSED ARCHITECTURE / NOT YET RUNTIME-ENFORCED  
-**Architecture family:** CRYPTIC · GAIA · NEXUS · ADAM  
+**Status:** PROPOSED ARCHITECTURE / NOT YET RUNTIME-ENFORCED
+**Architecture family:** CRYPTIC · GAIA · NEXUS · ADAM
 **Scope:** Dual-loop admission, independent verification, controlled transformation, and externally anchored checkpoints.
 
 ## 1. Security objective
