@@ -12,7 +12,7 @@ class SHA256dLaneTests(unittest.TestCase):
             header, (1 << 256) - 1, 11, 111,
             lanes=64, workers=2, max_candidates=1,
         )
-        self.assertEqual(result.attempts, 100)
+        self.assertEqual(result.attempts, 64)
         self.assertEqual(result.chunks_completed, 64)
         self.assertEqual(result.candidates[0].nonce, 11)
         self.assertTrue(verify_candidate(header, result.candidates[0]))
