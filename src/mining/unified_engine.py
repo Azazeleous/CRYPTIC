@@ -18,7 +18,7 @@ from typing import Any, Callable, Mapping
 
 from mining.miner import mine_four_lane, verify_candidate as verify_four_lane
 from src.consensus.hccgn_work import HCCGNWorkHeader, mine_nonce, verify_proof
-from src.mining.sha256d import scan_nonce_range, verify_candidate as verify_sha256d
+from src.mining.sha256d import scan_nonce_lanes, verify_candidate as verify_sha256d
 from src.mining.symplectic import (
     SCHEDULE_SEQUENTIAL,
     SCHEDULE_SYMPLECTIC,
@@ -270,9 +270,9 @@ class UnifiedMiningEngine:
         if stop_nonce > (1 << 32):
             raise MiningEngineError("sha256d_nonce_range_overflow")
         started = time.perf_counter()
-        result = scan_nonce_range(
+        result = scan_nonce_lanes(
             header, target, start_nonce, stop_nonce,
-            workers=workers, chunk_size=chunk_size, optimized=True,
+            lanes=64, workers=workers, optimized=True,
             max_candidates=1,
         )
         candidates = []
@@ -300,6 +300,7 @@ class UnifiedMiningEngine:
             metrics={
                 "chunks_completed": result.chunks_completed,
                 "final_chunk_size": result.final_chunk_size,
+                "logical_lanes": 64,
                 "retained_candidate_count": len(candidates),
                 "nonce_range": [start_nonce, stop_nonce],
             },
