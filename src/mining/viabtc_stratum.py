@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .sha256d import scan_nonce_lanes, verify_candidate
+from .viabtc_api import ViaBTCAPIClient, ViaBTCAPIError
 
 DEFAULT_HOST = "btc.viabtc.io"
 DEFAULT_PORT = 3333
@@ -455,6 +456,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--host", default=os.getenv("VIABTC_HOST", DEFAULT_HOST))
     parser.add_argument("--port", type=int, default=int(os.getenv("VIABTC_PORT", str(DEFAULT_PORT))))
     parser.add_argument("--worker", default=os.getenv("VIABTC_WORKER"))
+    parser.add_argument("--api-key", default=os.getenv("VIABTC_API_KEY"))
+    parser.add_argument("--api-base-url", default=os.getenv("VIABTC_API_BASE_URL", "https://www.viabtc.net"))
+    parser.add_argument("--api-timeout", type=float, default=10.0)
     parser.add_argument("--password", default=os.getenv("VIABTC_WORKER_PASSWORD", "x"))
     parser.add_argument("--lanes", type=int, default=64)
     parser.add_argument("--workers", type=int, default=max(1, min(8, os.cpu_count() or 1)))
@@ -464,6 +468,32 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-hashes", type=int, default=0)
     parser.add_argument("--max-accepted-shares", type=int, default=0)
     args = parser.parse_args(argv)
+    if args.api_key:
+        try:
+            api = ViaBTCAPIClient(
+                args.api_key, base_url=args.api_base_url, timeout=args.api_timeout
+            )
+            account_data = api.get_account()
+            account = account_data.get("account", {})
+            account_name = account.get("account") if isinstance(account, dict) else None
+            pool_stats = api.get_hashrate("BTC")
+            print(json.dumps({
+                "event": "viabtc_api_authenticated",
+                "account": account_name,
+                "active_workers": pool_stats.get("active_workers"),
+                "inactive_workers": pool_stats.get("unactive_workers"),
+                "hashrate_10min": pool_stats.get("hashrate_10min"),
+                "hashrate_1hour": pool_stats.get("hashrate_1hour"),
+                "hashrate_24hour": pool_stats.get("hashrate_24hour"),
+            }), flush=True)
+            if not args.worker and account_name:
+                args.worker = account_name + ".cryptic01"
+        except ViaBTCAPIError as exc:
+            print(json.dumps({
+                "event": "viabtc_api_unavailable",
+                "reason": str(exc),
+                "hint": "Check the ViaBTC API IP whitelist and API key; Stratum still uses worker credentials.",
+            }), flush=True)
     if not args.worker:
         parser.error("set VIABTC_WORKER=userID.workerID or pass --worker")
     client = ViaBTCStratumClient(
