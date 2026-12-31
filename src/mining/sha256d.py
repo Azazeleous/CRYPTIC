@@ -273,6 +273,98 @@ def scan_nonce_range(
     )
 
 
+
+def _scan_lane(
+    header: bytes, target: int, start_nonce: int, count: int,
+    lane_id: int, lane_count: int, optimized: bool,
+    max_candidates: int | None,
+) -> tuple[list[Candidate], int]:
+    """Scan one disjoint arithmetic-progression lane."""
+    header = _validate_header(header)
+    target = _validate_target(target)
+    if not 0 <= lane_id < lane_count or lane_count < 1:
+        raise ValueError("lane assignment invalid")
+    prefix_state = hashlib.sha256()
+    prefix_state.update(header[:64])
+    suffix = header[64:76]
+    found: list[Candidate] = []
+    attempts = 0
+    ordinal = lane_id
+    while ordinal < count:
+        nonce = start_nonce + ordinal
+        if nonce >= UINT32_LIMIT:
+            raise ValueError("lane nonce exceeds uint32")
+        if optimized:
+            first_round = prefix_state.copy()
+            first_round.update(suffix)
+            first_round.update(struct.pack("<I", nonce))
+            digest = hashlib.sha256(first_round.digest()).digest()
+        else:
+            digest = double_sha256(serialize_header_with_nonce(header, nonce))
+        value = int.from_bytes(digest, "little")
+        attempts += 1
+        if value <= target:
+            found.append(Candidate(nonce, digest.hex(), value, target))
+            if max_candidates is not None and len(found) >= max_candidates:
+                break
+        ordinal += lane_count
+    return found, attempts
+
+
+def scan_nonce_lanes(
+    header: bytes, target: int, start_nonce: int, stop_nonce: int, *,
+    lanes: int = 64, workers: int = 1, optimized: bool = True,
+    max_candidates: int | None = None,
+) -> ScanResult:
+    """Scan a finite nonce window through non-overlapping logical lanes.
+
+    Lane i evaluates start_nonce+i, start_nonce+i+lanes, ... . The logical
+    lane count is independent of the physical process count, so 64 lanes can
+    be scheduled over fewer CPU workers without overlap or omissions.
+    """
+    header = _validate_header(header)
+    target = _validate_target(target)
+    _validate_range(start_nonce, stop_nonce)
+    if isinstance(lanes, bool) or not isinstance(lanes, int) or not 1 <= lanes <= 256:
+        raise ValueError("lanes must be an integer in [1, 256]")
+    if isinstance(workers, bool) or not isinstance(workers, int) or workers < 1:
+        raise ValueError("workers must be a positive integer")
+    if max_candidates is not None and (
+        isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or max_candidates < 1
+    ):
+        raise ValueError("max_candidates must be a positive integer or None")
+
+    count = stop_nonce - start_nonce
+    started = time.perf_counter()
+    if count == 0:
+        elapsed = max(time.perf_counter() - started, 1e-12)
+        return ScanResult(start_nonce, stop_nonce, 0, elapsed, 0.0, 0, 0, 0, ())
+
+    lane_count = min(lanes, count)
+    worker_count = min(workers, max(1, os.cpu_count() or 1), lane_count)
+    jobs = [
+        (header, target, start_nonce, count, lane, lane_count, optimized, max_candidates)
+        for lane in range(lane_count)
+    ]
+    if worker_count == 1:
+        results = [_scan_lane(*job) for job in jobs]
+    else:
+        with ProcessPoolExecutor(max_workers=worker_count) as executor:
+            results = list(executor.map(_scan_lane, *zip(*jobs)))
+
+    candidates = [candidate for found, _ in results for candidate in found]
+    attempts = sum(done for _, done in results)
+    elapsed = max(time.perf_counter() - started, 1e-12)
+    # If max_candidates is requested, retain the earliest nonce globally.
+    candidates.sort(key=lambda item: item.nonce)
+    if max_candidates is not None:
+        candidates = candidates[:max_candidates]
+    return ScanResult(
+        start_nonce, stop_nonce, attempts, elapsed, attempts / elapsed,
+        worker_count, lane_count, lane_count,
+        tuple(candidates),
+    )
+
 def _parse_int(value: str) -> int:
     return int(value, 0)
 
