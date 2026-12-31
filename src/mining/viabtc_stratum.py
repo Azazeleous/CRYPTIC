@@ -216,8 +216,6 @@ class ViaBTCStratumClient:
             raise StratumError("subscribe_response_missing_extranonce")
         self.extranonce1 = str(result[1])
         self.extranonce2_size = int(result[2])
-        if len(_hex(self.extranonce1, "extranonce1")) * 1 != len(_hex(self.extranonce1, "extranonce1")):
-            raise StratumError("invalid_extranonce1")
         if not 1 <= self.extranonce2_size <= 16:
             raise StratumError("extranonce2_size_out_of_range")
 
@@ -364,7 +362,7 @@ class ViaBTCStratumClient:
     def run(self, *, max_hashes: int = 0, max_accepted_shares: int = 0) -> None:
         extranonce2_counter = 0
         nonce_cursor = 0
-        current_job_id = None
+        current_job: StratumJob | None = None
         current_difficulty = self.difficulty
         while not self.stop_event.is_set():
             self._drain_messages()
@@ -372,8 +370,8 @@ class ViaBTCStratumClient:
             if job is None:
                 time.sleep(0.02)
                 continue
-            if job.clean_jobs or job.job_id != current_job_id:
-                current_job_id = job.job_id
+            if job is not current_job:
+                current_job = job
                 nonce_cursor = 0
                 extranonce2_counter = 0
             if current_difficulty != self.difficulty:
@@ -384,11 +382,11 @@ class ViaBTCStratumClient:
             extranonce2 = extranonce2_counter.to_bytes(self.extranonce2_size, "big")
             coinbase = build_coinbase(job.coinb1, self.extranonce1, extranonce2, job.coinb2)
             merkle = _merkle_root(coinbase, list(job.merkle_branch))
-            target = share_target(self.difficulty)
             while nonce_cursor < UINT32_LIMIT and not self.stop_event.is_set():
                 self._drain_messages()
-                if self.job is None or self.job.job_id != current_job_id:
+                if self.job is not job:
                     break
+                target = share_target(self.difficulty)
                 right = min(nonce_cursor + self.window_size, UINT32_LIMIT)
                 base_header = build_header(
                     version_hex=job.version,
@@ -425,13 +423,13 @@ class ViaBTCStratumClient:
                     return
                 if max_accepted_shares and self.accepted >= max_accepted_shares:
                     return
-            if self.job is not None and self.job.job_id == current_job_id and nonce_cursor >= UINT32_LIMIT:
+            if self.job is job and nonce_cursor >= UINT32_LIMIT:
                 extranonce2_counter += 1
                 nonce_cursor = 0
-            # If the pool changes difficulty, rebuild target before next scan.
+            # Difficulty is sampled for every work window; a pool update is
+            # applied before the next nonce interval is hashed.
             self._drain_messages()
-            if self.job is not None and self.job.job_id == current_job_id and self.difficulty != current_difficulty:
-                current_difficulty = self.difficulty
+            current_difficulty = self.difficulty
 
     def close(self) -> None:
         self.stop_event.set()
