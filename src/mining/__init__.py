@@ -100,3 +100,17 @@ __all__ += [
     "synthesize_affine_xor_inverse", "verify_carrytrace_inverse",
     "admit_carrytrace_inverse", "admit_affine_xor",
 ]
+
+from .viabtc_stratum import (
+    StratumError,
+    StratumJob,
+    ViaBTCStratumClient,
+    build_coinbase as build_viabtc_coinbase,
+    build_header as build_viabtc_header,
+    share_target as viabtc_share_target,
+)
+
+__all__ += [
+    "StratumError", "StratumJob", "ViaBTCStratumClient",
+    "build_viabtc_coinbase", "build_viabtc_header", "viabtc_share_target",
+]
