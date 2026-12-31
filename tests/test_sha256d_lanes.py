@@ -40,6 +40,17 @@ class SHA256dLaneTests(unittest.TestCase):
         self.assertEqual(fast.candidates[0].digest_hex, reference.candidates[0].digest_hex)
         self.assertEqual(fast.candidates[0].hash_value, reference.candidates[0].hash_value)
 
+
+    def test_all_64_lanes_exhaust_nonqualifying_window_without_overlap(self):
+        header = bytes(range(80))
+        result = scan_nonce_lanes(
+            header, 0, 5, 105, lanes=64, workers=2,
+            max_candidates=1,
+        )
+        self.assertEqual(result.attempts, 100)
+        self.assertEqual(result.candidates, ())
+        self.assertEqual(result.chunks_completed, 64)
+
     def test_invalid_lane_count_is_rejected(self):
         with self.assertRaises(ValueError):
             scan_nonce_lanes(bytes(80), 1, 0, 10, lanes=0)
