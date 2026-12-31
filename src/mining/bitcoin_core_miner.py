@@ -72,6 +72,14 @@ def _script_number(value: int) -> bytes:
     return bytes(out)
 
 
+def _push_script_number(value: int) -> bytes:
+    if value == 0:
+        return b"\\x00"
+    if 1 <= value <= 16:
+        return bytes([0x50 + value])
+    return _push(_script_number(value))
+
+
 def _dsha(data: bytes) -> bytes:
     return hashlib.sha256(hashlib.sha256(data).digest()).digest()
 
@@ -122,7 +130,7 @@ def _coinbase_parts(
         raise BitcoinCoreMinerError("block_height_out_of_range")
     if not 0 <= extranonce <= 0xFFFFFFFFFFFFFFFF:
         raise BitcoinCoreMinerError("extranonce_out_of_range")
-    height_push = _push(_script_number(height))
+    height_push = _push_script_number(height)
     extra_push = _push(struct.pack("<Q", extranonce))
     script_sig = height_push + extra_push + bytes(flags)
     if not 2 <= len(script_sig) <= 100:
