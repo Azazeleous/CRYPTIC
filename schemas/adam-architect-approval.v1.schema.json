@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://crypticnews.org/schemas/adam-architect-approval.v1.schema.json",
+  "title": "ADAM Architect Approval Envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "nexus_id",
+    "key_id",
+    "request_digest",
+    "scope",
+    "target",
+    "nonce",
+    "issued_at",
+    "expires_at",
+    "algorithm",
+    "signature"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ADAM-ARCHITECT-APPROVAL/1"
+    },
+    "nexus_id": {
+      "const": "137451921129154222"
+    },
+    "key_id": {
+      "const": "ROOT_AZAZEL_GODMODE_SIGMA_9"
+    },
+    "request_digest": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "scope": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "ref"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "minLength": 3
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "nonce": {
+      "type": "string",
+      "minLength": 32
+    },
+    "issued_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "algorithm": {
+      "const": "Ed25519"
+    },
+    "signature": {
+      "type": "string",
+      "minLength": 80
+    },
+    "evidence_ref": {
+      "type": "string"
+    }
+  }
+}
