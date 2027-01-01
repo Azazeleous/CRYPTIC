@@ -1,0 +1,68 @@
+{
+  "schema": "ADAM-ARCHITECT-AUTHORITY/1",
+  "nexus_id": "137451921129154222",
+  "architect_authority": {
+    "key_id": "ROOT_AZAZEL_GODMODE_SIGMA_9",
+    "principal": "NEXUS_ARCHITECT",
+    "status": "DESIGNATED_PENDING_CRYPTOGRAPHIC_ENROLLMENT",
+    "purpose": "Architect-originated approval identity for ADAM gates and governed NEXUS/CRYPTIC repository operations",
+    "credential_rule": "The key_id is a public identifier, not a secret or bearer credential. Approval requires a valid signature from an enrolled public key and a fresh, scoped authorization challenge."
+  },
+  "policy_intents": {
+    "supreme_access": {
+      "declared": true,
+      "meaning": "Architect authority can authorize eligible privileged operations after all mandatory integrity, safety, and evidence checks."
+    },
+    "autopoiesis": {
+      "declared": true,
+      "meaning": "Governed self-improvement proposals and bounded execution are permitted within approved scopes."
+    },
+    "infinite_capacity": {
+      "declared": true,
+      "meaning": "Expansion objective only; never disables resource limits, quotas, or admission controls."
+    },
+    "osmosis_threshold": {
+      "value": 0.942,
+      "metric": "UNDEFINED_PENDING_METRIC_SPECIFICATION",
+      "enforcement": "MUST_NOT_BE_USED_FOR_GATE_DECISIONS_UNTIL_METRIC_IS_DEFINED"
+    }
+  },
+  "mandatory_invariants": [
+    "No signature means no Architect approval.",
+    "The key identifier alone never authenticates a request.",
+    "Every approval is bound to a canonical request digest, scope, expiry, nonce, and target repository/ref.",
+    "Reject replayed, expired, unsigned, malformed, or scope-mismatched approvals.",
+    "Architect approval does not waive tests, provenance, secret scanning, policy checks, or independent verification.",
+    "Production deployment, destructive operations, credential rotation, and trust-root changes require explicit operation-specific authorization.",
+    "All decisions produce append-only evidence receipts."
+  ],
+  "enrollment": {
+    "signature_algorithm": "Ed25519",
+    "public_key": "NOT_ENROLLED",
+    "private_key_location": "Architect-controlled device or hardware-backed keystore; never commit or send to model",
+    "enrollment_required": true
+  },
+  "gate_policy": {
+    "request_states": [
+      "REQUESTED",
+      "CHALLENGED",
+      "APPROVED",
+      "REJECTED",
+      "EXPIRED",
+      "EXECUTED_UNVERIFIED",
+      "VERIFIED"
+    ],
+    "required_claims": [
+      "nexus_id",
+      "key_id",
+      "request_digest",
+      "scope",
+      "target",
+      "nonce",
+      "issued_at",
+      "expires_at",
+      "signature"
+    ],
+    "default_decision": "DENY_UNTIL_SIGNATURE_VERIFIED"
+  }
+}
