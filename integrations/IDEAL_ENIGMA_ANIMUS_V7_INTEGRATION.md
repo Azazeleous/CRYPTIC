@@ -39,6 +39,10 @@ The IDEAL-ENIGMA implementation is modular and does not overwrite the repository
 
 The browser bus is same-origin and tab-scoped. It does not claim cross-device federation, remote consensus, cryptographic identity, or signed authorization. The ledger hash chain detects accidental or unauthorized content changes but is not a digital signature. Production status requires successful test execution, independent review, CI evidence, security review, and deployment receipts.
 
+## Canonical task gate
+
+IDEAL-ENIGMA backlog snapshot on the integration branch identifies FED-001 as `PROPOSED`, with `human_approval_required: true` and dependencies GOV-002 and GOV-003. Those dependencies are also `PROPOSED`. The implementation is therefore a review candidate only; it is not authorized for merge or production promotion until the canonical task gate is satisfied.
+
 ## Acceptance evidence
 
 - [x] Source artifact parsed and integration surface mapped.
