@@ -6,6 +6,8 @@ Copyright © 2027 Cryptic News LLC. All rights reserved.
 
 - Integration ID: `CRYPTIC-IDEAL-ENIGMA-ANIMUS-V7-001`
 - Source artifact: `ULTIMATE_NEXUS_CROSS_TAB_CHROME_BUS_FINAL.html`
+- Source SHA-256: `4ecab28fe3f845ffa70b84c1a016cc260381832a7adf9e889e654572b48a4d50`
+- Source size: 68,369 bytes · 1,232 lines
 - Target runtime: `machackabook/ideal-enigma`
 - Target branch: `task/FED-001-federated-runtime-v2`
 - Runtime root: `gaia-nexus-execution/animus-v7/`
