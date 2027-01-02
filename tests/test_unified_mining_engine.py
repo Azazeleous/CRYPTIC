@@ -210,5 +210,27 @@ class UnifiedMiningEngineTests(unittest.TestCase):
             )
 
 
+    def test_receipt_ledger_commit_rejects_malformed_hash_and_sequence(self):
+        malformed_results = (
+            {"record_hash": "g" * 64, "sequence": 0},
+            {"record_hash": "a" * 63, "sequence": 0},
+            {"record_hash": "a" * 64, "sequence": True},
+            {"record_hash": "a" * 64, "sequence": -1},
+            {"record_hash": "a" * 64},
+        )
+        for committed in malformed_results:
+            engine = UnifiedMiningEngine(
+                ledger_append=lambda _event_type, _payload, value=committed: value
+            )
+            with self.assertRaisesRegex(MiningEngineError, "receipt_ledger_commit_unconfirmed"):
+                engine.mine(
+                    PROFILE_FOUR_LANE_SHA256,
+                    header=b"ledger-validation",
+                    target=(1 << 256) - 1,
+                    start_nonce=0,
+                    max_attempts=1,
+                )
+
+
 if __name__ == "__main__":
     unittest.main()

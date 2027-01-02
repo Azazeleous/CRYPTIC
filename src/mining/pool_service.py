@@ -65,7 +65,7 @@ class PoolCoordinator:
         if str(path) == ":memory:":
             raise PoolServiceError("persistent_database_required")
         path.parent.mkdir(parents=True, exist_ok=True)
-        if path.exists() and path.is_symlink():
+        if path.is_symlink():
             raise PoolServiceError("database_symlink_forbidden")
         if not callable(resolve_active_target) or not callable(clock):
             raise PoolServiceError("policy_resolver_and_clock_required")
@@ -357,13 +357,15 @@ class PoolCoordinator:
 
     def get_job(self, job_id: str, *, authenticated_worker_id: str) -> dict:
         """Return an active job only to the worker to which it was assigned."""
-        if not isinstance(job_id, str) or len(job_id) != 32:
+        if (not isinstance(job_id, str) or len(job_id) != 32
+                or any(character not in "0123456789abcdef" for character in job_id)):
             raise PoolServiceError("job_id_invalid")
         now = self.clock()
         if isinstance(now, bool) or not isinstance(now, int) or now < 0:
             raise PoolServiceError("clock_invalid")
         self.expire_jobs(now=now)
-        if not isinstance(authenticated_worker_id, str) or not authenticated_worker_id:
+        if (not isinstance(authenticated_worker_id, str) or not authenticated_worker_id
+                or len(authenticated_worker_id.encode("utf-8")) > 256):
             raise PoolServiceError("worker_identity_invalid")
         with self._lock, _connect(self.database) as conn:
             row = conn.execute(
@@ -384,8 +386,12 @@ class PoolCoordinator:
 
     def revoke_job(self, job_id: str) -> bool:
         """Revoke an issued job; repeated revocation is an idempotent false result."""
-        if not isinstance(job_id, str) or len(job_id) != 32:
+        if (not isinstance(job_id, str) or len(job_id) != 32
+                or any(character not in "0123456789abcdef" for character in job_id)):
             raise PoolServiceError("job_id_invalid")
+        now = self.clock()
+        if isinstance(now, bool) or not isinstance(now, int) or now < 0:
+            raise PoolServiceError("clock_invalid")
         with self._lock, _connect(self.database) as conn:
             conn.execute("BEGIN IMMEDIATE")
             row = conn.execute(
@@ -397,7 +403,6 @@ class PoolCoordinator:
             if row[0] in ("revoked", "expired"):
                 conn.execute("COMMIT")
                 return False
-            now = self.clock()
             conn.execute(
                 "UPDATE pool_jobs SET status='revoked',revoked_at=? WHERE job_id=?",
                 (now, job_id),
@@ -413,12 +418,17 @@ class PoolCoordinator:
             raise PoolServiceError("clock_invalid")
         self.expire_jobs(now=now)
         with self._lock:
-            if not isinstance(authenticated_worker_id, str) or not authenticated_worker_id:
+            if (not isinstance(authenticated_worker_id, str) or not authenticated_worker_id
+                    or len(authenticated_worker_id.encode("utf-8")) > 256):
                 raise PoolServiceError("worker_identity_invalid")
             if not isinstance(submission, Mapping):
                 raise PoolServiceError("submission_invalid")
             job = submission.get("job")
-            if not isinstance(job, Mapping) or not isinstance(job.get("job_id"), str):
+            if not isinstance(job, Mapping):
+                raise PoolServiceError("submission_job_invalid")
+            job_id = job.get("job_id")
+            if (not isinstance(job_id, str) or len(job_id) != 32
+                    or any(character not in "0123456789abcdef" for character in job_id)):
                 raise PoolServiceError("submission_job_invalid")
             # Recover an already committed share before checking job expiry or
             # revocation. This is acknowledgement of prior verified work, not
@@ -426,7 +436,8 @@ class PoolCoordinator:
             submitted_worker = submission.get("worker_id")
             proof_hash = submission.get("proof_hash")
             if (submitted_worker == authenticated_worker_id
-                    and isinstance(proof_hash, str)):
+                    and isinstance(proof_hash, str) and len(proof_hash) == 64
+                    and all(character in "0123456789abcdef" for character in proof_hash)):
                 identity = {
                     "network_id": self.network_id, "pool_id": self.pool_id,
                     "job_id": job["job_id"], "worker_id": authenticated_worker_id,
@@ -523,7 +534,8 @@ class PoolCoordinator:
         Expired or revoked jobs remain non-submittable. This read-only method
         verifies their original signature at issuance time for audit purposes.
         """
-        if not isinstance(job_id, str) or len(job_id) != 32:
+        if (not isinstance(job_id, str) or len(job_id) != 32
+                or any(character not in "0123456789abcdef" for character in job_id)):
             raise PoolServiceError("job_id_invalid")
         with _connect(self.database) as conn:
             row = conn.execute(

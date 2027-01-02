@@ -112,6 +112,34 @@ class PoolCoordinatorTests(unittest.TestCase):
             job["job_id"],
         )
 
+    def test_revoke_job_rejects_boolean_clock(self):
+        job = self.issue()
+        self.pool.clock = lambda: True
+        with self.assertRaisesRegex(PoolServiceError, "clock_invalid"):
+            self.pool.revoke_job(job["job_id"])
+
+    def test_pool_database_broken_symlink_is_rejected(self):
+        link = self.root / "broken-jobs.sqlite3"
+        try:
+            link.symlink_to(self.root / "missing-jobs.sqlite3")
+        except (OSError, NotImplementedError):
+            self.skipTest("symlink creation is not permitted on this runner")
+        with self.assertRaisesRegex(PoolServiceError, "symlink"):
+            PoolCoordinator(
+                database=link, share_ledger=self.ledger,
+                issuer_private_key_hex=self.private_hex,
+                issuer_id="issuer", pool_id="gaia-internal",
+                network_id="hccgn-test",
+                trusted_issuer_public_key_hex=self.public_hex,
+                resolve_active_target=lambda boundary: b"\xff" * 32,
+                clock=lambda: self.now,
+            )
+
+    def test_authenticated_worker_identity_is_bounded(self):
+        job = self.issue()
+        with self.assertRaisesRegex(PoolServiceError, "worker_identity_invalid"):
+            self.pool.get_job(job["job_id"], authenticated_worker_id="w" * 257)
+
     def test_policy_unavailable_fails_job_issuance(self):
         self.pool.resolve_active_target = lambda boundary: None
         with self.assertRaisesRegex(PoolServiceError, "active_target_unavailable"):

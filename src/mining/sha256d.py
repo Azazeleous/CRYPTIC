@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import math
 import json
 import os
 import struct
@@ -55,6 +56,8 @@ class ScanResult:
 
 
 def _validate_header(header: bytes) -> bytes:
+    if not isinstance(header, (bytes, bytearray, memoryview)):
+        raise TypeError("header must be bytes-like")
     value = bytes(header)
     if len(value) != HEADER_SIZE:
         raise ValueError("header must be exactly 80 bytes")
@@ -91,23 +94,46 @@ def serialize_header_with_nonce(header: bytes, nonce: int) -> bytes:
 
 
 def verify_candidate(header: bytes, candidate: Candidate | dict, target: int | None = None) -> bool:
-    """Independently recompute using the straightforward full-header path."""
-    header = _validate_header(header)
-    if isinstance(candidate, dict):
-        nonce = int(candidate["nonce"])
-        claimed_digest = str(candidate["digest_hex"]).lower()
-        claimed_value = int(candidate["hash_value"])
-        candidate_target = int(candidate.get("target", target if target is not None else -1))
-    else:
-        nonce = candidate.nonce
-        claimed_digest = candidate.digest_hex.lower()
-        claimed_value = candidate.hash_value
-        candidate_target = candidate.target
-    effective_target = _validate_target(candidate_target if target is None else target)
-    digest = double_sha256(serialize_header_with_nonce(header, nonce))
-    value = int.from_bytes(digest, "little")
-    return digest.hex() == claimed_digest and value == claimed_value and value <= effective_target
+    """Independently recompute a candidate without coercing untrusted fields."""
+    try:
+        header = _validate_header(header)
+        if isinstance(candidate, dict):
+            nonce = candidate.get("nonce")
+            claimed_digest = candidate.get("digest_hex")
+            claimed_value = candidate.get("hash_value")
+            candidate_target = candidate.get("target", target)
+        elif isinstance(candidate, Candidate):
+            nonce = candidate.nonce
+            claimed_digest = candidate.digest_hex
+            claimed_value = candidate.hash_value
+            candidate_target = candidate.target
+        else:
+            return False
 
+        if isinstance(nonce, bool) or not isinstance(nonce, int) or not 0 <= nonce < UINT32_LIMIT:
+            return False
+        if not isinstance(claimed_digest, str) or len(claimed_digest) != 64:
+            return False
+        if any(character not in "0123456789abcdefABCDEF" for character in claimed_digest):
+            return False
+        if isinstance(claimed_value, bool) or not isinstance(claimed_value, int):
+            return False
+        if not 0 <= claimed_value < UINT256_LIMIT:
+            return False
+        if candidate_target is None:
+            return False
+        candidate_target = _validate_target(candidate_target)
+        effective_target = candidate_target if target is None else _validate_target(target)
+
+        digest = double_sha256(serialize_header_with_nonce(header, nonce))
+        value = int.from_bytes(digest, "little")
+        return (
+            digest.hex() == claimed_digest.lower()
+            and value == claimed_value
+            and value <= effective_target
+        )
+    except (TypeError, ValueError, KeyError):
+        return False
 
 def _scan_chunk(
     header: bytes,
@@ -191,8 +217,11 @@ def scan_nonce_range(
         raise ValueError("workers must be a positive integer")
     if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size < 1:
         raise ValueError("chunk_size must be a positive integer")
-    if not isinstance(target_chunk_seconds, (int, float)) or target_chunk_seconds <= 0:
-        raise ValueError("target_chunk_seconds must be positive")
+    if (isinstance(target_chunk_seconds, bool)
+            or not isinstance(target_chunk_seconds, (int, float))
+            or not math.isfinite(float(target_chunk_seconds))
+            or target_chunk_seconds <= 0):
+        raise ValueError("target_chunk_seconds must be a finite positive number")
     if max_candidates is not None and (
         isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or max_candidates < 1
     ):
